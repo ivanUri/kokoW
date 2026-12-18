@@ -143,6 +143,12 @@ The CLI templates pin the IDL compiler, generate a typed health route and SDK,
 and export artifacts explicitly. The CLI smoke covers local and remote package
 resolution; generated artifacts are not required in the native source tree.
 
+## Contextual contract-first PostgreSQL example
+
+The example now uses generated IDL route mappings for database CRUD,
+including PATCH, typed arrays, and structured application errors. The
+generated SDK is exercised against a native server and a disposable
+PostgreSQL service in a separate CI job.
 
 ## Pool recovery and time budgets
 

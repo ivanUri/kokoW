@@ -14,7 +14,7 @@ comptime {
 }
 
 {{ADAPTERS}}
-pub fn routes(comptime natives: anytype) [{{OPERATION_COUNT}}]w.Route {
+pub fn routes({{ROUTES_ARGS}}) [{{OPERATION_COUNT}}]w.Route {
     return .{
         {{ROUTE_CALLS}}
     };

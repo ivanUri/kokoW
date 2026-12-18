@@ -1,0 +1,209 @@
+{
+  "mapping_version": 1,
+  "idl": {
+    "interface": "ItemsService"
+  },
+  "operations": [
+    {
+      "operation_id": "health",
+      "idl_operation": "health",
+      "contextual": true,
+      "method": "GET",
+      "path": "/health",
+      "request_type": "EmptyInput",
+      "response_type": "HealthOutput",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "response_fields": [
+        {
+          "name": "status",
+          "required": true,
+          "schema_type": "string"
+        },
+        {
+          "name": "database",
+          "required": true,
+          "schema_type": "string"
+        }
+      ],
+      "additional_error_statuses": [
+        "internal_server_error",
+        "service_unavailable"
+      ]
+    },
+    {
+      "operation_id": "listItems",
+      "idl_operation": "listItems",
+      "contextual": true,
+      "method": "GET",
+      "path": "/api/items",
+      "request_type": "EmptyInput",
+      "response_type": "ItemList",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "response_fields": [],
+      "additional_error_statuses": [
+        "internal_server_error",
+        "service_unavailable"
+      ],
+      "response_items_type": "Item"
+    },
+    {
+      "operation_id": "createItem",
+      "idl_operation": "createItem",
+      "contextual": true,
+      "method": "POST",
+      "path": "/api/items",
+      "request_type": "CreateItemInput",
+      "response_type": "Item",
+      "success_status": "created",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [
+        {
+          "name": "name",
+          "required": true,
+          "schema_type": "string"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "id",
+          "required": true,
+          "schema_type": "integer"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "schema_type": "string"
+        },
+        {
+          "name": "created_at",
+          "required": true,
+          "schema_type": "string"
+        }
+      ],
+      "additional_error_statuses": [
+        "internal_server_error",
+        "service_unavailable"
+      ]
+    },
+    {
+      "operation_id": "getItem",
+      "idl_operation": "getItem",
+      "contextual": true,
+      "method": "GET",
+      "path": "/api/items/:id",
+      "request_type": "ItemId",
+      "response_type": "Item",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "response_fields": [
+        {
+          "name": "id",
+          "required": true,
+          "schema_type": "integer"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "schema_type": "string"
+        },
+        {
+          "name": "created_at",
+          "required": true,
+          "schema_type": "string"
+        }
+      ],
+      "additional_error_statuses": [
+        "internal_server_error",
+        "service_unavailable",
+        "not_found"
+      ],
+      "path_params": [
+        "id"
+      ],
+      "native_input_fields": {
+        "id": "id"
+      }
+    },
+    {
+      "operation_id": "updateItem",
+      "idl_operation": "updateItem",
+      "contextual": true,
+      "method": "PATCH",
+      "path": "/api/items/:id",
+      "request_type": "UpdateItemInput",
+      "response_type": "Item",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [
+        {
+          "name": "name",
+          "required": true,
+          "schema_type": "string"
+        }
+      ],
+      "response_fields": [
+        {
+          "name": "id",
+          "required": true,
+          "schema_type": "integer"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "schema_type": "string"
+        },
+        {
+          "name": "created_at",
+          "required": true,
+          "schema_type": "string"
+        }
+      ],
+      "additional_error_statuses": [
+        "internal_server_error",
+        "service_unavailable",
+        "not_found"
+      ],
+      "path_params": [
+        "id"
+      ],
+      "native_input_fields": {
+        "id": "id"
+      }
+    },
+    {
+      "operation_id": "deleteItem",
+      "idl_operation": "deleteItem",
+      "contextual": true,
+      "method": "DELETE",
+      "path": "/api/items/:id",
+      "request_type": "ItemId",
+      "response_type": "EmptyOutput",
+      "success_status": "no_content",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "response_fields": [],
+      "additional_error_statuses": [
+        "internal_server_error",
+        "service_unavailable",
+        "not_found"
+      ],
+      "path_params": [
+        "id"
+      ],
+      "native_input_fields": {
+        "id": "id"
+      }
+    }
+  ]
+}

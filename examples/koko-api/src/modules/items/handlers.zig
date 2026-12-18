@@ -1,58 +1,80 @@
 const std = @import("std");
 const w = @import("kokow");
-const errors = @import("../../http/errors.zig");
+const contract = @import("contract");
 const model = @import("model.zig");
 const repository = @import("repository.zig");
 
 fn databaseFrom(ctx: *w.Context) !repository.Repository {
+    try ctx.check();
     const database = ctx.service(w.database.Database) orelse return error.DatabaseUnavailable;
     return .{ .database = database };
 }
 
-pub fn health(ctx: *w.Context) !w.Response {
-    const database = databaseFrom(ctx) catch return errors.text(.service_unavailable, "database unavailable");
-    var result = database.database.queryWithOptions(.{ .timeout_ms = 1000, .io = ctx.io }, ctx.allocator, .{ .sql = "SELECT 1" }) catch
-        return errors.text(.service_unavailable, "database unhealthy");
-    defer result.deinit();
-    return w.Response.json(ctx.allocator, .{ .status = "ok", .database = "ok" });
+fn parseId(id: []const u8) !i64 {
+    const value = std.fmt.parseInt(i64, id, 10) catch return error.InvalidId;
+    if (value <= 0 or value > 9007199254740991) return error.InvalidId;
+    return value;
 }
 
-pub fn list(ctx: *w.Context) !w.Response {
-    const items = databaseFrom(ctx) catch return errors.text(.service_unavailable, "database unavailable");
-    var result = items.list(ctx) catch return errors.text(.service_unavailable, "database query failed");
-    defer result.deinit();
-    var values: std.ArrayList(model.Item) = .empty;
-    defer values.deinit(ctx.allocator);
-    for (result.rows.items) |row| try values.append(ctx.allocator, model.fromRow(row) orelse return errors.text(.internal_server_error, "invalid database row"));
-    return w.Response.json(ctx.allocator, values.items);
+fn validateName(name: []const u8) !void {
+    if (name.len == 0 or name.len > 200 or std.mem.indexOfScalar(u8, name, 0) != null or !std.unicode.utf8ValidateSlice(name))
+        return error.InvalidName;
 }
 
-pub fn get(ctx: *w.Context) !w.Response {
-    const items = databaseFrom(ctx) catch return errors.text(.service_unavailable, "database unavailable");
-    const id = std.fmt.parseInt(i64, ctx.param("id") orelse "", 10) catch return errors.text(.bad_request, "invalid id");
-    var result = items.get(ctx, id) catch return errors.text(.service_unavailable, "database query failed");
+pub fn health(ctx: *w.Context, _: contract.EmptyInput) !contract.HealthOutput {
+    const items = try databaseFrom(ctx);
+    var result = items.database.queryWithOptions(repository.acquireOptions(ctx, 1000), ctx.allocator, .{ .sql = "SELECT 1" }) catch return error.DatabaseUnavailable;
     defer result.deinit();
-    const row = result.row(0) orelse return errors.text(.not_found, "item not found");
-    return w.Response.json(ctx.allocator, model.fromRow(row) orelse return errors.text(.internal_server_error, "invalid database row"));
+    return .{ .status = "ok", .database = "ok" };
 }
 
-pub fn create(ctx: *w.Context) !w.Response {
-    const items = databaseFrom(ctx) catch return errors.text(.service_unavailable, "database unavailable");
-    const payload = ctx.request.parseJson(ctx.allocator, struct { name: []const u8 }) catch
-        return errors.text(.bad_request, "expected JSON {\"name\":\"...\"}");
-    defer payload.deinit();
-    if (payload.value.name.len == 0 or payload.value.name.len > 200) return errors.text(.bad_request, "name must be 1..200 bytes");
-    var result = items.create(ctx, payload.value.name) catch return errors.text(.service_unavailable, "database query failed");
+pub fn list(ctx: *w.Context, _: contract.EmptyInput) !contract.ItemList {
+    const items = try databaseFrom(ctx);
+    var result = items.list(ctx) catch return error.DatabaseQueryFailed;
     defer result.deinit();
-    const row = result.row(0) orelse return errors.text(.internal_server_error, "database returned no row");
-    return (try w.Response.json(ctx.allocator, model.fromRow(row) orelse return errors.text(.internal_server_error, "invalid database row")))
-        .withStatus(.created);
+    var values: std.ArrayList(contract.Item) = .empty;
+    errdefer values.deinit(ctx.allocator);
+    for (result.rows.items) |row| try values.append(ctx.allocator, try model.fromRow(ctx.allocator, row));
+    return values.toOwnedSlice(ctx.allocator);
 }
 
-pub fn delete(ctx: *w.Context) !w.Response {
-    const items = databaseFrom(ctx) catch return errors.text(.service_unavailable, "database unavailable");
-    const id = std.fmt.parseInt(i64, ctx.param("id") orelse "", 10) catch return errors.text(.bad_request, "invalid id");
-    const result = items.delete(ctx, id) catch return errors.text(.service_unavailable, "database query failed");
-    if (result.affected_rows == 0) return errors.text(.not_found, "item not found");
-    return .{ .status = .no_content };
+pub fn get(ctx: *w.Context, input: contract.ItemId) !contract.Item {
+    const id = try parseId(input.id);
+    const items = try databaseFrom(ctx);
+    var result = items.get(ctx, id) catch return error.DatabaseQueryFailed;
+    defer result.deinit();
+    return model.fromRow(ctx.allocator, result.row(0) orelse return error.ItemNotFound);
+}
+
+pub fn create(ctx: *w.Context, input: contract.CreateItemInput) !contract.Item {
+    try validateName(input.name);
+    const items = try databaseFrom(ctx);
+    var result = items.create(ctx, input.name) catch return error.DatabaseQueryFailed;
+    defer result.deinit();
+    return model.fromRow(ctx.allocator, result.row(0) orelse return error.InvalidDatabaseRow);
+}
+
+pub fn update(ctx: *w.Context, input: contract.UpdateItemInput) !contract.Item {
+    const id = try parseId(input.id);
+    try validateName(input.name);
+    const items = try databaseFrom(ctx);
+    var result = items.update(ctx, id, input.name) catch return error.DatabaseQueryFailed;
+    defer result.deinit();
+    return model.fromRow(ctx.allocator, result.row(0) orelse return error.ItemNotFound);
+}
+
+pub fn delete(ctx: *w.Context, input: contract.ItemId) !contract.EmptyOutput {
+    const id = try parseId(input.id);
+    const items = try databaseFrom(ctx);
+    const result = items.delete(ctx, id) catch return error.DatabaseQueryFailed;
+    if (result.affected_rows == 0) return error.ItemNotFound;
+    return .{};
+}
+
+test "item input validation rejects invalid identifiers and names" {
+    try std.testing.expectError(error.InvalidId, parseId("0"));
+    try std.testing.expectError(error.InvalidId, parseId("9007199254740992"));
+    try std.testing.expectError(error.InvalidName, validateName(""));
+    try std.testing.expectError(error.InvalidName, validateName("a\x00b"));
+    try validateName("valid");
 }

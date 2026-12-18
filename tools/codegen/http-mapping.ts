@@ -13,6 +13,7 @@ type Operation = {
   success_status: string;
   error_status: string;
   encoding: string;
+  contextual?: boolean;
   request_fields: Field[];
   path_params?: string[];
   query_params?: string[];
@@ -26,7 +27,7 @@ type Mapping = {
 };
 
 const methods = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
-const statuses = new Set(["ok", "created", "accepted", "no_content", "bad_request", "unauthorized", "forbidden", "not_found", "internal_server_error"]);
+const statuses = new Set(["ok", "created", "accepted", "no_content", "bad_request", "unauthorized", "forbidden", "not_found", "internal_server_error", "service_unavailable"]);
 const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function fail(message: string): never {
@@ -62,6 +63,7 @@ function readMapping(path: string): Mapping {
       if (!identifier.test(name)) fail(`invalid type name: ${name}`);
     if (!statuses.has(operation.success_status) || !statuses.has(operation.error_status))
       fail(`unsupported status mapping for ${operation.operation_id}`);
+    if (operation.contextual !== undefined && typeof operation.contextual !== "boolean") fail("contextual must be a boolean");
     if (operation.encoding !== "json") fail(`unsupported encoding: ${operation.encoding}`);
     if (!Array.isArray(operation.request_fields)) fail(`request_fields must be an array for ${operation.operation_id}`);
     const pathParams = operation.path.split("/").filter(segment => /^[:*][A-Za-z_][A-Za-z0-9_]*$/.test(segment)).map(segment => segment.slice(1));
@@ -124,30 +126,42 @@ function renderTransportInput(operation: Operation): string {
 function renderAdapter(operation: Operation, index: number, interfaceName: string): string {
   const noBody = operation.method === "GET" || operation.method === "HEAD" || operation.request_fields.length === 0;
   const transport = renderTransportInput(operation);
+  const nativeArgs = operation.contextual ? "comptime native: anytype, comptime on_error: anytype" : `comptime native: contract.${interfaceName}.${operation.idl_operation}`;
+  const errorArg = operation.contextual ? ", on_error" : "";
+  const invoke = (value: string) => operation.contextual ? `native(ctx, ${value}) catch |err| return on_error(ctx, err)` : `native(${value})`;
   const input = noBody && !transport ? `            const input: contract.${operation.request_type} = .{};
-            const result: contract.${operation.response_type} = native(input);` : `            const parsed = w.contract.http.${transport ? "parseJsonWithTransport" : "parseJson"}(
+            const result: contract.${operation.response_type} = ${invoke("input")};` : `            const parsed = w.contract.http.${transport ? "parseJsonWithTransport" : "parseJson"}(
                 ctx.allocator,
                 contract.${operation.request_type},
                 ${noBody ? '"{}"' : 'ctx.request.body'},
                 mapping.operations[${index}].request_fields,${transport ? `\n                &.{\n${transport}\n                },` : ""}
             ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
             defer parsed.deinit();
-            const result: contract.${operation.response_type} = native(parsed.value);`;
+            const result: contract.${operation.response_type} = ${invoke("parsed.value")};`;
   const response = operation.success_status === "no_content" ? "            return .{ .status = .no_content };" : `            return (try w.Response.json(ctx.allocator, result)).withStatus(.${operation.success_status});`;
-  return `pub fn endpoint_${operation.operation_id}(comptime native: contract.${interfaceName}.${operation.idl_operation}) type {
-    return struct {
+  const signatureCheck = operation.contextual ? `    // The contextual handler still implements the pinned IDL operation types.
+    const signature = @typeInfo(@typeInfo(contract.${interfaceName}.${operation.idl_operation}).pointer.child).@"fn";
+    if (signature.param_types.len != 1) @compileError("HTTP operation must have exactly one input");
+    const input_type = signature.param_types[0] orelse @compileError("IDL operation must have a concrete input");
+    if (input_type != contract.${operation.request_type} and input_type != ?contract.${operation.request_type})
+        @compileError("Mapping request type does not match IDL operation");
+    if (signature.return_type != contract.${operation.response_type})
+        @compileError("Mapping response type does not match IDL operation");
+` : "";
+  return `pub fn endpoint_${operation.operation_id}(${nativeArgs}) type {
+${signatureCheck}    return struct {
         pub fn handle(ctx: *w.Context) !w.Response {
-${noBody && !transport && operation.success_status === "no_content" ? "            _ = ctx;\n" : ""}${input}
+${noBody && !transport && !operation.contextual && operation.success_status === "no_content" ? "            _ = ctx;\n" : ""}${input}
 ${operation.success_status === "no_content" ? "            _ = result;\n" : ""}${response}
         }
     };
 }
 
-pub fn route_${operation.operation_id}(comptime native: contract.${interfaceName}.${operation.idl_operation}) w.Route {
+pub fn route_${operation.operation_id}(${nativeArgs}) w.Route {
     return .{
         .method = .${operation.method},
         .pattern = ${zigString(operation.path)},
-        .handler = endpoint_${operation.operation_id}(native).handle,
+        .handler = endpoint_${operation.operation_id}(native${errorArg}).handle,
         .operation_id = ${zigString(operation.operation_id)},
     };
 }
@@ -170,9 +184,10 @@ function render(mapping: Mapping): string {
         .query_params = ${renderNames(operation.query_params ?? [])},
     }`).join(",\n    ");
   const adapters = mapping.operations.map((operation, index) => renderAdapter(operation, index, mapping.idl.interface)).join("\n");
-  const routeCalls = mapping.operations.map((operation, index) => `route_${operation.operation_id}(natives[${index}])`).join(",\n        ");
-  const compatRoute = mapping.operations.length === 1 ? `pub fn route(comptime native: contract.${mapping.idl.interface}.${mapping.operations[0].idl_operation}) w.Route {
-    return route_${mapping.operations[0].operation_id}(native);
+  const routeCalls = mapping.operations.map((operation, index) => `route_${operation.operation_id}(natives[${index}]${operation.contextual ? ", on_error" : ""})`).join(",\n        ");
+  const single = mapping.operations[0];
+  const compatRoute = mapping.operations.length === 1 ? `pub fn route(${single.contextual ? "comptime native: anytype, comptime on_error: anytype" : `comptime native: contract.${mapping.idl.interface}.${single.idl_operation}`}) w.Route {
+    return route_${single.operation_id}(native${single.contextual ? ", on_error" : ""});
 }
 ` : "";
   const values: Record<string, string> = {
@@ -181,6 +196,7 @@ function render(mapping: Mapping): string {
     ADAPTERS: adapters,
     OPERATION_COUNT: String(mapping.operations.length),
     ROUTE_CALLS: routeCalls,
+    ROUTES_ARGS: mapping.operations.some(operation => operation.contextual) ? "comptime natives: anytype, comptime on_error: anytype" : "comptime natives: anytype",
     COMPAT_ROUTE: compatRoute,
   };
   return template.replace(/\{\{([A-Z_]+)\}\}/g, (_match, key: string) => values[key] ?? fail(`unknown template placeholder: ${key}`));

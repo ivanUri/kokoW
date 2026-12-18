@@ -13,15 +13,17 @@ type Operation = {
   error_status: string;
   request_fields: Field[];
   response_fields: Field[];
+  response_items_type?: string;
+  additional_error_statuses?: string[];
   path_params?: string[];
   query_params?: string[];
 };
 type Mapping = { mapping_version: number; idl: { interface: string }; operations: Operation[] };
-type Schema = { type: "object"; properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties: false };
+type Schema = { type: "object"; properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties: false } | { type: "array"; items: { $ref: string } };
 
 const identifiers = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const schemaTypes = new Set(["string", "number", "integer", "boolean", "object", "array"]);
-const statusCodes: Record<string, number> = { ok: 200, created: 201, accepted: 202, no_content: 204, bad_request: 400, unauthorized: 401, forbidden: 403, not_found: 404, internal_server_error: 500 };
+const statusCodes: Record<string, number> = { ok: 200, created: 201, accepted: 202, no_content: 204, bad_request: 400, unauthorized: 401, forbidden: 403, not_found: 404, internal_server_error: 500, service_unavailable: 503 };
 
 function fail(message: string): never {
   throw new Error(`openapi/client: ${message}`);
@@ -42,7 +44,14 @@ function readMapping(path: string): Mapping {
     const route = operation.method + " " + openapiPath(operation.path);
     if (routes.has(route)) fail(`duplicate route: ${route}`);
     routes.add(route);
-    if (!statusCodes[operation.success_status] || !statusCodes[operation.error_status]) fail(`unsupported status for ${operation.operation_id}`);
+    if (!statusCodes[operation.success_status] || statusCodes[operation.success_status] >= 300 ||
+        !statusCodes[operation.error_status] || statusCodes[operation.error_status] < 400) fail(`unsupported status for ${operation.operation_id}`);
+    if (operation.additional_error_statuses !== undefined && !Array.isArray(operation.additional_error_statuses))
+      fail("additional_error_statuses must be an array");
+    for (const status of operation.additional_error_statuses ?? [])
+      if (!statusCodes[status] || statusCodes[status] < 400) fail(`invalid additional error status: ${status}`);
+    if (operation.response_items_type !== undefined && (!identifiers.test(operation.response_items_type) || operation.response_items_type === operation.response_type || !Array.isArray(operation.response_fields) || operation.response_fields.length !== 0))
+      fail(`invalid array response: ${operation.operation_id}`);
     const pathParams = operation.path.split("/").filter(segment => /^[:*][A-Za-z_][A-Za-z0-9_]*$/.test(segment)).map(segment => segment.slice(1));
     const declaredPathParams = operation.path_params ?? [];
     if (new Set(pathParams).size !== declaredPathParams.length || pathParams.some(name => !declaredPathParams.includes(name))) fail(`path_params do not match ${operation.path}`);
@@ -80,13 +89,16 @@ function objectSchema(fields: Field[]): Schema {
 function schemas(mapping: Mapping): Record<string, Schema> {
   const result: Record<string, Schema> = {};
   for (const operation of mapping.operations) {
-    for (const [name, fields] of [[operation.request_type, operation.request_fields], [operation.response_type, operation.response_fields]] as const) {
-      const schema = objectSchema(fields);
+    for (const [name, fields, items] of [[operation.request_type, operation.request_fields, undefined], [operation.response_type, operation.response_fields, operation.response_items_type]] as const) {
+      const schema: Schema = items ? { type: "array", items: { $ref: `#/components/schemas/${items}` } } : objectSchema(fields);
       const previous = result[name];
       if (previous && JSON.stringify(previous) !== JSON.stringify(schema)) fail(`conflicting schema for ${name}`);
       result[name] = schema;
     }
   }
+  for (const operation of mapping.operations)
+    if (operation.response_items_type && result[operation.response_items_type]?.type !== "object")
+      fail(`unknown array item schema: ${operation.response_items_type}`);
   return result;
 }
 
@@ -110,7 +122,7 @@ function openapi(mapping: Mapping): string {
         ...(hasBody ? { requestBody: { required: operation.request_fields.some(field => field.required), content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.request_type}` } } } } } : {}),
         responses: {
           [String(statusCodes[operation.success_status])]: operation.success_status === "no_content" || operation.method === "HEAD" ? { description: "Successful response" } : { description: "Successful response", content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.response_type}` } } } },
-          [String(statusCodes[operation.error_status])]: { description: "Request error", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } },
+          ...Object.fromEntries([operation.error_status, ...(operation.additional_error_statuses ?? [])].map(status => [String(statusCodes[status]), { description: "Request error", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } }])),
         },
     };
   }
@@ -133,11 +145,13 @@ function tsFields(fields: Field[]): string {
 
 function client(mapping: Mapping): string {
   const types = new Map<string, Field[]>();
+  const arrayTypes = new Map<string, string>();
   for (const operation of mapping.operations) {
     types.set(operation.request_type, operation.request_fields);
-    types.set(operation.response_type, operation.response_fields);
+    if (operation.response_items_type) arrayTypes.set(operation.response_type, operation.response_items_type);
+    else types.set(operation.response_type, operation.response_fields);
   }
-  const declarations = [...types.entries()].map(([name, fields]) => `export interface ${name} {\n${tsFields(fields)}\n}`).join("\n\n");
+  const declarations = [...types.entries()].map(([name, fields]) => `export interface ${name} {\n${tsFields(fields)}\n}`).concat([...arrayTypes.entries()].map(([name, item]) => `export type ${name} = ${item}[];`)).join("\n\n");
   const methods = mapping.operations.map(operation => {
     const pathParams = operation.path_params ?? [];
     const queryParams = operation.query_params ?? [];

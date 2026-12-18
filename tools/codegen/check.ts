@@ -67,6 +67,20 @@ try {
     if (!existsSync(committed)) throw new Error(`Missing generated artifact: ${committed}`);
     assertEqual(generated, committed, `Generated artifact is out of date: ${committed}`);
   }
+  const itemsRoot = join(here, "../../examples/koko-api");
+  const itemsInput = join(itemsRoot, "contracts/items.http.json");
+  execFileSync(process.execPath, [generator, "--input", itemsInput, "--output", pathQueryZig], { stdio: "inherit" });
+  const itemsNative = readFileSync(pathQueryZig, "utf8");
+  if (!itemsNative.includes("native(ctx, parsed.value)") || !itemsNative.includes("comptime on_error: anytype"))
+    throw new Error("Contextual IDL route missing");
+  execFileSync(process.execPath, [clientGenerator, "--input", itemsInput, "--openapi", pathQueryOpenapi, "--client", pathQueryClient], { stdio: "inherit" });
+  const itemsSpec = JSON.parse(readFileSync(pathQueryOpenapi, "utf8"));
+  if (itemsSpec.components.schemas.ItemList.items.$ref !== "#/components/schemas/Item" ||
+      !itemsSpec.paths["/api/items"].get || !itemsSpec.paths["/api/items"].post ||
+      !itemsSpec.paths["/api/items/{id}"].patch.responses["404"])
+    throw new Error("CRUD schema or status mapping is incomplete");
+  assertEqual(pathQueryOpenapi, join(itemsRoot, "generated/items.openapi.json"), "CRUD OpenAPI drift");
+  assertEqual(pathQueryClient, join(itemsRoot, "generated/items.ts"), "CRUD SDK drift");
   console.log("HTTP/OpenAPI/TypeScript generator drift check: PASS");
 } finally {
   rmSync(temporary, { recursive: true, force: true });

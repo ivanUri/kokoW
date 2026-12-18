@@ -178,6 +178,10 @@ CLI templates resolve codegen scripts from the framework dependency (rather
 than the worktree location). API/fullstack template routes consume generated
 IDL output; the generated SDK lives outside native runtime. See ADR-0019.
 
+Contextual contract routes opt in to the request Context while retaining
+the generated IDL request and response signatures. Application-owned
+error mapping and repository services stay outside the framework core.
+See ADR-0020.
 
 Database pool connection growth reserves slots without holding the pool
 lock across network dialing; optional driver health checks retire idle

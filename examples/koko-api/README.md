@@ -1,6 +1,6 @@
 # koko-api
 
-This is a real PostgreSQL-backed KokoW API intended for `curl` and throughput
+This is a real PostgreSQL-backed KokoW API with IDL-generated HTTP routing, OpenAPI and TypeScript SDK plus throughput
 smoke tests. It uses the installed PostgreSQL `libpq` client, KokoW's bounded
 database pool, Runtime lifecycle and migration engine.
 
@@ -22,6 +22,25 @@ src/
         ├── handlers.zig     # request/response mapping
         └── module.zig       # routes and module registration
 ```
+
+## Contract-first workflow
+
+`contracts/items.idl` owns the native value/operation types;
+`contracts/items.http.json` projects them onto HTTP. Build-time Zig and Node
+generate the binding and SDK, with no Node dependency at runtime.
+`zig build generate` updates `generated/items.openapi.json` and
+`generated/items.ts`. The generated route adapter calls contextual handlers
+using the request allocator and database service. Existing item list JSON
+remains an array; PATCH adds a typed update endpoint.
+
+## Run on Linux
+
+Install the PostgreSQL client development package (e.g. Debian/Ubuntu
+`libpq-dev`), and provision a database you control. Set `DATABASE_URL`
+or the documented DB variables. Build from this directory with `zig build`.
+For custom installations pass `-Dpg-include=/path/include` and
+`-Dpg-lib=/path/lib`. For macOS/Homebrew, use `-Dpg-root` pointing to
+the libpq prefix.
 
 ## Run on Windows
 
@@ -66,7 +85,7 @@ From the repository root, run the reproducible harness after a ReleaseFast
 build:
 
 ```sh
-zig build -Doptimize=ReleaseFast
+(cd examples/koko-api && zig build -Doptimize=ReleaseFast)
 node benchmarks/koko-api.ts --iterations 1000 --concurrency 32 --warmup 200
 ```
 
@@ -79,8 +98,27 @@ curl -X POST http://127.0.0.1:8090/api/items \
   -H 'content-type: application/json' \
   -d '{"name":"first item"}'
 curl http://127.0.0.1:8090/api/items/1
+curl -X PATCH http://127.0.0.1:8090/api/items/1 \
+  -H 'content-type: application/json' -d '{"name":"updated"}'
 curl -X DELETE http://127.0.0.1:8090/api/items/1
 ```
+
+## Real SDK integration test
+
+Use only an isolated test database. From the repository root:
+
+```sh
+(cd examples/koko-api && zig build && zig build generate)
+KOKOW_TEST_DATABASE_URL=postgresql://test:test@127.0.0.1:5432/kokow_test node examples/koko-api/sdk-smoke.ts
+```
+
+This starts the native server, performs CRUD with the generated SDK, verifies
+structured errors, tests parallel requests and restarts against the same
+database. Test records are cleaned up. Do not use a production database.
+Set `KOKOW_TEST_RECOVERY=1` with `psql` installed to terminate only the
+uniquely tagged test sessions and verify reconnection.
+For the database benchmark, set DATABASE_URL to the isolated test database
+and add `--database` to the benchmark command.
 
 ## Current limits
 
@@ -89,6 +127,8 @@ curl -X DELETE http://127.0.0.1:8090/api/items/1
   pool width limits concurrent database work.
 - Secrets come from `DB_PASSWORD` or `DATABASE_URL`; production secret
   rotation and retry policy are not implemented yet.
-- The next core batch should add prepared-statement caching, health/reconnect
-  policy, request cancellation propagation to libpq, structured repository
-  helpers and benchmark/CI coverage against a real PostgreSQL service.
+- The pool retires detected unhealthy idle handles, without replaying SQL.
+  This example uses 5-second connect/statement and 2-second lock timeouts.
+  Prepared-statement caching and in-flight synchronous libpq cancellation
+  remain out of scope.
+- JSON item IDs are restricted to JavaScript safe integers.

@@ -28,6 +28,7 @@ const workloads = [
   { name: "json", path: "/bench/json" },
   { name: "cpu", path: "/bench/cpu/1000" },
   { name: "bulk", path: "/bench/bulk/100" },
+  ...(process.argv.includes("--database") ? [{ name: "database", path: "/bench/database" }] : []),
 ];
 
 type Sample = { name: string; path: string; requests_per_second: number; latency_ms: { p50: number; p95: number; p99: number }; body_bytes: number };

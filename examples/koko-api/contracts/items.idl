@@ -1,0 +1,30 @@
+dictionary EmptyInput {};
+dictionary HealthOutput {
+    required DOMString status;
+    required DOMString database;
+};
+dictionary Item {
+    required long long id;
+    required DOMString name;
+    required DOMString created_at;
+};
+typedef sequence<Item> ItemList;
+dictionary ItemId {
+    required DOMString id;
+};
+dictionary CreateItemInput {
+    required DOMString name;
+};
+dictionary UpdateItemInput {
+    required DOMString id;
+    required DOMString name;
+};
+dictionary EmptyOutput {};
+interface ItemsService {
+    HealthOutput health(optional EmptyInput input = {});
+    ItemList listItems(optional EmptyInput input = {});
+    Item createItem(CreateItemInput input);
+    Item getItem(ItemId input);
+    Item updateItem(UpdateItemInput input);
+    EmptyOutput deleteItem(ItemId input);
+};

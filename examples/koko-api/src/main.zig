@@ -11,7 +11,7 @@ pub fn main(init: std.process.Init) !void {
     var settings = try config.Config.load(init, &environment);
     defer settings.deinit();
 
-    var postgres_client = try postgres.Postgres.init(init.gpa, settings.conninfo);
+    var postgres_client = try postgres.Postgres.initWithOptions(init.gpa, settings.conninfo, .{ .connect_timeout_seconds = 5, .statement_timeout_ms = 5000, .lock_timeout_ms = 2000 });
     defer postgres_client.deinit();
     var database = try w.database.Database.init(init.gpa, postgres_client.driver(), 1, 8);
     defer database.deinit() catch unreachable;
@@ -25,4 +25,12 @@ pub fn main(init: std.process.Init) !void {
     const address = try std.Io.net.IpAddress.parse(settings.host, settings.port);
     std.log.info("koko-api listening on http://{s}:{d}", .{ settings.host, settings.port });
     try w.server.serve(init.io, init.gpa, address, runtime.app, w.server.Options.fromConfig(runtime.config));
+}
+
+test {
+    _ = config;
+    _ = migrations;
+    _ = postgres;
+    _ = @import("modules/items/model.zig");
+    _ = @import("modules/items/handlers.zig");
 }

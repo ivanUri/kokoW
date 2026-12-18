@@ -680,3 +680,38 @@ Postgres supports opt-in connection, statement and lock timeouts.
   lock-free dial reservation, busy shutdown and idle handle retirement.
 - Driver option tests and live PostgreSQL proof are exercised by the
   application test gate in the subsequent integration batch.
+
+## Contract-first PostgreSQL acceptance and performance sample
+
+Linux x86_64, Zig 0.17.1, Node 24.24.0, PostgreSQL 17.12; disposable loopback
+database, exact IDL pin cached from its upstream Git tree. The example routes
+now use generated contextual IDL bindings rather than separate handwritten
+wire models. The generated SDK uses typed item objects and item arrays.
+
+- Debug and ReleaseSafe framework: PASS, 108/108 each.
+- Optional Koko IDL fixture integration: PASS, 2/2.
+- PostgreSQL app and driver tests: PASS, 7/7.
+- Codegen/OpenAPI/SDK, formatter, architecture and progress validation: PASS.
+- Real SDK CRUD: PASS (PATCH, numeric ID and name validation, malformed and
+  spoofed JSON, structured 400/404, parallel creates, delete 204).
+- Tagged backend termination: PASS; the API recovered via new leases.
+- Process restart and migration idempotency: PASS, 2 migration rows and
+  zero test item rows after cleanup.
+- ReleaseFast loopback benchmark: 5 workloads, 1000 measured requests per
+  workload per concurrency level; all successful. 100 warmup requests each.
+
+| Workload | Concurrency 32 req/s | p95 ms | Concurrency 64 req/s | p95 ms |
+|---|---:|---:|---:|---:|
+| Plain | 1897 | 29.68 | 1764 | 63.52 |
+| JSON | 4424 | 14.44 | 1661 | 283.38 |
+| CPU | 3522 | 13.24 | 4172 | 16.80 |
+| Bulk | 2122 | 17.99 | 5771 | 16.35 |
+| PostgreSQL SELECT 1 | 2106 | 17.86 | 3121 | 26.25 |
+
+This is a single shared cloud-host sample, not an SLA or a cross-framework
+comparison. In particular the high JSON p95 at concurrency 64 indicates
+load-tail work remains; measure on a dedicated host with multiple repeats.
+The harness includes client, network loopback and server cost; do not compare
+these numbers against other machines or keep-alive benchmarks without
+matching the workload. Native Windows/macOS and the new real-PostgreSQL
+CI job must be verified for the final commit.
