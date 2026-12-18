@@ -17,6 +17,7 @@ pub const RequestScope = struct {
     cancellation: cancellation.Token = .{},
     deadline: deadline.Deadline,
     write_deadline: deadline.Deadline,
+    started: ?std.Io.Clock.Timestamp = null,
     state: ConnectionState = .accepted,
 
     pub fn init(
@@ -30,6 +31,7 @@ pub const RequestScope = struct {
             .io = io,
             .deadline = deadline.Deadline.fromMilliseconds(io, read_timeout_ms),
             .write_deadline = deadline.Deadline.fromMilliseconds(io, write_timeout_ms),
+            .started = if (io) |actual_io| std.Io.Clock.Timestamp.now(actual_io, .awake) else null,
         };
     }
 

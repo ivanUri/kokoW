@@ -79,11 +79,15 @@ và lỗi dependency được phân loại deterministic.
 
 ### Observability
 
-- [ ] Structured logs có request ID/correlation ID và redaction policy.
-- [ ] Metrics cho request count, status, latency, active connections, queue,
-  rejection, timeout và error rate.
+- [x] Framework request event hook có request ID, method, normalized path,
+  status và duration; query/body không đi vào record. Application sink vẫn
+  phải cung cấp structured-log redaction/export policy.
+- [x] Process-local atomic metrics cho request count, status class và tổng
+  latency đã có; active connections, queue, rejection, timeout, error rate và
+  exporter production vẫn cần nối tiếp.
 - [ ] Tracing hoặc propagation hook cho downstream calls.
-- [ ] Health/readiness/liveness endpoints không làm lộ thông tin nhạy cảm.
+- [x] Health/readiness lifecycle state `starting/ready/draining/stopped/failed`
+  đã có; route probe và response policy vẫn do application/deployment wiring.
 - [ ] Alert thresholds và runbook cho saturation, error spike, latency và
   dependency failure.
 
@@ -142,7 +146,7 @@ Trước mỗi production release, tất cả điều kiện sau phải đạt:
 2. Authentication/authorization + secrets/configuration.
 3. Storage adapter + migration/backup/recovery.
 4. Rate limiting + security regression suite.
-5. Observability + health/readiness + runbook.
+5. Observability exporters/tracing + health/readiness routes + runbook.
 6. Load/E2E/cross-platform gates.
 7. Feature-specific additions như HTTP/2, upload và WebSocket application
    lifecycle.

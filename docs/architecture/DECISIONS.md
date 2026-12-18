@@ -88,3 +88,12 @@ provided key/clock, while `security.rate_limit.enforce` fails closed when the
 policy is absent and returns stable 429/`Retry-After` responses. Distributed
 coordination, trusted proxy/IP extraction and metrics remain application-owned.
 See [ADR-0009](adr/0009-bounded-rate-limit-gate.md).
+
+## ADR-014 - Operational core instrumentation and health state
+
+The runtime assigns a borrowed request ID, emits only method/path/status and
+duration metadata, updates process-local atomic metrics and exposes a health
+state transition for liveness/readiness probes. Query strings, headers and
+bodies are deliberately excluded from the framework record. Application sinks,
+tracing/exporters and actual probe routes remain outside the transport core.
+See [ADR-0010](adr/0010-operational-core-instrumentation.md).

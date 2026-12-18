@@ -15,6 +15,8 @@ pub const Request = struct {
     query: []const u8,
     headers: []const Header,
     body: []const u8,
+    /// Runtime metadata, never serialized and never read from the wire.
+    request_id: []const u8 = "",
 
     /// Validates origin-form syntax and retains borrowed slices without decoding.
     /// The caller must keep target, headers, and body alive until dispatch ends.

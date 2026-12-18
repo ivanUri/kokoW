@@ -32,6 +32,8 @@
   behavior and request principal propagation.
 - Added a bounded application-keyed rate-limit gate with fixed-capacity storage,
   expired-slot reuse and stable 429/Retry-After behavior.
+- Added operational core hooks: request IDs, redacted request records,
+  process-local atomic metrics and runtime health/readiness transitions.
 
 ## Next safe batch
 
@@ -45,8 +47,8 @@
 ## Known blockers
 
 - No concrete credential provider, TLS, sessions, distributed rate-limit
-  coordination/telemetry or storage adapter is implemented; bounded auth and
-  local rate-limit gates are now present.
+  coordination/telemetry or storage adapter is implemented; operational
+  exporters/tracing and automatic health routes are also application-owned.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
 

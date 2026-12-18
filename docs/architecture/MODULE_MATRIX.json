@@ -78,7 +78,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Runtime server and connection ownership live below src/runtime", "Dispatch uses an explicit interface and does not import application modules"],
-      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md"],
+      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/health.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md", "docs/architecture/adr/0010-operational-core-instrumentation.md"],
       "blockers": ["Native HTTP upgrade, TLS and socket readiness remain application-owned"]
     },
     {
@@ -174,8 +174,8 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Observability is injectable and cannot own request or business state"],
-      "actual_evidence": ["src/observability/events.zig", "src/observability/root.zig"],
-      "blockers": ["Only the stable event/sink contract is in this migration; metrics/tracing implementations remain deferred"]
+      "actual_evidence": ["src/observability/events.zig", "src/observability/root.zig", "src/runtime/server.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0010-operational-core-instrumentation.md"],
+      "blockers": ["Structured log exporters, tracing propagation, active-connection/queue metrics and alerting remain deferred"]
     },
     {
       "module_id": "integrations",

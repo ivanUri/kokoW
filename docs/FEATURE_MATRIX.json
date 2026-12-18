@@ -130,6 +130,20 @@
       "commit": null
     },
     {
+      "id": "A2-OPS-001",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Request instrumentation, process-local metrics and health/readiness lifecycle state",
+      "dependencies": ["A1-CORE-001", "A2-RUNTIME-001", "A2-RUNTIME-002"],
+      "public_api": "ObservabilityHooks, Metrics, HealthState, Context.request_id",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Runtime emits request id/method/path/status/duration metadata without query or body, returns x-request-id, updates atomic status metrics and transitions health state through serving lifecycle",
+      "evidence": ["src/observability/events.zig", "src/runtime/health.zig", "src/runtime/transport.zig", "src/runtime/server.zig", "src/http/request.zig", "src/middleware/context.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0010-operational-core-instrumentation.md"],
+      "platform": "Windows x64, Zig 0.17.1",
+      "blocker": "Structured log exporter, tracing propagation, active-connection/queue metrics and automatic probe routes remain deployment/application-owned",
+      "commit": null
+    },
+    {
       "id": "A3-IDL-001",
       "architecture_status": "IMPLEMENTED",
       "scope": "Generated Koko IDL native contract route",

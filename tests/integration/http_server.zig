@@ -14,6 +14,10 @@ fn invalid(_: *w.Context) !w.Response {
     return .{ .body = "unsafe", .headers = &.{.{ .name = "x-invalid", .value = "injected\r\nX-Bad: yes" }} };
 }
 
+fn requestID(ctx: *w.Context) !w.Response {
+    return w.Response.text(ctx.request_id);
+}
+
 const DispatcherFixture = struct {
     fn app() !w.App {
         return w.App.init(&.{.{ .method = .GET, .pattern = "/hello", .handler = hello }}, &.{});
@@ -75,6 +79,21 @@ test "public server facade dispatches a request" {
     try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{});
     try std.testing.expect(std.mem.find(u8, output.written(), "200 OK") != null);
     try std.testing.expect(std.mem.find(u8, output.written(), "hello") != null);
+}
+
+test "request instrumentation returns an id and records metrics without query data" {
+    const app = try w.App.init(&.{.{ .method = .GET, .pattern = "/trace", .handler = requestID }}, &.{});
+    var metrics = w.Metrics{};
+    var hooks = w.ObservabilityHooks{ .metrics = &metrics };
+    var input = std.Io.Reader.fixed("GET /trace?token=secret HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{ .observability = &hooks });
+    try std.testing.expect(std.mem.find(u8, output.written(), "x-request-id: req-") != null);
+    try std.testing.expect(std.mem.find(u8, output.written(), "token=secret") == null);
+    const snapshot = metrics.snapshot();
+    try std.testing.expectEqual(@as(u64, 1), snapshot.requests);
+    try std.testing.expectEqual(@as(u64, 1), snapshot.status_2xx);
 }
 
 test "keep alive and explicit close remain bounded" {

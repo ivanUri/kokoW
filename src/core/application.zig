@@ -118,6 +118,7 @@ pub const App = struct {
             .request = request,
             .params = found.params,
             .operation_id = found.route.operation_id,
+            .request_id = request.request_id,
             .services = self.services,
             .cancellation = token,
             .deadline = request_deadline,

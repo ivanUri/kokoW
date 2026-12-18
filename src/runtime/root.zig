@@ -7,6 +7,7 @@ pub const http1 = @import("../http/http1/root.zig");
 pub const server = @import("server.zig");
 pub const socket = @import("socket.zig");
 pub const transport = @import("transport.zig");
+pub const health = @import("health.zig");
 
 test {
     _ = cancellation;
@@ -17,4 +18,5 @@ test {
     _ = server;
     _ = socket;
     _ = transport;
+    _ = health;
 }

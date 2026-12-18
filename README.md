@@ -113,13 +113,13 @@ deployment gates that still require implementation.
 
 | Implemented foundation | Explicitly deferred |
 |---|---|
-| Transport-independent dispatch, concurrent serving, keep-alive and deadlines | TLS, distributed rate limiting and observability |
+| Transport-independent dispatch, concurrent serving, keep-alive and deadlines | TLS, distributed rate limiting, tracing and observability exporters |
 | Static and parameterized routes, precedence, method matching | Trie optimization, named/wildcard routes, path decoding |
 | Middleware pipeline, route groups, error mapping, fail-closed auth and bounded rate-limit gates | Concrete credential provider, sessions and CSRF |
 | Typed JSON inputs and outputs, generated HTTP bindings and OpenAPI/TypeScript client | Frontend framework integration |
 | Bounded HTTP/1 head/body, chunked body, streaming response and optional WebSocket protocol adapter | HTTP/2, native upgrade I/O, TLS |
 | HEAD fallback, 404/405 and Allow | Static assets, multipart and file streaming |
-| Loopback demo, wire tests, CI and benchmark baseline | Production hardening and enforced performance SLA |
+| Loopback demo, wire tests, request instrumentation, health state, CI and benchmark baseline | Production hardening and enforced performance SLA |
 
 The transport uses Zig's standard HTTP/1 implementation rather than introducing
 a novel wire parser. Path parameters and queries remain raw encoded bytes. Request

@@ -13,6 +13,8 @@ const transport = @import("transport.zig");
 const concurrent = @import("concurrent.zig");
 const http1 = @import("../http/http1/root.zig");
 const connection = @import("connection.zig");
+const health = @import("health.zig");
+const observability = @import("../observability/events.zig");
 
 pub const max_headers = 64;
 pub const max_response_headers = 32;
@@ -109,6 +111,8 @@ pub const Options = struct {
     keep_alive: bool = true,
     max_requests_per_connection: ?usize = 100,
     max_connections: ?usize = null,
+    observability: ?*observability.Hooks = null,
+    health: ?*health.State = null,
 
     pub fn fromConfig(config: core_config.Config) Options {
         return .{
@@ -137,7 +141,7 @@ pub const Options = struct {
 };
 
 fn reservedHeader(name: []const u8) bool {
-    for ([_][]const u8{ "content-length", "transfer-encoding", "connection", "content-type", "trailer", "upgrade" }) |reserved| {
+    for ([_][]const u8{ "content-length", "transfer-encoding", "connection", "content-type", "trailer", "upgrade", "x-request-id" }) |reserved| {
         if (std.ascii.eqlIgnoreCase(name, reserved)) return true;
     }
     return false;
@@ -160,8 +164,8 @@ fn writeErrorAndClose(req: *std.http.Server.Request, status: http.Status, messag
     return false;
 }
 
-fn writeResponse(req: *std.http.Server.Request, response: http.Response, options: Options, keep_alive: bool) !void {
-    var headers: [max_response_headers + 1]http.Header = undefined;
+fn writeResponse(req: *std.http.Server.Request, response: http.Response, options: Options, keep_alive: bool, request_id: []const u8) !void {
+    var headers: [max_response_headers + 2]http.Header = undefined;
     const code = @backingInt(response.status);
     if (response.headers.len > options.max_response_headers or !http.isHeaderValue(response.content_type) or
         code < 200 or code > 599) return writeError(req, .internal_server_error, "Internal server error");
@@ -172,6 +176,10 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, options
             return writeError(req, .internal_server_error, "Internal server error");
         headers[i + 1] = header;
     }
+    const header_count = if (request_id.len == 0) response.headers.len + 1 else blk: {
+        headers[response.headers.len + 1] = .{ .name = "x-request-id", .value = request_id };
+        break :blk response.headers.len + 2;
+    };
 
     const no_body = code == 204 or code == 205 or code == 304;
     if (response.stream != null and (no_body or response.body.len != 0))
@@ -183,7 +191,7 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, options
                 .status = response.status,
                 .version = req.head.version,
                 .keep_alive = keep_alive,
-                .extra_headers = headers[0 .. response.headers.len + 1],
+                .extra_headers = headers[0..header_count],
                 .transfer_encoding = .chunked,
             },
         });
@@ -195,7 +203,7 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, options
         .status = response.status,
         .version = req.head.version,
         .keep_alive = keep_alive,
-        .extra_headers = headers[0 .. response.headers.len + 1],
+        .extra_headers = headers[0..header_count],
         .transfer_encoding = if (code == 204 or code == 304) .none else null,
     });
 }
@@ -309,6 +317,9 @@ fn handleRequest(
 
     var request = http.Request.init(req.head.method, target, headers.items, "") catch
         return writeErrorAndClose(&req, .bad_request, "Invalid request target");
+    var request_id_buffer: [32]u8 = undefined;
+    const request_id = if (options.observability) |hooks| hooks.nextRequestId(&request_id_buffer) else "";
+    request.request_id = request_id;
     if (declared > 0) {
         const body = try a.alloc(u8, @intCast(declared));
         var buffer: [4096]u8 = undefined;
@@ -342,8 +353,21 @@ fn handleRequest(
         .streaming = response.stream != null,
         .force_close = force_close or !options.keep_alive,
     });
-    try writeResponse(&req, response, options, response_plan.keep_alive);
+    try writeResponse(&req, response, options, response_plan.keep_alive, request_id);
     try loop.finish(response_plan);
+    if (options.observability) |hooks| {
+        const duration_ns: u64 = if (io) |actual_io| if (scope.started) |started| blk: {
+            const elapsed = started.durationTo(std.Io.Clock.Timestamp.now(actual_io, .awake)).raw.nanoseconds;
+            break :blk if (elapsed > 0) @intCast(elapsed) else 0;
+        } else 0 else 0;
+        hooks.record(.{
+            .request_id = request_id,
+            .method = @tagName(request.method),
+            .path = request.path,
+            .status = @intCast(@backingInt(response.status)),
+            .duration_ns = duration_ns,
+        });
+    }
     return response_plan.keep_alive;
 }
 
@@ -402,10 +426,15 @@ pub fn serveWithShutdown(
     shutdown: ?*ShutdownController,
 ) !void {
     try options.validate();
-    var listener = try address.listen(io, .{ .reuse_address = true });
+    if (options.health) |state| state.markStarting();
+    var listener = address.listen(io, .{ .reuse_address = true }) catch |err| {
+        if (options.health) |state| state.markFailed();
+        return err;
+    };
     defer {
         const listener_closed = if (shutdown) |controller| controller.detach(&listener) else false;
         if (!listener_closed) listener.deinit(io);
+        if (options.health) |state| state.markStopped();
     }
     if (shutdown) |controller| controller.attach(&listener);
 
@@ -415,7 +444,9 @@ pub fn serveWithShutdown(
     });
     defer pool.deinit();
     try pool.start();
+    if (options.health) |state| state.markReady();
     defer {
+        if (options.health) |state| state.markDraining();
         pool.shutdown(.drain);
         pool.join() catch {};
     }
@@ -482,6 +513,7 @@ const ShutdownServeTest = struct {
     io: std.Io,
     allocator: std.mem.Allocator,
     controller: *ShutdownController,
+    health: *health.State,
     done: std.Io.Event = .unset,
     result: ?anyerror = null,
 };
@@ -493,7 +525,7 @@ fn runShutdownServeTest(context: *ShutdownServeTest) void {
         context.allocator,
         address,
         .{ .context = undefined, .dispatch = testDispatch },
-        .{ .max_workers = 1, .queue_capacity = 1 },
+        .{ .max_workers = 1, .queue_capacity = 1, .health = context.health },
         context.controller,
     ) catch |err| {
         context.result = err;
@@ -506,14 +538,17 @@ fn runShutdownServeTest(context: *ShutdownServeTest) void {
 
 test "shutdown controller wakes accept and drains the pool" {
     var controller = ShutdownController.init(std.testing.io);
+    var health_state = health.State{};
     var state = ShutdownServeTest{
         .io = std.testing.io,
         .allocator = std.testing.allocator,
         .controller = &controller,
+        .health = &health_state,
     };
     const thread = try std.Thread.spawn(.{}, runShutdownServeTest, .{&state});
     controller.request();
     state.done.waitUncancelable(std.testing.io);
     thread.join();
     try std.testing.expect(state.result == null);
+    try std.testing.expectEqual(health.Status.stopped, health_state.snapshot().status);
 }

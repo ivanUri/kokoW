@@ -113,6 +113,25 @@ coordination, key trust and telemetry remain application-owned.
 | `zig build test --summary all` | PASS: 75/75 tests |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 
+## Operational core instrumentation batch - 2026-12-19
+
+The runtime now provides a borrowed monotonic `req-*` ID, emits it as
+`x-request-id`, records only method/path/status/duration metadata, and updates
+process-local atomic metrics. `HealthState` transitions through starting,
+ready, draining, stopped and failed so an application or service manager can
+implement probes without inspecting application state.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 79/79 tests |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 79/79 tests |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `node tools/codegen/check.ts` | PASS |
+| `node tools/codegen/client-check.ts` | PASS |
+| `zig build -Dwith-idl=true idl-check` | PASS: 1/1 contract test |
+| `zig build -Dwith-websocket=true websocket-check` | PASS |
+
 Canonical evidence is tracked in `docs/architecture/STRUCTURE.md`,
 `MODULE_MATRIX.json`, `MIGRATION_REPORT.md` and the ADR records. Deferred work
 remains explicit: TLS/auth providers, native WebSocket upgrade I/O, HTTP/2,
