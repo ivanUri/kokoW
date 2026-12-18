@@ -1,0 +1,63 @@
+# Database engine
+
+KokoW now has a vendor-neutral database engine, but it intentionally does not
+bundle a PostgreSQL, MySQL, SQLite or Mongo client. This keeps the native
+framework dependency-light and lets each adapter own wire protocol,
+authentication, dialect and driver-specific retry behavior.
+
+The framework owns:
+
+- bounded connection pool admission and lease lifetime;
+- acquire timeout and cancellation callbacks;
+- query parameter/value and result ownership contracts;
+- transaction begin/commit/rollback semantics;
+- ordered, idempotent migration orchestration;
+- typed-service registration and Runtime start/stop lifecycle.
+
+## Application setup
+
+An application provides a `database.Driver`, then installs the database before
+building the application:
+
+```zig
+const kokow = @import("kokow");
+
+var database = try kokow.database.Database.init(allocator, driver, 1, 8);
+defer database.deinit() catch unreachable;
+
+var builder = try kokow.ApplicationBuilder.init(allocator, .{});
+defer builder.deinit();
+try database.install(&builder);
+
+var runtime = try builder.build();
+try runtime.start();
+defer {
+    runtime.shutdown() catch {};
+    runtime.deinit() catch {};
+}
+```
+
+Handlers resolve the database through the existing typed service registry:
+
+```zig
+const database = ctx.service(kokow.database.Database) orelse return error.DatabaseUnavailable;
+const result = try database.queryWithOptions(.{
+    .timeout_ms = 500,
+    .io = ctx.io,
+}, ctx.allocator, .{
+    .sql = "SELECT id, name FROM users WHERE id = $1",
+    .params = &.{.{ .integer = 42 }},
+});
+defer result.deinit();
+```
+
+Drivers should translate their native errors into the framework boundary by
+returning success for handled operations and any error for failure; KokoW maps
+non-allocation driver errors to stable operation errors such as
+`ConnectionFailed`, `QueryFailed`, `ExecuteFailed` and transaction/migration
+failures. Driver implementations must copy result data through `Result` so
+network buffers can be reused after the callback returns.
+
+Concrete drivers are intentionally a separate integration package. A driver
+must implement `connect`, `close`, `execute` and `query`; transaction and
+migration callbacks are required when those features are advertised.

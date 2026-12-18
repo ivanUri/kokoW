@@ -1,0 +1,648 @@
+//! Vendor-neutral database engine contract.
+//!
+//! The framework owns pool admission, lease lifetime, transaction semantics,
+//! bounded query inputs and migration ordering. A driver owns wire protocol,
+//! authentication, SQL dialect and concrete connection handles. This keeps the
+//! default KokoW package dependency-free while allowing PostgreSQL, MySQL,
+//! SQLite, Mongo-like or application-owned drivers to share one API.
+const std = @import("std");
+const lifecycle = @import("../core/lifecycle.zig");
+
+const SpinLock = struct {
+    state: std.atomic.Value(bool) = .init(false),
+
+    fn lock(self: *SpinLock) void {
+        while (self.state.cmpxchgWeak(false, true, .acquire, .monotonic) != null) std.Thread.yield() catch {};
+    }
+
+    fn unlock(self: *SpinLock) void {
+        self.state.store(false, .release);
+    }
+};
+
+pub const max_connections = 128;
+pub const max_query_bytes = 64 * 1024;
+pub const max_parameters = 128;
+
+pub const Value = union(enum) {
+    null,
+    integer: i64,
+    unsigned: u64,
+    float: f64,
+    boolean: bool,
+    text: []const u8,
+    bytes: []const u8,
+};
+
+pub const Query = struct {
+    sql: []const u8,
+    params: []const Value = &.{},
+
+    pub fn validate(self: Query) !void {
+        if (self.sql.len == 0 or self.sql.len > max_query_bytes) return error.InvalidQuery;
+        if (self.params.len > max_parameters) return error.TooManyParameters;
+    }
+};
+
+pub const ExecResult = struct {
+    affected_rows: u64 = 0,
+    last_insert_id: ?u64 = null,
+};
+
+pub const Column = struct {
+    name: []const u8,
+};
+
+/// Result owns all column names, row arrays and text/byte copies through its
+/// private arena. Driver implementations should use addColumn/addRow rather
+/// than returning pointers into a reusable network buffer.
+pub const Result = struct {
+    allocator: std.mem.Allocator,
+    arena: std.heap.ArenaAllocator,
+    columns: std.ArrayList(Column) = .empty,
+    rows: std.ArrayList([]const Value) = .empty,
+
+    pub fn init(allocator: std.mem.Allocator) Result {
+        return .{ .allocator = allocator, .arena = std.heap.ArenaAllocator.init(allocator) };
+    }
+
+    pub fn deinit(self: *Result) void {
+        self.columns.deinit(self.allocator);
+        self.rows.deinit(self.allocator);
+        self.arena.deinit();
+        self.* = undefined;
+    }
+
+    pub fn addColumn(self: *Result, name: []const u8) !void {
+        const copied = try self.arena.allocator().dupe(u8, name);
+        try self.columns.append(self.allocator, .{ .name = copied });
+    }
+
+    pub fn addRow(self: *Result, values: []const Value) !void {
+        const copied = try self.arena.allocator().alloc(Value, values.len);
+        for (values, 0..) |value, index| copied[index] = try copyValue(self.arena.allocator(), value);
+        try self.rows.append(self.allocator, copied);
+    }
+
+    pub fn row(self: *const Result, index: usize) ?[]const Value {
+        if (index >= self.rows.items.len) return null;
+        return self.rows.items[index];
+    }
+
+    pub fn column(self: *const Result, index: usize) ?Column {
+        if (index >= self.columns.items.len) return null;
+        return self.columns.items[index];
+    }
+
+    fn copyValue(allocator: std.mem.Allocator, value: Value) !Value {
+        return switch (value) {
+            .null => .null,
+            .integer => |item| .{ .integer = item },
+            .unsigned => |item| .{ .unsigned = item },
+            .float => |item| .{ .float = item },
+            .boolean => |item| .{ .boolean = item },
+            .text => |item| .{ .text = try allocator.dupe(u8, item) },
+            .bytes => |item| .{ .bytes = try allocator.dupe(u8, item) },
+        };
+    }
+};
+
+pub const CancelCheck = struct {
+    context: *anyopaque,
+    is_cancelled: *const fn (*anyopaque) bool,
+};
+
+pub const AcquireOptions = struct {
+    /// A null timeout means fail immediately when all connections are busy.
+    /// A non-null timeout requires `io` so the deadline uses a monotonic clock.
+    timeout_ms: ?u64 = null,
+    io: ?std.Io = null,
+    cancellation: ?CancelCheck = null,
+};
+
+pub const ConnectFn = *const fn (*anyopaque, std.mem.Allocator) anyerror!*anyopaque;
+pub const CloseFn = *const fn (*anyopaque, *anyopaque) anyerror!void;
+pub const ExecuteFn = *const fn (*anyopaque, *anyopaque, Query) anyerror!ExecResult;
+pub const QueryFn = *const fn (*anyopaque, *anyopaque, Query, *Result) anyerror!void;
+pub const TransactionFn = *const fn (*anyopaque, *anyopaque) anyerror!void;
+pub const CurrentMigrationFn = *const fn (*anyopaque, *anyopaque) anyerror!?u64;
+pub const RecordMigrationFn = *const fn (*anyopaque, *anyopaque, u64, []const u8) anyerror!void;
+
+/// Drivers are deliberately callback-based so no concrete database library
+/// enters the default build. A driver context is application-owned and must
+/// remain alive for the Database lifetime.
+pub const Driver = struct {
+    name: []const u8,
+    context: *anyopaque,
+    connect: ConnectFn,
+    close: CloseFn,
+    execute: ExecuteFn,
+    query: QueryFn,
+    begin: ?TransactionFn = null,
+    commit: ?TransactionFn = null,
+    rollback: ?TransactionFn = null,
+    current_migration: ?CurrentMigrationFn = null,
+    record_migration: ?RecordMigrationFn = null,
+
+    pub fn validate(self: Driver) !void {
+        if (self.name.len == 0) return error.InvalidDriverName;
+        const transaction_callbacks = @as(usize, @intFromBool(self.begin != null)) +
+            @as(usize, @intFromBool(self.commit != null)) + @as(usize, @intFromBool(self.rollback != null));
+        if (transaction_callbacks != 0 and transaction_callbacks != 3) return error.IncompleteTransactionDriver;
+        const migration_callbacks = @as(usize, @intFromBool(self.current_migration != null)) +
+            @as(usize, @intFromBool(self.record_migration != null));
+        if (migration_callbacks != 0 and migration_callbacks != 2) return error.IncompleteMigrationDriver;
+    }
+};
+
+const Slot = struct {
+    handle: ?*anyopaque = null,
+    busy: bool = false,
+};
+
+pub const Lease = struct {
+    database: *Database,
+    slot_index: usize,
+    released: bool = false,
+
+    pub fn execute(self: *Lease, statement: Query) !ExecResult {
+        try self.ensureOpen();
+        try statement.validate();
+        return self.database.executeOnSlot(self.slot_index, statement);
+    }
+
+    pub fn query(self: *Lease, allocator: std.mem.Allocator, statement: Query) !Result {
+        try self.ensureOpen();
+        try statement.validate();
+        return self.database.queryOnSlot(self.slot_index, allocator, statement);
+    }
+
+    pub fn begin(self: *Lease) !Transaction {
+        try self.ensureOpen();
+        const driver = self.database.driver;
+        const begin_fn = driver.begin orelse return error.TransactionsUnsupported;
+        const handle = self.database.slotHandle(self.slot_index) orelse return error.ConnectionLost;
+        begin_fn(driver.context, handle) catch |err| return mapDriverError(err, error.TransactionBeginFailed);
+        return .{ .lease = self };
+    }
+
+    pub fn release(self: *Lease) void {
+        if (self.released) return;
+        self.database.release(self.slot_index);
+        self.released = true;
+    }
+
+    fn ensureOpen(self: *const Lease) !void {
+        if (self.released) return error.LeaseReleased;
+        if (!self.database.started) return error.DatabaseNotStarted;
+        if (self.database.slotHandle(self.slot_index) == null) return error.ConnectionLost;
+    }
+};
+
+pub const Transaction = struct {
+    lease: *Lease,
+    state: State = .active,
+
+    const State = enum { active, committed, rolled_back };
+
+    pub fn execute(self: *Transaction, statement: Query) !ExecResult {
+        try self.ensureActive();
+        return self.lease.execute(statement);
+    }
+
+    pub fn query(self: *Transaction, allocator: std.mem.Allocator, statement: Query) !Result {
+        try self.ensureActive();
+        return self.lease.query(allocator, statement);
+    }
+
+    pub fn commit(self: *Transaction) !void {
+        try self.ensureActive();
+        const driver = self.lease.database.driver;
+        const commit_fn = driver.commit orelse return error.TransactionsUnsupported;
+        const handle = self.lease.database.slotHandle(self.lease.slot_index) orelse return error.ConnectionLost;
+        commit_fn(driver.context, handle) catch |err| return mapDriverError(err, error.TransactionCommitFailed);
+        self.state = .committed;
+    }
+
+    pub fn rollback(self: *Transaction) !void {
+        if (self.state != .active) return;
+        const driver = self.lease.database.driver;
+        const rollback_fn = driver.rollback orelse return error.TransactionsUnsupported;
+        const handle = self.lease.database.slotHandle(self.lease.slot_index) orelse return error.ConnectionLost;
+        rollback_fn(driver.context, handle) catch |err| return mapDriverError(err, error.TransactionRollbackFailed);
+        self.state = .rolled_back;
+    }
+
+    pub fn deinit(self: *Transaction) void {
+        self.rollback() catch {};
+    }
+
+    fn ensureActive(self: *const Transaction) !void {
+        if (self.state != .active) return error.TransactionClosed;
+        try self.lease.ensureOpen();
+    }
+};
+
+pub const Migration = struct {
+    version: u64,
+    name: []const u8,
+    up_sql: []const u8,
+    down_sql: []const u8 = "",
+};
+
+pub const Database = struct {
+    allocator: std.mem.Allocator,
+    driver: Driver,
+    slots: []Slot,
+    min_connections: usize,
+    max_connections: usize,
+    mutex: SpinLock = .{},
+    started: bool = false,
+    deinitialized: bool = false,
+    name: []const u8,
+
+    pub fn init(allocator: std.mem.Allocator, driver: Driver, min: usize, max: usize) !Database {
+        try driver.validate();
+        if (min == 0 or max == 0 or min > max or max > max_connections) return error.InvalidPoolSize;
+        const slots = try allocator.alloc(Slot, max);
+        @memset(slots, .{});
+        return .{ .allocator = allocator, .driver = driver, .slots = slots, .min_connections = min, .max_connections = max, .name = driver.name };
+    }
+
+    pub fn deinit(self: *Database) !void {
+        if (self.deinitialized) return;
+        if (self.started) return error.DatabaseStillStarted;
+        self.allocator.free(self.slots);
+        self.deinitialized = true;
+    }
+
+    pub fn lifecycleHook(self: *Database) lifecycle.Hook {
+        return .{ .name = self.name, .context = self, .start = startHook, .stop = stopHook };
+    }
+
+    /// Installs the database as a typed application service and lifecycle
+    /// resource. The builder remains generic and never imports this adapter.
+    pub fn install(self: *Database, builder: anytype) !void {
+        try builder.provide(Database, self);
+        try builder.addLifecycleHook(self.lifecycleHook());
+    }
+
+    pub fn start(self: *Database) !void {
+        if (self.deinitialized) return error.DatabaseDeinitialized;
+        if (self.started) return error.DatabaseAlreadyStarted;
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        var connected: usize = 0;
+        while (connected < self.min_connections) : (connected += 1) {
+            const handle = self.driver.connect(self.driver.context, self.allocator) catch |err| {
+                var index: usize = 0;
+                while (index < connected) : (index += 1) {
+                    if (self.slots[index].handle) |existing| self.driver.close(self.driver.context, existing) catch {};
+                    self.slots[index] = .{};
+                }
+                return mapDriverError(err, error.ConnectionFailed);
+            };
+            self.slots[connected] = .{ .handle = handle };
+        }
+        self.started = true;
+    }
+
+    pub fn stop(self: *Database) !void {
+        if (!self.started) return;
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        for (self.slots) |slot| if (slot.busy) return error.DatabaseBusy;
+        var first_error: ?anyerror = null;
+        for (self.slots, 0..) |*slot, index| {
+            if (slot.handle) |handle| {
+                self.driver.close(self.driver.context, handle) catch |err| {
+                    if (first_error == null) first_error = mapDriverError(err, error.ConnectionCloseFailed);
+                };
+                self.slots[index] = .{};
+            }
+        }
+        self.started = false;
+        if (first_error) |err| return err;
+    }
+
+    pub fn acquire(self: *Database, options: AcquireOptions) !Lease {
+        if (self.deinitialized) return error.DatabaseDeinitialized;
+        if (!self.started) return error.DatabaseNotStarted;
+        var deadline: ?std.Io.Clock.Timestamp = null;
+        if (options.timeout_ms) |timeout| {
+            const io = options.io orelse return error.IoRequiredForTimeout;
+            const duration: std.Io.Clock.Duration = .{ .raw = .{ .nanoseconds = @intCast(timeout * std.time.ns_per_ms) }, .clock = .awake };
+            deadline = std.Io.Clock.Timestamp.fromNow(io, duration);
+        }
+
+        while (true) {
+            self.mutex.lock();
+            if (!self.started) {
+                self.mutex.unlock();
+                return error.DatabaseNotStarted;
+            }
+            for (self.slots, 0..) |*slot, index| {
+                if (slot.handle != null and !slot.busy) {
+                    slot.busy = true;
+                    self.mutex.unlock();
+                    return .{ .database = self, .slot_index = index };
+                }
+            }
+            for (self.slots, 0..) |*slot, index| {
+                if (slot.handle == null) {
+                    const handle = self.driver.connect(self.driver.context, self.allocator) catch |err| {
+                        self.mutex.unlock();
+                        return mapDriverError(err, error.ConnectionFailed);
+                    };
+                    slot.handle = handle;
+                    slot.busy = true;
+                    self.mutex.unlock();
+                    return .{ .database = self, .slot_index = index };
+                }
+            }
+            self.mutex.unlock();
+
+            if (options.cancellation) |cancellation| if (cancellation.is_cancelled(cancellation.context)) return error.Canceled;
+            const io = options.io orelse return error.PoolExhausted;
+            if (deadline) |when| if (std.Io.Clock.Timestamp.compare(when, .lte, std.Io.Clock.Timestamp.now(io, .awake))) return error.AcquireTimeout;
+            std.Thread.yield() catch {};
+        }
+    }
+
+    pub fn execute(self: *Database, statement: Query) !ExecResult {
+        return self.executeWithOptions(.{}, statement);
+    }
+
+    pub fn executeWithOptions(self: *Database, options: AcquireOptions, statement: Query) !ExecResult {
+        var lease = try self.acquire(options);
+        defer lease.release();
+        return lease.execute(statement);
+    }
+
+    pub fn query(self: *Database, allocator: std.mem.Allocator, statement: Query) !Result {
+        return self.queryWithOptions(.{}, allocator, statement);
+    }
+
+    pub fn queryWithOptions(self: *Database, options: AcquireOptions, allocator: std.mem.Allocator, statement: Query) !Result {
+        var lease = try self.acquire(options);
+        defer lease.release();
+        return lease.query(allocator, statement);
+    }
+
+    pub fn transaction(self: *Database, options: AcquireOptions, callback: *const fn (*Transaction) anyerror!void) !void {
+        var lease = try self.acquire(options);
+        defer lease.release();
+        var tx = try lease.begin();
+        callback(&tx) catch |err| {
+            tx.rollback() catch {};
+            return err;
+        };
+        tx.commit() catch |err| {
+            tx.rollback() catch {};
+            return err;
+        };
+    }
+
+    pub fn migrate(self: *Database, migrations: []const Migration) !usize {
+        if (migrations.len == 0) return 0;
+        for (migrations, 0..) |migration, index| {
+            if (migration.version == 0 or migration.name.len == 0 or migration.up_sql.len == 0) return error.InvalidMigration;
+            if (index > 0 and migration.version <= migrations[index - 1].version) return error.MigrationsNotOrdered;
+        }
+        var lease = try self.acquire(.{});
+        defer lease.release();
+        const current_fn = self.driver.current_migration orelse return error.MigrationsUnsupported;
+        const record_fn = self.driver.record_migration orelse return error.MigrationsUnsupported;
+        const handle = self.slotHandle(lease.slot_index) orelse return error.ConnectionLost;
+        const current_value = current_fn(self.driver.context, handle) catch |err| return mapDriverError(err, error.MigrationReadFailed);
+        const current = current_value orelse 0;
+        var tx = try lease.begin();
+        for (migrations) |migration| {
+            if (migration.version <= current) continue;
+            _ = tx.execute(.{ .sql = migration.up_sql }) catch |err| {
+                tx.rollback() catch {};
+                return err;
+            };
+            record_fn(self.driver.context, handle, migration.version, migration.name) catch |err| {
+                tx.rollback() catch {};
+                return mapDriverError(err, error.MigrationWriteFailed);
+            };
+        }
+        tx.commit() catch |err| {
+            tx.rollback() catch {};
+            return err;
+        };
+        var count: usize = 0;
+        for (migrations) |migration| {
+            if (migration.version > current) count += 1;
+        }
+        return count;
+    }
+
+    fn executeOnSlot(self: *Database, index: usize, statement: Query) !ExecResult {
+        const handle = self.slotHandle(index) orelse return error.ConnectionLost;
+        return self.driver.execute(self.driver.context, handle, statement) catch |err| mapDriverError(err, error.ExecuteFailed);
+    }
+
+    fn queryOnSlot(self: *Database, index: usize, allocator: std.mem.Allocator, statement: Query) !Result {
+        const handle = self.slotHandle(index) orelse return error.ConnectionLost;
+        var result = Result.init(allocator);
+        errdefer result.deinit();
+        self.driver.query(self.driver.context, handle, statement, &result) catch |err| return mapDriverError(err, error.QueryFailed);
+        return result;
+    }
+
+    fn slotHandle(self: *Database, index: usize) ?*anyopaque {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        return self.slots[index].handle;
+    }
+
+    fn release(self: *Database, index: usize) void {
+        self.mutex.lock();
+        self.slots[index].busy = false;
+        self.mutex.unlock();
+    }
+
+    fn startHook(context: *anyopaque) !void {
+        const database: *Database = @ptrCast(@alignCast(context));
+        try database.start();
+    }
+
+    fn stopHook(context: *anyopaque) !void {
+        const database: *Database = @ptrCast(@alignCast(context));
+        try database.stop();
+    }
+};
+
+fn mapDriverError(err: anyerror, fallback: anyerror) anyerror {
+    return if (err == error.OutOfMemory) error.OutOfMemory else fallback;
+}
+
+const FakeDriver = struct {
+    opens: usize = 0,
+    closes: usize = 0,
+    executes: usize = 0,
+    queries: usize = 0,
+    begins: usize = 0,
+    commits: usize = 0,
+    rollbacks: usize = 0,
+    current_version: u64 = 0,
+    recorded: usize = 0,
+
+    fn connect(context: *anyopaque, _: std.mem.Allocator) !*anyopaque {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.opens += 1;
+        return context;
+    }
+
+    fn close(context: *anyopaque, _: *anyopaque) !void {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.closes += 1;
+    }
+
+    fn execute(context: *anyopaque, _: *anyopaque, statement: Query) !ExecResult {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.executes += 1;
+        if (std.mem.eql(u8, statement.sql, "FAIL")) return error.DriverSpecificFailure;
+        return .{ .affected_rows = 1, .last_insert_id = 7 };
+    }
+
+    fn query(context: *anyopaque, _: *anyopaque, statement: Query, result: *Result) !void {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.queries += 1;
+        if (std.mem.eql(u8, statement.sql, "FAIL")) return error.DriverSpecificFailure;
+        try result.addColumn("value");
+        try result.addRow(&.{.{ .text = "ok" }});
+    }
+
+    fn begin(context: *anyopaque, _: *anyopaque) !void {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.begins += 1;
+    }
+
+    fn commit(context: *anyopaque, _: *anyopaque) !void {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.commits += 1;
+    }
+
+    fn rollback(context: *anyopaque, _: *anyopaque) !void {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.rollbacks += 1;
+    }
+
+    fn currentMigration(context: *anyopaque, _: *anyopaque) !?u64 {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        return fake.current_version;
+    }
+
+    fn recordMigration(context: *anyopaque, _: *anyopaque, version: u64, _: []const u8) !void {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.current_version = version;
+        fake.recorded += 1;
+    }
+};
+
+fn fakeDriver(fake: *FakeDriver) Driver {
+    return .{
+        .name = "fake-db",
+        .context = fake,
+        .connect = FakeDriver.connect,
+        .close = FakeDriver.close,
+        .execute = FakeDriver.execute,
+        .query = FakeDriver.query,
+        .begin = FakeDriver.begin,
+        .commit = FakeDriver.commit,
+        .rollback = FakeDriver.rollback,
+        .current_migration = FakeDriver.currentMigration,
+        .record_migration = FakeDriver.recordMigration,
+    };
+}
+
+test "database pool supports query, execute and transaction lifecycle" {
+    var fake = FakeDriver{};
+    var database = try Database.init(std.testing.allocator, fakeDriver(&fake), 1, 2);
+    defer database.deinit() catch unreachable;
+    try database.start();
+    const execution = try database.execute(.{ .sql = "INSERT", .params = &.{.{ .integer = 1 }} });
+    try std.testing.expectEqual(@as(u64, 1), execution.affected_rows);
+    var result = try database.query(std.testing.allocator, .{ .sql = "SELECT" });
+    defer result.deinit();
+    try std.testing.expectEqual(@as(usize, 1), result.rows.items.len);
+    try std.testing.expectEqualStrings("ok", result.row(0).?[0].text);
+    const run = struct {
+        fn transaction(tx: *Transaction) !void {
+            _ = try tx.execute(.{ .sql = "UPDATE" });
+        }
+    }.transaction;
+    try database.transaction(.{}, run);
+    try database.stop();
+    try std.testing.expectEqual(@as(usize, 1), fake.begins);
+    try std.testing.expectEqual(@as(usize, 1), fake.commits);
+    try std.testing.expectEqual(@as(usize, 1), fake.closes);
+}
+
+test "database pool bounds acquisition and maps driver failures" {
+    var fake = FakeDriver{};
+    var database = try Database.init(std.testing.allocator, fakeDriver(&fake), 1, 1);
+    defer database.deinit() catch unreachable;
+    try database.start();
+    var lease = try database.acquire(.{});
+    defer lease.release();
+    try std.testing.expectError(error.PoolExhausted, database.acquire(.{}));
+    var canceled = true;
+    const check = struct {
+        fn run(context: *anyopaque) bool {
+            return @as(*bool, @ptrCast(@alignCast(context))).*;
+        }
+    }.run;
+    try std.testing.expectError(error.Canceled, database.acquire(.{ .timeout_ms = 100, .io = std.testing.io, .cancellation = .{ .context = &canceled, .is_cancelled = check } }));
+    try std.testing.expectError(error.ExecuteFailed, lease.execute(.{ .sql = "FAIL" }));
+    lease.release();
+    try database.stop();
+}
+
+test "database migrations are ordered, transactional and idempotent" {
+    var fake = FakeDriver{};
+    var database = try Database.init(std.testing.allocator, fakeDriver(&fake), 1, 1);
+    defer database.deinit() catch unreachable;
+    try database.start();
+    const migrations = [_]Migration{
+        .{ .version = 1, .name = "create_users", .up_sql = "CREATE users" },
+        .{ .version = 2, .name = "add_email", .up_sql = "ALTER users" },
+    };
+    try std.testing.expectEqual(@as(usize, 2), try database.migrate(&migrations));
+    try std.testing.expectEqual(@as(usize, 0), try database.migrate(&migrations));
+    try std.testing.expectEqual(@as(usize, 2), fake.recorded);
+    try database.stop();
+}
+
+test "database lifecycle hook starts and stops the configured driver" {
+    var fake = FakeDriver{};
+    var database = try Database.init(std.testing.allocator, fakeDriver(&fake), 1, 1);
+    defer database.deinit() catch unreachable;
+    const hook = database.lifecycleHook();
+    const start = hook.start orelse unreachable;
+    const stop = hook.stop orelse unreachable;
+    try start(hook.context);
+    try stop(hook.context);
+    try std.testing.expectEqual(@as(usize, 1), fake.opens);
+    try std.testing.expectEqual(@as(usize, 1), fake.closes);
+}
+
+test "database installs as a typed service and runtime lifecycle resource" {
+    const core_builder = @import("../core/builder.zig");
+    var fake = FakeDriver{};
+    var database = try Database.init(std.testing.allocator, fakeDriver(&fake), 1, 1);
+    defer database.deinit() catch unreachable;
+    var builder = try core_builder.Builder.init(std.testing.allocator, .{});
+    defer builder.deinit();
+    try database.install(&builder);
+    var runtime = try builder.build();
+    try runtime.start();
+    try std.testing.expectEqual(@as(?*Database, &database), runtime.services.?.resolve(Database));
+    try runtime.shutdown();
+    try runtime.deinit();
+    try std.testing.expectEqual(@as(usize, 1), fake.opens);
+    try std.testing.expectEqual(@as(usize, 1), fake.closes);
+}

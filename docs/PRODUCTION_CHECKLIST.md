@@ -63,7 +63,9 @@ expired credential, replay, oversized input và abuse burst.
 
 ### Data và reliability
 
-- [ ] Storage interface có transaction, timeout, cancellation và retry policy.
+- [x] Storage interface có bounded connection pool, transaction, acquire
+  timeout/cancellation và migration contract; query timeout/retry policy vẫn do
+  concrete driver/application cung cấp.
 - [ ] Ít nhất một adapter database thực tế; có migration/versioning và backup
   recovery procedure.
 - [ ] Idempotency policy cho mutation endpoint và xử lý duplicate request.

@@ -12,6 +12,7 @@ the framework is production-complete.
 | Koko IDL | VERIFIED baseline | `idl-check` validates IDL, native adapters, OpenAPI and TypeScript artifacts | Additional encodings and frontend integration remain separate |
 | Security | IMPLEMENTED boundary | Threat model, bounded hostile-input tests, fail-closed auth/authorization and bounded rate-limit gates | Concrete credential provider, TLS, distributed coordination and telemetry remain deferred |
 | Operational core | IMPLEMENTED boundary | Request/trace IDs, redacted event hooks, atomic request/connection/queue metrics, monotonic duration, health state and probe helpers | Exporters, alerting and automatic probe routes remain deferred |
+| Data engine | IMPLEMENTED boundary | Vendor-neutral driver contract, bounded pool leases, query/result ownership, transactions, ordered migrations and Runtime lifecycle/DI integration | Concrete vendor drivers, retry budgets, backup/recovery and production secrets remain application-owned |
 | Taskboard proof | VERIFIED | 21/21 HTTP smoke checks | Browser E2E depends on Chromium |
 | Minimal proof | VERIFIED | `zig build` and loopback GET returned expected text | No optional-module coverage yet |
 

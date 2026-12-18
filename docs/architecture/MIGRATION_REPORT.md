@@ -67,6 +67,16 @@ framework integration and native WebSocket upgrade I/O. These are not
 permission to extend legacy paths; each future change requires an ADR and must
 use the canonical module.
 
+## Vendor-neutral database engine batch - 2026-12-19
+
+The integrations boundary now contains `src/integrations/database.zig`, a
+dependency-free database engine contract for bounded pool admission, typed
+query/result ownership, transactions, ordered migrations and Runtime lifecycle
+installation. The default build still contains no concrete database client;
+PostgreSQL, MySQL, SQLite, Mongo-like and KokoB drivers remain optional leaves.
+This preserves the migration rule that integrations do not become core
+dependencies while making the storage boundary executable and testable.
+
 ## Versioned HTTP mapping batch — 2026-12-18
 
 The contract boundary now owns version-1 HTTP mapping validation in

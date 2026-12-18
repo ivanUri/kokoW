@@ -108,3 +108,9 @@ policy; preflight origin, method and requested-header checks are enforced.
 Dynamic registration and product-specific origin trust remain outside the
 router. Safe path normalization and compiled route ordering are specified in
 [ADR-0012](adr/0012-safe-path-normalization-and-compiled-route-index.md).
+
+## ADR-016 - Vendor-neutral database engine boundary
+
+KokoW now owns the database pool, lease, transaction, result, migration and
+lifecycle/DI contracts while an application-owned `Driver` owns the concrete
+database protocol and authentication. See [ADR-0013](adr/0013-vendor-neutral-database-engine.md).

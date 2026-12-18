@@ -40,6 +40,9 @@
   automatic `OPTIONS/Allow` and validated CORS preflight handling.
 - Added safe RFC3986-unreserved path normalization, bounded query parsing and
   an immutable compiled route index owned by `Runtime`.
+- Added the vendor-neutral database engine: driver callbacks, bounded pool
+  leases, query/result ownership, transactions, migrations and typed-service /
+  lifecycle installation through `Database.install(&builder)`.
 
 ## Next safe batch
 
@@ -58,7 +61,8 @@
   application-owned.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
-- Query percent-decoding, dynamic route registration, TLS and storage remain
+- Query percent-decoding, dynamic route registration, concrete vendor database
+  drivers, TLS, backup/recovery and storage-specific retry policy remain
   deferred by design. The compiled route index is ordered by route specificity;
   it is not a mutable dynamic trie.
 

@@ -186,8 +186,8 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Integrations remain optional leaves and cannot become core dependencies"],
-      "actual_evidence": ["src/integrations/adapter.zig", "src/integrations/root.zig"],
-      "blockers": ["Concrete external integrations remain optional and deferred"]
+      "actual_evidence": ["src/integrations/adapter.zig", "src/integrations/database.zig", "src/integrations/root.zig", "docs/DATABASE.md", "docs/architecture/adr/0013-vendor-neutral-database-engine.md"],
+      "blockers": ["Concrete PostgreSQL/MySQL/SQLite/Mongo drivers, retry budgets, backup and recovery tooling remain optional application integrations"]
     },
     {
       "module_id": "testing",

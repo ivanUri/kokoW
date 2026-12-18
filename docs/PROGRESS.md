@@ -167,6 +167,21 @@ builds an immutable specificity-ordered route index owned by `Runtime`.
 | `zig build -Dwith-idl=true idl-check` | PASS: 1/1 contract test |
 | `zig build -Dwith-websocket=true websocket-check` | PASS |
 
+## Vendor-neutral database engine batch - 2026-12-19
+
+The integrations boundary now provides a reusable database engine contract:
+bounded connection pools and leases, typed query values/results, stable error
+mapping, transaction commit/rollback, ordered idempotent migration callbacks,
+and `Database.install(&builder)` for typed-service and Runtime lifecycle wiring.
+No vendor client is bundled into the default dependency-light build.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 95/95 tests |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 95/95 tests |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
 ## Trace propagation and runtime metrics batch - 2026-12-19
 
 The operational core now validates W3C `traceparent`, propagates trace/span

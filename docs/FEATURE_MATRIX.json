@@ -172,6 +172,20 @@
       "commit": null
     },
     {
+      "id": "A3-DATA-001",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Vendor-neutral database engine, bounded pool, transactions, migrations and lifecycle DI",
+      "dependencies": ["A1-CORE-001", "A1-CORE-002"],
+      "public_api": "database.Database, database.Driver, database.Query, database.Transaction",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Applications can install a database as a typed service, start/stop it with Runtime, acquire bounded leases, execute/query typed values, run transactions and apply ordered idempotent migrations with stable framework errors",
+      "evidence": ["src/integrations/database.zig", "src/integrations/root.zig", "src/root.zig", "docs/DATABASE.md", "docs/architecture/adr/0013-vendor-neutral-database-engine.md"],
+      "platform": "Windows x64, Zig 0.17.1",
+      "blocker": "Concrete PostgreSQL/MySQL/SQLite/Mongo drivers, retry budgets, backup and recovery tooling remain optional application integrations",
+      "commit": null
+    },
+    {
       "id": "A3-IDL-001",
       "architecture_status": "IMPLEMENTED",
       "scope": "Generated Koko IDL native contract route",

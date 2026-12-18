@@ -42,12 +42,16 @@ remain explicit.
 - `src/http/*` owns HTTP values, bounded JSON helpers and HTTP/1 framing.
 - `src/runtime/*` adapts listener, connection and transport lifecycle through
   the `Dispatcher` contract; it does not own application composition.
+- `src/integrations/database.zig` owns the vendor-neutral database pool,
+  transaction, migration and lifecycle/DI contract; concrete vendor drivers
+  remain optional leaves.
 - Koko IDL owns IDL parsing, semantics and code generation. KokoW owns the
   versioned HTTP mapping adapter and separate OpenAPI/TypeScript projections.
 
 ## Current non-goals
 
 Concrete TLS/auth providers, HTTP/2, native WebSocket upgrade I/O, frontend
-framework integration and external integrations remain intentionally deferred.
+framework integration, concrete database drivers and backup/recovery tooling
+remain intentionally deferred.
 Their extension points
 are recorded in [STRUCTURE.md](STRUCTURE.md) and [MIGRATION_REPORT.md](MIGRATION_REPORT.md).

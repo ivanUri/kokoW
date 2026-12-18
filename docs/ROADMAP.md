@@ -31,7 +31,8 @@ Each phase is measured by tests and evidence, not source-file presence.
   distributed rate-limit coordination.
 - Static assets, multipart, streaming/SSR hooks, metrics, signal wiring and hard
   graceful-shutdown deadline.
-- Storage adapter interfaces; optional KokoB and external database modules.
+- Vendor-neutral storage engine contracts; optional KokoB and external database
+  drivers remain application integrations.
 - Coingloo local integration as a real application, with a documented benchmark.
 - Stable package/CLI docs, release and compatibility policy.
 - Exit: supported features tested across the published target matrix;

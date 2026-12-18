@@ -100,6 +100,9 @@ particular:
   generator lives under `tools/codegen` and consumes templates under
   `tools/templates`.
 - Optional integrations are leaf adapters from the perspective of core.
+- `src/integrations/database.zig` owns the vendor-neutral pool, lease,
+  transaction, migration and lifecycle contract; vendor protocol code remains
+  in optional application drivers.
 - `src/root.zig` may re-export public symbols, but is not an implementation
   dependency escape hatch. A legacy path can survive temporarily only as an
   explicitly marked facade importing the canonical module; it may not contain
@@ -120,6 +123,9 @@ boundary; handlers receive scoped borrows. HTTP parsers own bounded buffers;
 routers own immutable route tables after freeze; service registries are typed
 and non-owning unless their contract explicitly says otherwise. Shutdown must
 close or join resources in reverse dependency order and must be safe to retry.
+Database pool metadata and connection handles are owned by the application
+`Database` instance; Runtime lifecycle hooks start/stop it, while query results
+own copies through their result arena.
 
 ## Error model
 

@@ -24,7 +24,7 @@ The module graph calls back into the builder only during configuration; after
 | Koko IDL compiler | build-time contract generation | no | verified example |
 | Koko Core | none | no | intentionally not imported |
 | Koko WebSocket | optional post-upgrade transport adapter | no | pinned and verified |
-| KokoB / storage | application integration | no | deferred |
+| KokoB / storage | database driver integration | no | framework driver contract implemented; concrete vendor adapter deferred |
 | Node.js / TypeScript | Taskboard build and tooling only | no | optional example tooling |
 
 The core package remains buildable without Node.js, Python, a JVM, Koko Core,

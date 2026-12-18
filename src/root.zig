@@ -49,6 +49,7 @@ pub const security = @import("security/root.zig");
 pub const web = @import("web/root.zig");
 pub const observability = @import("observability/root.zig");
 pub const integrations = @import("integrations/root.zig");
+pub const database = integrations.database;
 pub const testing = @import("testing/root.zig");
 
 pub const Request = http.Request;
@@ -93,6 +94,7 @@ test {
     _ = web;
     _ = observability;
     _ = integrations;
+    _ = database;
     _ = testing;
     _ = core.builder;
 }

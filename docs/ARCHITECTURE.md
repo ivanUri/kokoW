@@ -29,6 +29,10 @@ typed HTTP adapter -> application handler. Compiler code never enters the defaul
 runtime. The optional Koko WebSocket adapter belongs at the transport boundary;
 KokoB is an optional application storage dependency, not a core requirement.
 
+Database integration follows the same boundary: an application-owned vendor
+`Driver` feeds the `database.Database` pool/lease/transaction contract, which
+is installed as a typed service and lifecycle resource through the builder.
+
 ## Modules
 
 - http.zig: native request/response value types, raw target validation, JSON.
@@ -62,10 +66,11 @@ order. Route groups compose literal prefixes and route middleware at comptime;
 global middleware runs before route-scoped middleware. Each middleware invokes
 Next at most once or returns its own response.
 
-No raw target normalization or percent decoding occurs, and route patterns cannot
-contain percent escapes, query strings or empty segments. A slash encoded inside
-a parameter stays encoded. Applications must intentionally decode and validate
-parameters before using them as paths or identifiers.
+Path normalization decodes only RFC3986 unreserved bytes; reserved delimiters
+such as `%2F` remain encoded so route boundaries cannot change. Bounded query
+parsing is available as an explicit routing API, while richer query decoding
+remains application-owned. Applications must still validate parameters before
+using them as paths or identifiers.
 
 The transport receives a complete HTTP head in a fixed 16 KiB buffer, rejects
 ambiguous framing and unsupported encoding/upgrades, copies target and headers
