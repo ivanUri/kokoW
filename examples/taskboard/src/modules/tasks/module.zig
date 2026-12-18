@@ -19,8 +19,7 @@ fn store(ctx: *w.Context) !*model.Store {
 
 fn list(ctx: *w.Context) !w.Response {
     const state = try store(ctx);
-    const views = try ctx.allocator.alloc(model.View, state.len);
-    for (state.items[0..state.len], views) |*task, *view| view.* = task.view();
+    const views = try state.snapshot(ctx.allocator);
     return w.Response.json(ctx.allocator, views);
 }
 
@@ -51,8 +50,7 @@ fn update(ctx: *w.Context) !w.Response {
         return failure(ctx, .bad_request, "Invalid status payload");
     defer payload.deinit();
     const state = try store(ctx);
-    const task = state.find(id) orelse return failure(ctx, .not_found, "Task not found");
-    task.done = payload.value.done;
+    const task = state.updateDone(id, payload.value.done) orelse return failure(ctx, .not_found, "Task not found");
     return w.Response.json(ctx.allocator, task.view());
 }
 

@@ -83,7 +83,12 @@ pub const Socket = struct {
         splat: usize,
     ) WriteError!usize {
         if (data.len == 0) return error.EmptyWrite;
-        try self.beginOperation(.write);
+        self.beginOperation(.write) catch |err| switch (err) {
+            error.ConcurrentRead => unreachable,
+            error.Closed => return error.Closed,
+            error.Canceled => return error.Canceled,
+            error.ConcurrentWrite => return error.ConcurrentWrite,
+        };
         defer self.endOperation(.write);
 
         const result = self.io.operateTimeout(.{ .net_write = .{
@@ -167,6 +172,87 @@ pub const Socket = struct {
     /// Read-only coordination signal for adapters/tests. It exposes no handle.
     pub fn isReadActive(self: *const Socket) bool {
         return self.read_active.load(.acquire);
+    }
+
+    /// Adapter used by std.http.Server. The adapter preserves the socket's
+    /// per-operation timeout and cancellation behavior instead of falling
+    /// back to std.Io.net.Stream.reader, whose vtable uses unbounded I/O.
+    pub const Reader = struct {
+        socket: *Socket,
+        interface: std.Io.Reader,
+        last_error: ?ReadError = null,
+
+        pub fn init(socket: *Socket, buffer: []u8) Reader {
+            return .{
+                .socket = socket,
+                .interface = .{
+                    .vtable = &.{ .stream = stream, .readVec = readVec },
+                    .buffer = buffer,
+                    .seek = 0,
+                    .end = 0,
+                },
+            };
+        }
+
+        fn stream(io_reader: *std.Io.Reader, io_writer: *std.Io.Writer, limit: std.Io.Limit) std.Io.Reader.StreamError!usize {
+            const destination = limit.slice(try io_writer.writableSliceGreedy(1));
+            var data: [1][]u8 = .{destination};
+            const n = try readVec(io_reader, &data);
+            io_writer.advance(n);
+            return n;
+        }
+
+        fn readVec(io_reader: *std.Io.Reader, data: [][]u8) std.Io.Reader.Error!usize {
+            const adapter: *Reader = @alignCast(@fieldParentPtr("interface", io_reader));
+            var vectors: [8][]u8 = undefined;
+            const count, const data_size = try io_reader.writableVector(&vectors, data);
+            const n = adapter.socket.read(vectors[0..count]) catch |err| {
+                adapter.last_error = err;
+                return switch (err) {
+                    error.Closed => error.EndOfStream,
+                    else => error.ReadFailed,
+                };
+            };
+            if (n == 0) return error.EndOfStream;
+            if (n > data_size) {
+                io_reader.end += n - data_size;
+                return data_size;
+            }
+            return n;
+        }
+    };
+
+    pub const Writer = struct {
+        socket: *Socket,
+        interface: std.Io.Writer,
+        last_error: ?WriteError = null,
+
+        pub fn init(socket: *Socket, buffer: []u8) Writer {
+            return .{
+                .socket = socket,
+                .interface = .{
+                    .vtable = &.{ .drain = drain },
+                    .buffer = buffer,
+                },
+            };
+        }
+
+        fn drain(io_writer: *std.Io.Writer, data: []const []const u8, splat: usize) std.Io.Writer.Error!usize {
+            const adapter: *Writer = @alignCast(@fieldParentPtr("interface", io_writer));
+            const n = adapter.socket.write(io_writer.buffered(), data, splat) catch |err| {
+                adapter.last_error = err;
+                return error.WriteFailed;
+            };
+            return io_writer.consume(n);
+        }
+    };
+
+    pub fn reader(self: *Socket, buffer: []u8) Reader {
+        return .init(self, buffer);
+    }
+
+    pub fn writer(self: *Socket, buffer: []u8) Writer {
+        return .init(self, buffer);
     }
 
     const Kind = enum { read, write };

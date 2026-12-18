@@ -84,7 +84,10 @@ export async function withServer<T>(binary: string, run: (request: Call, port: n
     // Unref the bounded timer so successful tests do not wait 5 seconds.
     const terminated = await Promise.race([exit.then(() => true), delay(5000, false, { ref: false })]);
     if (!terminated) {
-      child.kill("SIGKILL");
+      // Windows does not implement POSIX signal semantics; kill() still
+      // terminates the child process there. Unix keeps SIGKILL for a stuck
+      // native server so the CI job cannot leak a listener.
+      child.kill(process.platform === "win32" ? undefined : "SIGKILL");
       await exit;
     }
   }

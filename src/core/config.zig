@@ -10,6 +10,8 @@ pub const Config = struct {
     max_response_headers: usize = 32,
     max_body_bytes: usize = 1024 * 1024,
     max_connections: ?usize = null,
+    max_workers: usize = 4,
+    queue_capacity: usize = 64,
     read_timeout_ms: ?u64 = null,
     write_timeout_ms: ?u64 = null,
     shutdown_timeout_ms: ?u64 = null,
@@ -23,6 +25,8 @@ pub const Config = struct {
         if (self.max_response_headers == 0 or self.max_response_headers > 32) return error.InvalidResponseHeaderLimit;
         if (self.max_body_bytes == 0) return error.InvalidBodyLimit;
         if (self.max_connections) |limit| if (limit == 0) return error.InvalidConnectionLimit;
+        if (self.max_workers == 0) return error.InvalidWorkerLimit;
+        if (self.queue_capacity == 0) return error.InvalidQueueLimit;
         if (self.read_timeout_ms) |timeout| if (timeout == 0) return error.InvalidReadTimeout;
         if (self.write_timeout_ms) |timeout| if (timeout == 0) return error.InvalidWriteTimeout;
         if (self.shutdown_timeout_ms) |timeout| if (timeout == 0) return error.InvalidShutdownTimeout;
@@ -38,5 +42,7 @@ test "configuration rejects unsafe or unsupported zero limits" {
     try std.testing.expectError(error.InvalidHeaderLimit, (Config{ .max_headers = 65 }).validate());
     try std.testing.expectError(error.InvalidResponseHeaderLimit, (Config{ .max_response_headers = 33 }).validate());
     try std.testing.expectError(error.InvalidConnectionLimit, (Config{ .max_connections = 0 }).validate());
+    try std.testing.expectError(error.InvalidWorkerLimit, (Config{ .max_workers = 0 }).validate());
+    try std.testing.expectError(error.InvalidQueueLimit, (Config{ .queue_capacity = 0 }).validate());
     try std.testing.expectError(error.InvalidReadTimeout, (Config{ .read_timeout_ms = 0 }).validate());
 }

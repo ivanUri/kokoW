@@ -79,11 +79,17 @@ pub const Request = struct {
 
 /// Response data is borrowed until transport serialization finishes.
 /// Allocate dynamic payloads using the dispatch allocator (not stack locals).
+pub const BodyStream = struct {
+    context: *anyopaque,
+    write: *const fn (*anyopaque, *std.Io.Writer) anyerror!void,
+};
+
 pub const Response = struct {
     status: Status = .ok,
     content_type: []const u8 = "text/plain; charset=utf-8",
     body: []const u8 = "",
     headers: []const Header = &.{},
+    stream: ?BodyStream = null,
 
     pub fn text(body: []const u8) Response {
         return .{ .body = body };
@@ -104,6 +110,10 @@ pub const Response = struct {
         var result = self;
         result.status = status;
         return result;
+    }
+
+    pub fn streaming(content_type: []const u8, stream: BodyStream) Response {
+        return .{ .content_type = content_type, .stream = stream };
     }
 };
 

@@ -13,8 +13,8 @@ inventing a percentage for all possible framework capabilities.
 | BASE-06 | Loopback end-to-end | VERIFIED | scripts/smoke.ts |
 | BASE-07 | Generated Koko IDL typed route | VERIFIED | examples/contracts/echo_test.zig |
 | BASE-08 | Native platform CI | CONFIGURED | .github/workflows/ci.yml |
-| P0-09 | Deadlines, cancellation and concurrent transport | MISSING | next batch |
-| P0-10 | Streaming, chunked framing and keep-alive | MISSING | next batch |
+| P0-09 | Deadlines, cancellation and concurrent transport | IMPLEMENTED | src/runtime/socket.zig, src/runtime/concurrent.zig and src/server.zig tests; load gate remains |
+| P0-10 | Streaming, chunked framing and keep-alive | IMPLEMENTED | src/runtime/http1.zig and src/server.zig HTTP/1 tests; trailers/HTTP/2 remain out of scope |
 | P0-11 | Fault, fuzz, security and load gates | MISSING | next batch |
 
 A test state may be promoted to VERIFIED only with a recorded command, toolchain,
@@ -198,10 +198,13 @@ Keep-alive is allowed only for self-delimited responses and is bounded by
 request limits and connection tokens. ResponseStream.prepare/commit lets an
 adapter retain a frame while its output sink applies backpressure.
 
-This is an independently tested primitive, not a claim that the existing
-src/server.zig already supports keep-alive, streaming, or concurrent socket
-serving. Header parsing, socket integration, and retry-safe async writes remain
-the main agent's integration work.
+The later integration also moved the Taskboard example store to synchronized
+value/snapshot operations so the concurrent adapter does not expose mutable
+internal task pointers across workers.
+
+This paragraph records the primitive's original standalone state; the
+integration batch below now exercises keep-alive, streaming, chunked request
+bodies, and concurrent socket serving through `src/server.zig`.
 
 | Command | Result |
 |---|---|
@@ -211,6 +214,35 @@ the main agent's integration work.
 | zig build test -Doptimize=ReleaseSafe --summary all | PASS: 38/38 |
 | zig build fmt | PASS |
 
-Platform: Darwin arm64, Zig 0.17.1. The module is not yet exported through
-src/root.zig; integration should add that export and exercise it from the
-HTTP adapter without duplicating HTTP parsing or framing policy.
+Platform: Darwin arm64, Zig 0.17.1. This historical primitive batch was later
+exported through `src/root.zig` and integrated by the concurrent HTTP runtime
+batch below.
+
+## Concurrent HTTP runtime integration — 2026-12-18
+
+The runtime primitives are now integrated into `server.serve`: accepted
+connections transfer ownership to a bounded worker pool, queue saturation
+closes new work instead of growing without limit, and each worker uses the
+deadline-aware socket reader/writer. HTTP/1 connections reuse only when the
+request and response are self-delimiting; fixed bodies, chunked request bodies,
+chunked response streaming, and bounded per-connection request counts are
+covered by wire tests.
+
+Windows CI no longer skips loopback smoke. The Node harness uses platform-safe
+child termination, while native Windows compile/test coverage remains in the
+matrix.
+
+| Command | Result |
+|---|---|
+| `zig build test --summary all` | PASS: 44/44 |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 44/44 |
+| `zig build && node scripts/smoke.ts` | PASS: 7/7 |
+| Taskboard tests, build and `node smoke.ts` | PASS: 3/3, 21/21 plus restart reset |
+| `zig build -Dtarget=x86_64-windows-gnu` | PASS: native artifact cross-build |
+| `zig test src/runtime/socket.zig` | PASS: 4/4 local socket tests |
+| `zig test src/runtime/http1.zig` | PASS: 4/4 framing/backpressure tests |
+| `node scripts/progress.ts --json` | PASS: architecture/implementation matrix validation |
+
+Platform: Darwin arm64, Zig 0.17.1, Node 22.19.0. Remaining production gate:
+load/latency benchmarks, graceful listener cancellation, TLS/authentication,
+and backend-specific cancellation verification on native Windows and kqueue.

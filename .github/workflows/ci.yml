@@ -28,12 +28,7 @@ jobs:
       - run: zig build test --summary all
       - run: zig build test -Doptimize=ReleaseSafe --summary all
       - run: zig build
-      # The loopback harness terminates the native child with POSIX signals;
-      # Windows still gets native build/test coverage below, while network
-      # smoke remains enabled on Unix runners where the harness is supported.
-      - name: Run root loopback smoke
-        if: runner.os != 'Windows'
-        run: node scripts/smoke.ts
+      - run: node scripts/smoke.ts
       - run: node scripts/progress.ts
       - name: Build minimal example
         working-directory: examples/minimal
@@ -44,7 +39,6 @@ jobs:
           zig build test --summary all
           zig build
       - name: Run Taskboard loopback smoke
-        if: runner.os != 'Windows'
         working-directory: examples/taskboard
         run: node smoke.ts
   contracts:

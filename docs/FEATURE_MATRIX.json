@@ -75,16 +75,16 @@
     },
     {
       "id": "A2-RUNTIME-001",
-      "architecture_status": "DESIGNED",
+      "architecture_status": "IMPLEMENTED",
       "scope": "Concurrent transport, deadlines, cancellation and backpressure",
       "dependencies": ["A1-CORE-001"],
-      "public_api": "future runtime transport adapter",
-      "implementation_status": "DESIGNED",
-      "test_status": "MISSING",
-      "acceptance_criteria": "Failure-path and load evidence on bounded concurrent serving",
-      "evidence": ["docs/architecture/OVERVIEW.md", "docs/ROADMAP.md"],
-      "platform": null,
-      "blocker": "Current server is sequential one-request-per-connection",
+      "public_api": "server.serve, runtime.concurrent.Pool",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Accepted connections run through a bounded worker pool with explicit queue backpressure",
+      "evidence": ["src/server.zig", "src/runtime/concurrent.zig", "src/runtime/socket.zig"],
+      "platform": "Darwin arm64, Zig 0.17.1",
+      "blocker": "No benchmark/load gate yet; graceful listener cancellation remains deferred",
       "commit": null
     },
     {
@@ -98,7 +98,35 @@
       "acceptance_criteria": "The HTTP adapter carries explicit request state and runtime contracts into dispatch",
       "evidence": ["src/runtime/transport.zig", "src/runtime/cancellation.zig", "src/runtime/deadline.zig", "src/server.zig", "src/app.zig"],
       "platform": "macOS arm64, Zig 0.17.1",
-      "blocker": "Does not yet interrupt blocking socket I/O or provide concurrent serving",
+      "blocker": "Context cancellation is cooperative; socket interruption is exposed by runtime.socket.Socket",
+      "commit": null
+    },
+    {
+      "id": "A2-RUNTIME-003",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "HTTP/1 keep-alive, chunked request/response streaming and bounded body writes",
+      "dependencies": ["A2-RUNTIME-001", "A2-RUNTIME-002"],
+      "public_api": "server.handleConnectionWithIo, Response.streaming, runtime.http1",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Self-delimited HTTP/1 exchanges reuse connections; chunked bodies are bounded and streamed with backpressure",
+      "evidence": ["src/server.zig", "src/http.zig", "src/runtime/http1.zig"],
+      "platform": "Darwin arm64, Zig 0.17.1",
+      "blocker": "No trailers API or HTTP/2 adapter; streaming callbacks remain application-owned",
+      "commit": null
+    },
+    {
+      "id": "A2-RUNTIME-004",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Socket-level operation deadlines, cancellation and close ownership",
+      "dependencies": ["A2-RUNTIME-002"],
+      "public_api": "runtime.socket.Socket",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Socket reads/writes use operateTimeout and cancellation wakes blocked local I/O",
+      "evidence": ["src/runtime/socket.zig", "src/server.zig"],
+      "platform": "Darwin arm64, Zig 0.17.1; Windows cross-build",
+      "blocker": "Kqueue netShutdown support is unavailable in Zig 0.17.1; cancellation is backend-dependent",
       "commit": null
     },
     {
@@ -154,7 +182,7 @@
       "acceptance_criteria": "Real CRUD behavior runs through the new builder/module/service path",
       "evidence": ["examples/taskboard/src/main.zig", "examples/taskboard/src/modules/tasks/module.zig", "node smoke.ts"],
       "platform": "macOS arm64, Zig 0.17.1, Node 22.19.0",
-      "blocker": "State remains in-memory and transport remains sequential",
+      "blocker": "State remains in-memory; store synchronization is example-owned",
       "commit": null
     },
     {
