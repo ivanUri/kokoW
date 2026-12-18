@@ -22,8 +22,8 @@ const jsonOutput = process.argv.includes("--json");
 const errors: string[] = [];
 const warnings: string[] = [];
 
-const fail = (message: string): void => errors.push(message);
-const warn = (message: string): void => warnings.push(message);
+const fail = (message: string): void => { errors.push(message); };
+const warn = (message: string): void => { warnings.push(message); };
 const isDirectory = (path: string): boolean => {
   try {
     return existsSync(path) && statSync(path).isDirectory();

@@ -1,0 +1,14 @@
+# Zig's formatter requires LF, including on Windows checkouts.
+# Normalize repository text; Git still preserves detected binary files.
+* text=auto
+*.zig text eol=lf
+*.zon text eol=lf
+*.ts text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+*.idl text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+.gitattributes text eol=lf

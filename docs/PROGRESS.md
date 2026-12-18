@@ -270,3 +270,23 @@ matrix.
 Platform: Darwin arm64, Zig 0.17.1, Node 22.19.0. Remaining production gate:
 load/latency benchmarks, graceful listener cancellation, TLS/authentication,
 and backend-specific cancellation verification on native Windows and kqueue.
+
+## CI repair — 2026-12-18
+
+Baseline 30e15ef, workflow 50270583820: Windows failed at `zig build fmt`
+and browser CI failed at strict TypeScript checking with TS2322 in the
+architecture validator. Added explicit LF attributes for Zig/ZON and other
+source text, and fixed the two void-returning diagnostic callbacks.
+No framework runtime behavior or subsystem boundary changed.
+
+| Check | Result |
+|---|---|
+| Windows-style Git checkout (`core.autocrlf=true`) | Reproduced CRLF in 55/55 Zig/ZON files; fixed checkout: 0/55 CRLF |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `node scripts/progress.ts` | PASS |
+| Taskboard `npm run typecheck` (frontend and tooling) | PASS |
+
+Local verification: Linux x86_64, Git 2.56.1, Node 24.24.0, pinned TypeScript
+5.9.3 with the matching lockfile. The native Zig toolchain is unavailable in
+this verification session; hosted CI will validate formatting, native builds
+and browser tests against the fixed revision.
