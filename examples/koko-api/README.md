@@ -30,15 +30,16 @@ Ensure PostgreSQL 15 is installed and `libpq.dll` is available on `PATH`:
 ```powershell
 cd examples/koko-api
 Copy-Item .env.example .env
-# Edit .env and set DATABASE_URL to your local PostgreSQL connection string.
+# Edit .env and set the database values.
 zig build
 zig build run -- 8090
 ```
 
 `koko-api` loads `.env` from the current working directory. Existing process
-environment variables take precedence, and `.env` is ignored by Git. Passing a
-connection string as the second CLI argument remains supported for deployments
-that do not use a file.
+environment variables take precedence, and `.env` is ignored by Git. The
+separate `DB_*` variables are assembled into a safe libpq connection string.
+`DATABASE_URL` and a connection string as the second CLI argument remain
+supported as deployment overrides.
 
 If PostgreSQL is installed elsewhere:
 
@@ -67,8 +68,8 @@ curl -X DELETE http://127.0.0.1:8090/api/items/1
 - The example is localhost-only and has no authentication, TLS or pagination.
 - The PostgreSQL adapter uses synchronous libpq calls behind the bounded pool;
   pool width limits concurrent database work.
-- Secrets come from `DATABASE_URL`; production secret rotation and retry policy
-  are not implemented yet.
+- Secrets come from `DB_PASSWORD` or `DATABASE_URL`; production secret
+  rotation and retry policy are not implemented yet.
 - The next core batch should add prepared-statement caching, health/reconnect
   policy, request cancellation propagation to libpq, structured repository
   helpers and benchmark/CI coverage against a real PostgreSQL service.
