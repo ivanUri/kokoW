@@ -11,7 +11,10 @@ const std = @import("std");
 /// address and use it through pointers after initialization.
 ///
 /// Reads and writes use the low-level `net_read`/`net_write` operations so
-/// `std.Io.operateTimeout` applies a real backend deadline. Cancellation also
+/// `std.Io.operateTimeout` applies a real backend deadline when supported.
+/// An already-expired timeout is rejected before submitting I/O; if the
+/// backend cannot honor a future timeout, ConcurrencyUnavailable is preserved
+/// instead of silently switching to unbounded blocking I/O. Cancellation also
 /// calls `shutdown(.both)`, which wakes a read or write already blocked in the
 /// kernel; that backend-specific socket error is normalized to
 /// `error.Canceled`.
@@ -60,10 +63,12 @@ pub const Socket = struct {
         };
         defer self.endOperation(.read);
 
+        const timeout = prepareTimeout(self.io, self.options.read_timeout) catch |err|
+            return self.normalizeReadError(err);
         const result = self.io.operateTimeout(.{ .net_read = .{
             .socket_handle = self.stream.socket.handle,
             .data = data,
-        } }, self.options.read_timeout) catch |err| {
+        } }, timeout) catch |err| {
             return self.normalizeReadError(err);
         };
         const read_result = result.net_read catch |err| {
@@ -91,12 +96,14 @@ pub const Socket = struct {
         };
         defer self.endOperation(.write);
 
+        const timeout = prepareTimeout(self.io, self.options.write_timeout) catch |err|
+            return self.normalizeWriteError(err);
         const result = self.io.operateTimeout(.{ .net_write = .{
             .socket_handle = self.stream.socket.handle,
             .header = header,
             .data = data,
             .splat = splat,
-        } }, self.options.write_timeout) catch |err| {
+        } }, timeout) catch |err| {
             return self.normalizeWriteError(err);
         };
         const written = result.net_write catch |err| {
@@ -326,6 +333,22 @@ pub const Socket = struct {
     }
 };
 
+/// Resolve relative timeouts once, before I/O submission. This preserves an
+/// absolute deadline through backend dispatch and avoids scheduling work after
+/// the deadline has already expired (including on backends without timed I/O).
+fn prepareTimeout(io: std.Io, configured: std.Io.Timeout) std.Io.Timeout.Error!std.Io.Timeout {
+    const timeout = configured.toDeadline(io);
+    switch (timeout) {
+        .none => {},
+        .deadline => |deadline| {
+            if (std.Io.Clock.Timestamp.compare(deadline, .lte, std.Io.Clock.Timestamp.now(io, deadline.clock)))
+                return error.Timeout;
+        },
+        .duration => unreachable,
+    }
+    return timeout;
+}
+
 fn timeoutImmediately() std.Io.Timeout {
     return .{ .duration = .{ .raw = .{ .nanoseconds = 0 }, .clock = .awake } };
 }
@@ -374,6 +397,20 @@ test "socket wrapper applies an immediate read deadline" {
     var buffer: [1]u8 = undefined;
     var data: [1][]u8 = .{buffer[0..]};
     try std.testing.expectError(error.Timeout, socket.read(&data));
+}
+
+test "socket wrapper rejects expired absolute read and write deadlines" {
+    const io = std.testing.io;
+    var pair = try makePair(io);
+    defer pair[1].close(io);
+    const deadline: std.Io.Timeout = .{ .deadline = std.Io.Clock.Timestamp.now(io, .awake) };
+    var socket = Socket.init(io, pair[0], .{ .read_timeout = deadline, .write_timeout = deadline });
+    defer socket.close();
+    var buffer: [1]u8 = undefined;
+    var data: [1][]u8 = .{buffer[0..]};
+    try std.testing.expectError(error.Timeout, socket.read(&data));
+    try std.testing.expectError(error.Timeout, socket.writeBytes("x"));
+    try std.testing.expect(!socket.isReadActive());
 }
 
 test "socket cancellation interrupts a blocked local read" {

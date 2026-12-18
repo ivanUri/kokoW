@@ -290,3 +290,22 @@ Local verification: Linux x86_64, Git 2.56.1, Node 24.24.0, pinned TypeScript
 5.9.3 with the matching lockfile. The native Zig toolchain is unavailable in
 this verification session; hosted CI will validate formatting, native builds
 and browser tests against the fixed revision.
+
+### Follow-up: expired socket deadlines on Windows
+
+Hosted run 50276799397 confirmed the LF fix (Windows reached native tests)
+and the TypeScript fix (browser E2E passed). Native Windows testing exposed
+another error: Zig 0.17.1's Windows Threaded backend returns
+`ConcurrencyUnavailable` when timed network I/O is submitted, including an
+already-expired timeout. Reject expired deadlines before calling the backend,
+using the same absolute deadline for positive durations; preserve backend
+errors rather than falling back to unbounded I/O. The existing immediate read
+timeout test is unchanged; a new test exercises expired absolute read and
+write deadlines.
+
+The official Zig 0.17.1 Linux archive was then downloaded and checksum
+verified. On Linux x86_64, `zig fmt --check src/runtime/socket.zig`,
+`node scripts/architecture.ts` and
+`zig test src/runtime/socket.zig -fno-llvm -fno-lld` passed (5/5 socket tests).
+Positive timed network I/O on the Windows Threaded backend is still a
+platform capability limitation; this change does not claim to implement it.
