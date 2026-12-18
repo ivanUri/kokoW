@@ -66,3 +66,10 @@ artifacts remain optional tooling outside the Zig runtime. See
 Koko WebSocket is pinned and wrapped only in an opt-in runtime adapter; KokoW
 continues to own socket, TLS, deadline, cancellation and application policy.
 See [ADR-0006](adr/0006-optional-websocket-transport.md).
+
+## ADR-011 - Listener shutdown and bounded drain controller
+
+`serveWithShutdown` closes the listener on an application-owned shutdown
+request, rejects new accepts and drains accepted worker tasks. Signal wiring
+and hard cancellation remain host/application responsibilities. See
+[ADR-0007](adr/0007-graceful-shutdown-controller.md).

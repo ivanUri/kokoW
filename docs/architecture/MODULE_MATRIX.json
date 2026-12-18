@@ -78,7 +78,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Runtime server and connection ownership live below src/runtime", "Dispatch uses an explicit interface and does not import application modules"],
-      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md"],
+      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md"],
       "blockers": ["Native HTTP upgrade, TLS and socket readiness remain application-owned"]
     },
     {
@@ -390,7 +390,7 @@
       "implementation_status": "partial",
       "test_status": "not_applicable",
       "acceptance_criteria": ["Architecture decisions and migration status are versioned with the code"],
-      "actual_evidence": ["docs/PROGRESS.md", "docs/FEATURE_MATRIX.json", "docs/security/THREAT_MODEL.md"],
+      "actual_evidence": ["docs/PROGRESS.md", "docs/FEATURE_MATRIX.json", "docs/PRODUCTION_CHECKLIST.md", "docs/security/THREAT_MODEL.md"],
       "blockers": ["Architecture governance files are added in this batch; ADR directory remains to be created when a decision is needed"]
     },
     {

@@ -104,6 +104,11 @@ zig build -Dwith-websocket=true websocket-check
 It handles bounded post-upgrade protocol state; socket upgrade, TLS and
 application authentication remain caller-owned.
 
+Production completion is tracked in
+[`docs/PRODUCTION_CHECKLIST.md`](docs/PRODUCTION_CHECKLIST.md). It separates
+verified framework foundations from TLS, identity, storage, observability and
+deployment gates that still require implementation.
+
 ## Scope today
 
 | Implemented foundation | Explicitly deferred |

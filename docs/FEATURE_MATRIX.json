@@ -84,7 +84,7 @@
       "acceptance_criteria": "Accepted connections run through a bounded worker pool with explicit queue backpressure",
       "evidence": ["src/runtime/server.zig", "src/runtime/concurrent.zig", "src/runtime/socket.zig"],
       "platform": "Darwin arm64, Zig 0.17.1",
-      "blocker": "No fixed performance SLA; graceful listener cancellation remains deferred",
+      "blocker": "OS signal wiring, hard active-task deadline and fixed performance SLA remain deferred",
       "commit": null
     },
     {

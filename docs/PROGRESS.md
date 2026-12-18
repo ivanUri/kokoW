@@ -31,6 +31,13 @@ through `runtime.Dispatcher`.
 | Command | Result |
 |---|---|
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `zig build test --summary all` | PASS: 48 framework + 3 integration tests |
+| `zig build fmt` | PASS |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS |
+| `zig build` in `examples/minimal` | PASS |
+| Taskboard tests/build/smoke | PASS |
+| `zig build -Dwith-idl=true idl-check` | PASS |
+| Windows cross-build | PASS; native hosted runner remains CI evidence |
 
 ## OpenAPI and TypeScript artifact batch - 2026-12-18
 
@@ -63,18 +70,26 @@ I/O, sockets, TLS, deadlines, cancellation and authentication.
 | `zig build fmt` | PASS |
 | `zig build -Dwith-websocket=true websocket-check --summary all` | PASS: 2/2 adapter tests |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
-| `zig build test --summary all` | PASS: 48 framework + 3 integration tests |
+
+## Graceful shutdown controller batch - 2026-12-19
+
+`server.serveWithShutdown` now accepts an application-owned
+`ShutdownController`. Requesting shutdown closes the listener to wake a blocked
+accept, rejects the connection/admission race, and drains accepted worker-pool
+tasks. The controller deliberately does not install process-global signal
+handlers or forcefully terminate active application code.
+
+| Command | Result |
+|---|---|
 | `zig build fmt` | PASS |
-| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS |
-| `zig build` in `examples/minimal` | PASS |
-| Taskboard tests/build/smoke | PASS |
-| `zig build -Dwith-idl=true idl-check` | PASS |
-| Windows cross-build | PASS; native hosted runner remains CI evidence |
+| `zig build test --summary all` | PASS: 69/69 tests |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 69/69 tests |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 
 Canonical evidence is tracked in `docs/architecture/STRUCTURE.md`,
 `MODULE_MATRIX.json`, `MIGRATION_REPORT.md` and the ADR records. Deferred work
-remains explicit: TLS/auth providers, HTTP/2, WebSocket, frontend integration
-and concrete external integrations.
+remains explicit: TLS/auth providers, native WebSocket upgrade I/O, HTTP/2,
+frontend integration and concrete external integrations.
 
 
 ## Local verification — 2026-12-18

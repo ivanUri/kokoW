@@ -28,7 +28,8 @@ Each phase is measured by tests and evidence, not source-file presence.
 ## P2 — broader application platform
 
 - Sessions, authentication adapters, authorization policies, rate limits.
-- Static assets, multipart, streaming/SSR hooks, metrics and graceful shutdown.
+- Static assets, multipart, streaming/SSR hooks, metrics, signal wiring and hard
+  graceful-shutdown deadline.
 - Storage adapter interfaces; optional KokoB and external database modules.
 - Coingloo local integration as a real application, with a documented benchmark.
 - Stable package/CLI docs, release and compatibility policy.

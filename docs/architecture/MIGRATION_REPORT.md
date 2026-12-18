@@ -111,3 +111,12 @@ Koko WebSocket is pinned at commit `de8e34c` and wrapped by
 state without taking ownership of sockets, TLS, deadlines or application
 authentication. `websocket-check` exercises masked client input, unmasked
 server output, borrowed event payload copying and output draining.
+
+## Graceful shutdown controller batch - 2026-12-19
+
+`src/runtime/server.zig` now exposes an application-owned
+`ShutdownController` and `serveWithShutdown`. A request closes the listener,
+wakes a blocked accept, stops admission and lets the existing worker pool drain
+accepted tasks. The implementation is intentionally signal-source agnostic;
+portable OS signal wiring and hard cancellation of active handlers remain
+outside this batch.

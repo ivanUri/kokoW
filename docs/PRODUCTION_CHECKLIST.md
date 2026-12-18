@@ -1,0 +1,147 @@
+# Checklist hoàn thiện backend production
+
+Checklist này phân biệt rõ phần framework KokoW phải hoàn thiện với phần mà
+từng ứng dụng backend phải tự quyết định. Một mục chỉ được đánh dấu `[x]`
+khi có implementation và evidence kiểm thử tương ứng.
+
+## 0. Baseline hiện tại
+
+- [x] Architecture boundary và module ownership.
+- [x] Application builder, immutable runtime và typed DI.
+- [x] Routing, route groups và middleware chain.
+- [x] HTTP/1 parser, keep-alive, chunked body và streaming response.
+- [x] Deadline, cancellation, bounded worker pool và backpressure.
+- [x] Koko IDL typed route, versioned HTTP mapping và field validation.
+- [x] OpenAPI 3.1 và TypeScript client generation có drift check.
+- [x] Optional WebSocket post-upgrade protocol adapter.
+- [x] Unit, conformance, security-boundary, bounded-fuzz và benchmark baseline.
+
+Evidence: `zig build test`, `zig build -Dwith-idl=true idl-check`,
+`zig build -Dwith-websocket=true websocket-check`,
+`node scripts/architecture.ts`, and the `serveWithShutdown` runtime regression
+test.
+
+## 1. P0 - Blocker trước khi public deploy
+
+### Transport và shutdown
+
+- [ ] TLS/HTTPS adapter có certificate loading, hostname/SNI policy và expiry
+  handling.
+- [x] `ShutdownController` ngừng accept connection mới, đánh thức listener và
+  drain request/task đã nhận trước khi `serveWithShutdown` trả về.
+- [ ] OS signal wiring (SIGTERM/Ctrl-C/service stop) gọi controller theo cách
+  portable.
+- [ ] Hard shutdown deadline có policy hủy request đang chạy an toàn.
+- [ ] Native HTTP upgrade path cho WebSocket; kiểm tra `Upgrade`, `Connection`,
+  origin, subprotocol và authentication trước khi chuyển protocol.
+- [ ] Cross-platform native tests trên Windows, Linux và macOS; cross-build
+  không được xem là runtime verification.
+
+Acceptance: server có thể chạy HTTPS, shutdown không làm mất request đã nhận,
+và test timeout/close được ghi nhận trên các target hỗ trợ.
+
+### Identity và application security
+
+- [ ] Authentication adapter: bearer/session/API key theo policy ứng dụng.
+- [ ] Authorization policy: role/scope/resource checks và fail-closed behavior.
+- [ ] Password hashing hoặc external identity provider; không tự lưu plaintext
+  credential.
+- [ ] Session/cookie policy, CSRF protection cho browser flows và secure cookie
+  defaults.
+- [x] Framework limits cho body, headers, connections, workers, queue và
+  request/write timeout.
+- [ ] URI, upload và per-user quota limits.
+- [ ] Rate limiting theo IP/user/route với response và telemetry ổn định.
+
+Acceptance: có threat-model test cases cho unauthenticated, unauthorized,
+expired credential, replay, oversized input và abuse burst.
+
+### Data và reliability
+
+- [ ] Storage interface có transaction, timeout, cancellation và retry policy.
+- [ ] Ít nhất một adapter database thực tế; có migration/versioning và backup
+  recovery procedure.
+- [ ] Idempotency policy cho mutation endpoint và xử lý duplicate request.
+- [ ] Error taxonomy không làm lộ stack trace, SQL, secret hoặc internal path.
+- [x] Framework configuration có startup validation và safe defaults cho các
+  limit/timeout hiện được hỗ trợ.
+- [ ] Production secrets/config loader, redaction và secret rotation policy.
+
+Acceptance: một ứng dụng mẫu chạy với database thật, restart không mất dữ liệu,
+và lỗi dependency được phân loại deterministic.
+
+## 2. P1 - Production operability
+
+### Observability
+
+- [ ] Structured logs có request ID/correlation ID và redaction policy.
+- [ ] Metrics cho request count, status, latency, active connections, queue,
+  rejection, timeout và error rate.
+- [ ] Tracing hoặc propagation hook cho downstream calls.
+- [ ] Health/readiness/liveness endpoints không làm lộ thông tin nhạy cảm.
+- [ ] Alert thresholds và runbook cho saturation, error spike, latency và
+  dependency failure.
+
+Acceptance: operator có thể phát hiện request latency/error/queue saturation
+chỉ bằng telemetry, không cần debug log thủ công.
+
+### Performance và compatibility
+
+- [ ] Đặt performance budget/SLA theo workload thực tế.
+- [x] Benchmark baseline có concurrency, keep-alive, latency percentile và raw
+  host/toolchain context.
+- [ ] Load test production gate có payload size, timeout và rejection
+  cases.
+- [ ] So sánh debug/release và ghi host/toolchain/raw result.
+- [ ] E2E suite cho API, auth, database, restart, graceful shutdown và browser
+  flow nếu có frontend.
+- [x] Security-boundary regression và bounded-fuzz suites chạy trong build.
+- [ ] Dependency audit và coverage-guided fuzz campaign trong CI phù hợp.
+
+Acceptance: SLA được ghi trong docs và CI/release gate fail khi regression vượt
+ngưỡng đã thống nhất.
+
+## 3. P2 - Feature completeness theo sản phẩm
+
+- [ ] HTTP/2 nếu deployment hoặc proxy yêu cầu.
+- [ ] Multipart upload, static assets, compression và file streaming nếu cần.
+- [ ] WebSocket heartbeat, reconnect, authentication và application event
+  lifecycle.
+- [ ] Named routes, wildcard routes, OPTIONS/CORS policy nếu API cần.
+- [ ] Pagination, filtering, sorting và API version/deprecation policy.
+- [ ] Audit log, data retention và privacy/deletion policy.
+- [ ] CLI, package/release versioning và compatibility policy.
+
+## 4. Release gate
+
+Trước mỗi production release, tất cả điều kiện sau phải đạt:
+
+- [ ] P0 không còn mục chưa có owner hoặc acceptance test.
+- [x] `zig build fmt` PASS.
+- [x] `zig build test --summary all` PASS.
+- [x] `zig build test -Doptimize=ReleaseSafe --summary all` PASS.
+- [x] Contract/codegen drift checks PASS.
+- [x] `node scripts/architecture.ts` PASS với 0 lỗi.
+- [x] Existing security-boundary tests PASS.
+- [ ] Dependency audit và production security gate PASS.
+- [x] Benchmark baseline PASS.
+- [ ] Load/performance gate PASS theo SLA đã công bố.
+- [x] Existing API/example smoke PASS.
+- [ ] E2E auth/database/restart/shutdown PASS trên target deployment.
+- [ ] Rollback procedure đã chạy thử.
+- [ ] Runbook, migration plan và backup recovery procedure đã được review.
+
+## 5. Thứ tự triển khai khuyến nghị
+
+1. TLS + graceful shutdown.
+2. Authentication/authorization + secrets/configuration.
+3. Storage adapter + migration/backup/recovery.
+4. Rate limiting + security regression suite.
+5. Observability + health/readiness + runbook.
+6. Load/E2E/cross-platform gates.
+7. Feature-specific additions như HTTP/2, upload và WebSocket application
+   lifecycle.
+
+Không đánh dấu toàn bộ backend là production-ready chỉ vì framework gates đã
+PASS; các mục security, data, vận hành và deployment vẫn phải có owner cùng
+evidence riêng.

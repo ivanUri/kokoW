@@ -10,6 +10,7 @@ pub const runtime_server = @import("runtime/server.zig");
 pub const server = struct {
     pub const Options = runtime_server.Options;
     pub const Dispatcher = runtime_server.Dispatcher;
+    pub const ShutdownController = runtime_server.ShutdownController;
 
     fn dispatchApp(context: *anyopaque, allocator: std.mem.Allocator, request: http.Request, token: *const runtime.cancellation.Token, request_deadline: *const runtime.deadline.Deadline, io: ?std.Io) http.Response {
         const app: *const application.App = @ptrCast(@alignCast(context));
@@ -34,6 +35,10 @@ pub const server = struct {
 
     pub fn serve(io: std.Io, allocator: std.mem.Allocator, address: std.Io.net.IpAddress, app: application.App, options: Options) !void {
         return runtime_server.serve(io, allocator, address, dispatcher(&app), options);
+    }
+
+    pub fn serveWithShutdown(io: std.Io, allocator: std.mem.Allocator, address: std.Io.net.IpAddress, app: application.App, options: Options, shutdown: *ShutdownController) !void {
+        return runtime_server.serveWithShutdown(io, allocator, address, dispatcher(&app), options, shutdown);
     }
 };
 pub const runtime = @import("runtime/root.zig");

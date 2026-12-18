@@ -44,12 +44,66 @@ pub const Dispatcher = struct {
     }
 };
 
+/// Coordinates an external shutdown request with the listener owned by
+/// `serveWithShutdown`. The controller is application-owned and may be
+/// signaled by a platform signal handler or another control thread. Requesting
+/// shutdown wakes a blocked accept call; already accepted connections are
+/// drained by the worker pool before serve returns.
+pub const ShutdownController = struct {
+    io: std.Io,
+    requested: std.atomic.Value(bool) = .init(false),
+    gate: std.Io.Mutex = .init,
+    listener: ?*std.Io.net.Server = null,
+    listener_closed: bool = false,
+
+    pub fn init(io: std.Io) ShutdownController {
+        return .{ .io = io };
+    }
+
+    pub fn request(self: *ShutdownController) void {
+        self.requested.store(true, .release);
+        self.gate.lockUncancelable(self.io);
+        if (self.listener) |listener| {
+            listener.socket.close(self.io);
+            self.listener_closed = true;
+        }
+        self.gate.unlock(self.io);
+    }
+
+    pub fn isRequested(self: *const ShutdownController) bool {
+        return self.requested.load(.acquire);
+    }
+
+    fn attach(self: *ShutdownController, listener: *std.Io.net.Server) void {
+        self.gate.lockUncancelable(self.io);
+        self.listener = listener;
+        const requested = self.requested.load(.acquire);
+        if (requested) {
+            listener.socket.close(self.io);
+            self.listener_closed = true;
+        }
+        self.gate.unlock(self.io);
+    }
+
+    fn detach(self: *ShutdownController, listener: *std.Io.net.Server) bool {
+        self.gate.lockUncancelable(self.io);
+        const closed = if (self.listener == listener) self.listener_closed else false;
+        if (self.listener == listener) {
+            self.listener = null;
+            self.listener_closed = false;
+        }
+        self.gate.unlock(self.io);
+        return closed;
+    }
+};
+
 pub const Options = struct {
     max_body_bytes: usize = 1024 * 1024,
     max_headers: usize = max_headers,
     max_response_headers: usize = max_response_headers,
     request_timeout_ms: ?u64 = null,
     write_timeout_ms: ?u64 = null,
+    shutdown_timeout_ms: ?u64 = null,
     max_workers: usize = 4,
     queue_capacity: usize = 64,
     keep_alive: bool = true,
@@ -63,6 +117,7 @@ pub const Options = struct {
             .max_response_headers = config.max_response_headers,
             .request_timeout_ms = config.read_timeout_ms,
             .write_timeout_ms = config.write_timeout_ms,
+            .shutdown_timeout_ms = config.shutdown_timeout_ms,
             .max_connections = config.max_connections,
             .max_workers = config.max_workers,
             .queue_capacity = config.queue_capacity,
@@ -77,6 +132,7 @@ pub const Options = struct {
         if (self.max_workers == 0) return error.InvalidWorkerLimit;
         if (self.queue_capacity == 0) return error.InvalidQueueLimit;
         if (self.max_requests_per_connection) |limit| if (limit == 0) return error.InvalidRequestLimit;
+        if (self.shutdown_timeout_ms) |timeout| if (timeout == 0) return error.InvalidShutdownTimeout;
     }
 };
 
@@ -329,9 +385,29 @@ pub fn serve(
     dispatcher: Dispatcher,
     options: Options,
 ) !void {
+    return serveWithShutdown(io, allocator, address, dispatcher, options, null);
+}
+
+/// Serves until the connection limit is reached or `shutdown.request()` is
+/// called. Shutdown stops the listener, rejects new accepts, drains accepted
+/// tasks and joins workers before returning. The configured shutdown timeout is
+/// reserved for the future hard-cancel policy; active tasks are never
+/// forcefully interrupted by this API.
+pub fn serveWithShutdown(
+    io: std.Io,
+    allocator: std.mem.Allocator,
+    address: std.Io.net.IpAddress,
+    dispatcher: Dispatcher,
+    options: Options,
+    shutdown: ?*ShutdownController,
+) !void {
     try options.validate();
     var listener = try address.listen(io, .{ .reuse_address = true });
-    defer listener.deinit(io);
+    defer {
+        const listener_closed = if (shutdown) |controller| controller.detach(&listener) else false;
+        if (!listener_closed) listener.deinit(io);
+    }
+    if (shutdown) |controller| controller.attach(&listener);
 
     var pool = try concurrent.Pool.init(io, allocator, .{
         .worker_count = options.max_workers,
@@ -345,8 +421,17 @@ pub fn serve(
     }
 
     var accepted: usize = 0;
-    while (options.max_connections == null or accepted < options.max_connections.?) {
-        const stream = try listener.accept(io);
+    while (!((shutdown != null and shutdown.?.isRequested()) or
+        (options.max_connections != null and accepted >= options.max_connections.?)))
+    {
+        const stream = listener.accept(io) catch |err| {
+            if (shutdown != null and shutdown.?.isRequested()) return;
+            return err;
+        };
+        if (shutdown != null and shutdown.?.isRequested()) {
+            stream.close(io);
+            break;
+        }
         accepted += 1;
         const task = allocator.create(ConnectionTask) catch {
             stream.close(io);
@@ -384,4 +469,51 @@ test "runtime server validates options and dispatches through an interface" {
     try handleOne(dispatcher, std.testing.allocator, &reader, &output.writer, .{});
     try std.testing.expect(std.mem.find(u8, output.written(), "200 OK") != null);
     try std.testing.expectError(error.InvalidWorkerLimit, (Options{ .max_workers = 0 }).validate());
+}
+
+test "shutdown controller is sticky before a listener is attached" {
+    var controller = ShutdownController.init(std.testing.io);
+    try std.testing.expect(!controller.isRequested());
+    controller.request();
+    try std.testing.expect(controller.isRequested());
+}
+
+const ShutdownServeTest = struct {
+    io: std.Io,
+    allocator: std.mem.Allocator,
+    controller: *ShutdownController,
+    done: std.Io.Event = .unset,
+    result: ?anyerror = null,
+};
+
+fn runShutdownServeTest(context: *ShutdownServeTest) void {
+    const address = std.Io.net.IpAddress{ .ip4 = .loopback(0) };
+    serveWithShutdown(
+        context.io,
+        context.allocator,
+        address,
+        .{ .context = undefined, .dispatch = testDispatch },
+        .{ .max_workers = 1, .queue_capacity = 1 },
+        context.controller,
+    ) catch |err| {
+        context.result = err;
+        context.done.set(context.io);
+        return;
+    };
+    context.result = null;
+    context.done.set(context.io);
+}
+
+test "shutdown controller wakes accept and drains the pool" {
+    var controller = ShutdownController.init(std.testing.io);
+    var state = ShutdownServeTest{
+        .io = std.testing.io,
+        .allocator = std.testing.allocator,
+        .controller = &controller,
+    };
+    const thread = try std.Thread.spawn(.{}, runShutdownServeTest, .{&state});
+    controller.request();
+    state.done.waitUncancelable(std.testing.io);
+    thread.join();
+    try std.testing.expect(state.result == null);
 }

@@ -5,7 +5,7 @@ the framework is production-complete.
 
 | Area | Readiness | Evidence | Gap |
 |---|---|---|---|
-| Composition and ownership | IMPLEMENTED | `ApplicationBuilder`/`Runtime` tests, including allocation-failure cleanup | No signal-driven drain |
+| Composition and ownership | IMPLEMENTED | `ApplicationBuilder`/`Runtime` tests, including allocation-failure cleanup | OS signal wiring and hard active-task shutdown deadline |
 | Modules and DI | IMPLEMENTED | Dependency-cycle and typed-registry tests | No request/transient scopes |
 | Routing and middleware | IMPLEMENTED | Group and route middleware tests | No wildcard/named-route registry |
 | Transport | IMPLEMENTED | Bounded worker pool, socket `operateTimeout`, cancellation-aware close, keep-alive, streaming and benchmark harness | No enforced performance threshold; cancellation depends on backend `netShutdown` |
@@ -17,6 +17,11 @@ the framework is production-complete.
 Architecture readiness and feature readiness are tracked independently in
 [`FEATURE_MATRIX.json`](FEATURE_MATRIX.json). Source presence alone never
 promotes an item to `VERIFIED`.
+
+Production deployment readiness is tracked separately in
+[`PRODUCTION_CHECKLIST.md`](PRODUCTION_CHECKLIST.md). Framework verification
+does not imply that TLS, identity, storage, observability or deployment policy
+has been implemented for an application.
 
 The request-scope contract is deliberately separate from the socket owner.
 `RequestScope` models accepted → reading → dispatching → writing → closed and

@@ -26,6 +26,8 @@
   compatibility check.
 - Added an opt-in Koko WebSocket post-upgrade adapter with explicit event
   lifetime, masking, output backpressure and close-timeout tests.
+- Added `server.serveWithShutdown` and an application-owned shutdown controller
+  that stops listener admission and drains accepted worker tasks.
 
 ## Next safe batch
 
@@ -41,5 +43,9 @@
   implemented.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
+
+The production completion sequence is tracked in
+`docs/PRODUCTION_CHECKLIST.md`; the next framework batch should add portable
+OS signal wiring, then TLS and identity/storage adapters.
 - Browser E2E requires a compatible Chromium executable.
 - Cross-platform CI results are not inferred from local macOS tests.
