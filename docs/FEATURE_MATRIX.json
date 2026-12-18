@@ -190,11 +190,11 @@
       "architecture_status": "IMPLEMENTED",
       "scope": "PostgreSQL libpq driver and curl CRUD API example",
       "dependencies": ["A3-DATA-001", "A1-CORE-001", "A2-RUNTIME-003"],
-      "public_api": "integrations.postgres.Postgres, examples/database-api",
+      "public_api": "integrations.postgres.Postgres, examples/koko-api",
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "A PostgreSQL libpq driver links through Zig translate-c, runs ordered migrations and exposes health/list/create/get/delete HTTP endpoints through a bounded KokoW Runtime",
-      "evidence": ["src/integrations/postgres.zig", "examples/database-api/build.zig", "examples/database-api/src/main.zig", "examples/database-api/README.md"],
+      "evidence": ["src/integrations/postgres.zig", "examples/koko-api/build.zig", "examples/koko-api/src/main.zig", "examples/koko-api/README.md"],
       "platform": "Windows x64, PostgreSQL 15 libpq, Zig 0.17.1",
       "blocker": "TLS, secret rotation, retry budget, non-PostgreSQL drivers and backup/recovery remain production work",
       "commit": null

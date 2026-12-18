@@ -1,8 +1,27 @@
-# PostgreSQL database API
+# koko-api
 
 This is a real PostgreSQL-backed KokoW API intended for `curl` and throughput
 smoke tests. It uses the installed PostgreSQL `libpq` client, KokoW's bounded
 database pool, Runtime lifecycle and migration engine.
+
+## Structure
+
+```text
+src/
+├── main.zig                 # process entrypoint and lifecycle orchestration
+├── config.zig               # CLI/environment configuration
+├── app.zig                  # framework/application composition
+├── database/
+│   └── migrations.zig       # ordered schema migrations
+├── http/
+│   └── errors.zig           # transport-level error responses
+└── modules/
+    └── items/
+        ├── model.zig        # API/domain representation
+        ├── repository.zig   # PostgreSQL queries
+        ├── handlers.zig     # request/response mapping
+        └── module.zig       # routes and module registration
+```
 
 ## Run on Windows
 
@@ -10,7 +29,7 @@ Ensure PostgreSQL 15 is installed and `libpq.dll` is available on `PATH`:
 
 ```powershell
 $env:DATABASE_URL = "host=127.0.0.1 port=5432 dbname=kokow user=postgres password=postgres"
-cd examples/database-api
+cd examples/koko-api
 zig build
 zig build run -- 8090
 ```

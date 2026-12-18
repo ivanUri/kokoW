@@ -1,7 +1,7 @@
 .{
-    .name = .database_api,
+    .name = .koko_api,
     .version = "0.1.0",
-    .fingerprint = 0xd72011c948c657ca,
+    .fingerprint = 0x2d265e6456315a5b,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{ .kokow = .{ .path = "../.." } },
     .paths = .{ "build.zig", "build.zig.zon", "src", "README.md" },

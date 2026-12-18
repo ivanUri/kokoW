@@ -43,7 +43,7 @@
 - Added the vendor-neutral database engine: driver callbacks, bounded pool
   leases, query/result ownership, transactions, migrations and typed-service /
   lifecycle installation through `Database.install(&builder)`.
-- Added the optional PostgreSQL `libpq` driver and `examples/database-api` with
+- Added the optional PostgreSQL `libpq` driver and `examples/koko-api` with
   migration-backed CRUD endpoints for `curl`; local credentialed migration and
   CRUD smoke passed.
 

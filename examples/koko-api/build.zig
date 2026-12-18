@@ -35,13 +35,13 @@ pub fn build(b: *std.Build) !void {
         .imports = &.{.{ .name = "kokow", .module = framework.module("kokow") }},
     });
     app.addImport("postgres", postgres);
-    const exe = b.addExecutable(.{ .name = "database-api", .root_module = app });
+    const exe = b.addExecutable(.{ .name = "koko-api", .root_module = app });
     b.installArtifact(exe);
     const run = b.addRunArtifact(exe);
     run.addPassthruArgs();
-    b.step("run", "Run the PostgreSQL-backed curl API").dependOn(&run.step);
+    b.step("run", "Run the PostgreSQL-backed Koko API").dependOn(&run.step);
 
     const tests = b.addTest(.{ .root_module = app });
     const run_tests = b.addRunArtifact(tests);
-    b.step("test", "Run database API tests").dependOn(&run_tests.step);
+    b.step("test", "Run Koko API tests").dependOn(&run_tests.step);
 }

@@ -185,7 +185,7 @@ No vendor client is bundled into the default dependency-light build.
 ## PostgreSQL curl API batch - 2026-12-19
 
 Added an optional real PostgreSQL `libpq` adapter using Zig 0.17
-`translate-c`, plus `examples/database-api` with startup migrations and
+`translate-c`, plus `examples/koko-api` with startup migrations and
 health/list/create/get/delete endpoints. The local PostgreSQL service accepted
 the supplied credential, completed migrations and passed the live CRUD smoke.
 
@@ -193,9 +193,9 @@ the supplied credential, completed migrations and passed the live CRUD smoke.
 |---|---|
 | `zig build fmt` | PASS |
 | `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 95/95 framework tests |
-| `examples/database-api: zig build -Doptimize=ReleaseSafe` | PASS |
-| `examples/database-api: zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 1/1 test |
-| `examples/database-api: wrong-password startup` | PASS: fails closed with `ConnectionFailed` |
+| `examples/koko-api: zig build -Doptimize=ReleaseSafe` | PASS |
+| `examples/koko-api: zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 2/2 tests |
+| `examples/koko-api: wrong-password startup` | PASS: fails closed with `ConnectionFailed` |
 | `pg_isready -h 127.0.0.1 -p 5432` | PASS: server accepting connections |
 | Live migration + curl CRUD | PASS: health 200, create 201, list/get 200, delete 204 |
 

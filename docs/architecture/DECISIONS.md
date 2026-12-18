@@ -118,6 +118,6 @@ database protocol and authentication. See [ADR-0013](adr/0013-vendor-neutral-dat
 ## ADR-017 - Optional PostgreSQL libpq adapter
 
 The first concrete database adapter lives under `src/integrations/postgres.zig`
-and is consumed by `examples/database-api`. It links the installed PostgreSQL
+and is consumed by `examples/koko-api`. It links the installed PostgreSQL
 `libpq` through Zig 0.17 `translate-c`; it does not enter the default KokoW
 build. See [ADR-0014](adr/0014-postgres-libpq-adapter.md).

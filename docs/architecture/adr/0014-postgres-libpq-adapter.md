@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-19
-- Scope: `src/integrations/postgres.zig`, `examples/database-api`
+- Scope: `src/integrations/postgres.zig`, `examples/koko-api`
 
 ## Context
 
@@ -14,7 +14,7 @@ the dependency-light and optional-integration boundaries.
 ## Decision
 
 Implement `integrations.postgres.Postgres` against libpq and expose it only
-through an application build. The example build uses Zig 0.17 `addTranslateC`
+through an application build. The `koko-api` build uses Zig 0.17 `addTranslateC`
 for `libpq-fe.h`, links `libpq`, takes a libpq connection string from
 `DATABASE_URL` or the command line, installs the generic `Database` service,
 runs migrations and serves curl CRUD endpoints.
@@ -36,7 +36,7 @@ are returned as stable `ConnectionFailed` errors without exposing libpq text.
 
 ## Consequences
 
-- `examples/database-api` is a real PostgreSQL consumer and can be exercised by
+- `examples/koko-api` is a real PostgreSQL consumer and can be exercised by
   curl once `DATABASE_URL`/pgpass is configured.
 - The default KokoW build remains free of C headers and libpq linkage.
 - The adapter uses synchronous libpq calls; pool width bounds concurrent DB work.
