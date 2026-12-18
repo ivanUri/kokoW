@@ -4,3 +4,4 @@ zig-out/
 __pycache__/
 *.pyc
 zig-pkg/
+node_modules/

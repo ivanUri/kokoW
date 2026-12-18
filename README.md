@@ -34,7 +34,9 @@ TLS, or rate limiting.
 ## Actual web application example
 
 [Taskboard](examples/taskboard/) is an independent Zig package that consumes
-KokoW. The native executable serves a real UI and CRUD JSON endpoints.
+KokoW. The native executable serves an embedded TypeScript-built UI and real
+CRUD JSON endpoints. Node.js 24 is required for the demo build and tooling,
+not for running the compiled executable.
 
 ```sh
 cd examples/taskboard
@@ -108,8 +110,8 @@ zig build fmt
 zig build test
 zig build test -Doptimize=ReleaseSafe
 zig build
-python3 scripts/smoke.py
-python3 scripts/progress.py
+node scripts/smoke.ts
+node scripts/progress.ts
 zig build -Dwith-idl=true idl-check
 ```
 

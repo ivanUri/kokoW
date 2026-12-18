@@ -1,0 +1,91 @@
+/** Shared real HTTP test harness. Node is tooling only; the server is native Zig. */
+import { spawn } from "node:child_process";
+import { request as httpRequest, type IncomingHttpHeaders, type OutgoingHttpHeaders } from "node:http";
+import { createServer } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import { join } from "node:path";
+
+export type Reply = { status: number; headers: IncomingHttpHeaders; body: string };
+export type Call = (method: string, path: string, body?: string, headers?: OutgoingHttpHeaders) => Promise<Reply>;
+
+export function executable(project: string, name: string): string {
+  return join(project, "zig-out", "bin", name + (process.platform === "win32" ? ".exe" : ""));
+}
+
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  return new Promise((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      if (!address || typeof address === "string") {
+        probe.close();
+        reject(new Error("Unable to allocate an HTTP test port"));
+        return;
+      }
+      probe.close(error => error ? reject(error) : resolve(address.port));
+    });
+  });
+}
+
+function call(port: number): Call {
+  return (method, path, body, headers = {}) => new Promise((resolve, reject) => {
+    const req = httpRequest({
+      hostname: "127.0.0.1", port, method, path, agent: false,
+      headers: { ...(body === undefined ? {} : { "content-length": Buffer.byteLength(body) }), ...headers },
+    }, res => {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      res.on("data", (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > 1024 * 1024) {
+          res.destroy(new Error("Unexpectedly large test response"));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on("error", reject);
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject);
+    req.setTimeout(3000, () => req.destroy(new Error("HTTP test timed out")));
+    req.end(body);
+  });
+}
+
+export async function withServer<T>(binary: string, run: (request: Call, port: number) => Promise<T>): Promise<T> {
+  const port = await freePort();
+  const request = call(port);
+  let failed: Error | undefined;
+  const child = spawn(binary, [String(port)], { stdio: ["ignore", "ignore", "pipe"] });
+  let stderr = "";
+  child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8192); });
+  let closed = false;
+  const exit = new Promise<void>(resolve => {
+    child.once("error", error => { failed = error; });
+    child.once("close", () => { closed = true; resolve(); });
+  });
+  try {
+    const deadline = Date.now() + 15000;
+    for (;;) {
+      if (failed) throw failed;
+      if (closed) throw new Error(`Server exited before readiness: ${stderr}`);
+      try {
+        if ((await request("GET", "/health")).status === 200) break;
+      } catch {
+        // A server still starting may refuse the connection.
+      }
+      if (Date.now() >= deadline) throw new Error(`Server readiness timeout: ${stderr}`);
+      await delay(100);
+    }
+    return await run(request, port);
+  } finally {
+    if (!closed) child.kill();
+    // Unref the bounded timer so successful tests do not wait 5 seconds.
+    const terminated = await Promise.race([exit.then(() => true), delay(5000, false, { ref: false })]);
+    if (!terminated) {
+      child.kill("SIGKILL");
+      await exit;
+    }
+  }
+}

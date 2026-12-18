@@ -4,5 +4,5 @@
     .fingerprint = 0x76c0cf27293bc1c7,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{ .kokow = .{ .path = "../.." } },
-    .paths = .{ "build.zig", "build.zig.zon", "src", "README.md", "smoke.py", "browser_test.py" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "README.md", "smoke.ts", "browser_test.ts", "scripts", "package.json", "package-lock.json", "tsconfig.json", "tsconfig.tools.json" },
 }

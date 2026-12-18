@@ -10,7 +10,7 @@ fn css(_: *w.Context) !w.Response {
     return .{ .body = @embedFile("web/style.css"), .content_type = "text/css; charset=utf-8" };
 }
 fn js(_: *w.Context) !w.Response {
-    return .{ .body = @embedFile("web/app.js"), .content_type = "text/javascript; charset=utf-8" };
+    return .{ .body = @embedFile("taskboard-js"), .content_type = "text/javascript; charset=utf-8" };
 }
 fn health(ctx: *w.Context) !w.Response {
     return w.Response.json(ctx.allocator, .{ .status = "ok", .framework = "KokoW" });

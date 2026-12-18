@@ -1,31 +1,38 @@
 "use strict";
-const $ = (selector) => document.querySelector(selector);
-let tasks = [];
-let filter = "all";
+type Task = { id: number; title: string; done: boolean };
+type Filter = "all" | "active" | "completed";
+
+function $<T extends HTMLElement = HTMLElement>(selector: string): T {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`Missing UI element: ${selector}`);
+  return element;
+}
+let tasks: Task[] = [];
+let filter: Filter = "all";
 let busy = false;
 
-async function api(path, options = {}) {
+async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, { ...options, cache: "no-store" });
   if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
+    const body: { error?: string } = await response.json().catch(() => ({}));
     throw new Error(body.error || `Request failed (${response.status})`);
   }
-  return response.status === 204 ? null : response.json();
+  return (response.status === 204 ? null : await response.json()) as T;
 }
 
-function setConnection(online) {
+function setConnection(online: boolean) {
   const indicator = $("#connection");
   indicator.textContent = online ? "Server connected" : "Server unavailable";
   indicator.className = "connection " + (online ? "online" : "offline");
 }
 function render() {
   const completed = tasks.filter(t => t.done).length;
-  $("#total").textContent = tasks.length;
-  $("#active").textContent = tasks.length - completed;
-  $("#completed").textContent = completed;
+  $("#total").textContent = String(tasks.length);
+  $("#active").textContent = String(tasks.length - completed);
+  $("#completed").textContent = String(completed);
   const visible = tasks.filter(t => filter === "all" || (filter === "completed" ? t.done : !t.done));
   $("#shown").textContent = `${visible.length} shown`;
-  document.querySelectorAll("[data-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === filter)));
+  document.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === filter)));
   const list = $("#tasks");
   list.replaceChildren();
   visible.forEach(task => {
@@ -57,14 +64,14 @@ function render() {
   $("#empty").hidden = visible.length !== 0;
   $("#empty strong").textContent = tasks.length ? "No matching tasks" : "No tasks yet";
   $("#empty p").textContent = tasks.length ? "Choose another filter to see your tasks." : "Add a task to get started.";
-  $("#add").disabled = busy;
+  $<HTMLButtonElement>("#add").disabled = busy;
 }
 
 async function refresh() {
-  tasks = await api("/api/tasks");
+  tasks = await api<Task[]>("/api/tasks");
   setConnection(true);
 }
-async function run(operation) {
+async function run(operation: () => Promise<unknown>): Promise<void> {
   if (busy) return;
   busy = true;
   $("#error").hidden = true;
@@ -72,7 +79,7 @@ async function run(operation) {
   try {
     await operation();
   } catch (error) {
-    $("#error").textContent = error.message;
+    $("#error").textContent = error instanceof Error ? error.message : String(error);
     $("#error").hidden = false;
   }
   try {
@@ -88,13 +95,15 @@ async function run(operation) {
 }
 
 $("#today").textContent = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date());
-document.querySelectorAll("[data-filter]").forEach(button => button.addEventListener("click", () => {
-  filter = button.dataset.filter;
+document.querySelectorAll<HTMLButtonElement>("[data-filter]").forEach(button => button.addEventListener("click", () => {
+  const value = button.dataset.filter;
+  if (value !== "all" && value !== "active" && value !== "completed") return;
+  filter = value;
   render();
 }));
 $("#create-form").addEventListener("submit", event => {
   event.preventDefault();
-  const input = $("#title");
+  const input = $<HTMLInputElement>("#title");
   const title = input.value.trim();
   run(async () => {
     if (!title || new TextEncoder().encode(title).length > 200) throw new Error("Enter a title of 1–200 UTF-8 bytes.");

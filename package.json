@@ -1,0 +1,6 @@
+{
+  "name": "kokow-tooling",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" }
+}

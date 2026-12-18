@@ -1,10 +1,10 @@
 # Taskboard
 
 A minimal standalone web application using the KokoW package as its only
-framework dependency. The native server embeds the HTML, CSS and JavaScript
+framework dependency. The native server embeds the HTML, CSS and compiled TypeScript
 assets, so one executable serves the page and its JSON API on the same origin.
 
-## Run (Zig 0.17.1)
+## Run (Zig 0.17.1 and Node.js 24)
 
 From the repository root:
 
@@ -31,11 +31,12 @@ Reloading the page reads the current backend state, not browser storage.
 ```sh
 zig build test
 zig build
-python3 smoke.py
-# Optional browser integration test:
-python3 -m pip install playwright==1.62.0
-python3 -m playwright install chromium --only-shell
-python3 browser_test.py
+node smoke.ts
+# Optional strict frontend/tooling typecheck and browser integration test:
+npm ci --ignore-scripts
+npm run typecheck
+npx playwright install chromium --only-shell
+npm run browser
 ```
 
 The optional browser test also supports a pre-installed browser via the
@@ -43,7 +44,11 @@ The optional browser test also supports a pre-installed browser via the
 
 ## Boundaries
 
-The frontend is plain HTML/CSS/JS, deliberately free of Node build tooling.
+The frontend is HTML/CSS and TypeScript (`src/web/app.ts`). The Zig build
+invokes a small Node 24 script to strip erasable TypeScript syntax into cached
+JavaScript, then embeds that asset. No npm install is required for the normal
+build or HTTP smoke test; npm dependencies are optional development tools
+(locked TypeScript and Playwright). The single executable needs no Node runtime.
 Taskboard depends on the local KokoW package through its own `build.zig.zon`.
 No mock API or browser persistence is used. State lives in memory and resets
 when the server exits; at most 128 tasks and 200 UTF-8 bytes per title, with a

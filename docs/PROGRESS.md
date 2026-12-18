@@ -10,7 +10,7 @@ inventing a percentage for all possible framework capabilities.
 | BASE-03 | Routing & conflicts | VERIFIED | src/router.zig and src/app.zig tests |
 | BASE-04 | Middleware & HTTP errors | VERIFIED | src/app.zig tests |
 | BASE-05 | Bounded HTTP/1 adapter | VERIFIED | src/server.zig wire tests |
-| BASE-06 | Loopback end-to-end | VERIFIED | scripts/smoke.py |
+| BASE-06 | Loopback end-to-end | VERIFIED | scripts/smoke.ts |
 | BASE-07 | Generated Koko IDL typed route | VERIFIED | examples/contracts/echo_test.zig |
 | BASE-08 | Native platform CI | CONFIGURED | .github/workflows/ci.yml |
 | P0-09 | Deadlines, cancellation and concurrent transport | MISSING | next batch |
@@ -69,3 +69,32 @@ The frontend script passed `node --check src/web/app.js`. The optional browser
 test is configured in a separate Ubuntu CI job. Local execution was blocked
 by a missing Chromium binary and the browser download returning HTTP 403;
 no browser-interaction pass is claimed.
+
+## TypeScript migration — 2026-12-18
+
+All four Python scripts were replaced by TypeScript. The Taskboard frontend is
+now `src/web/app.ts` in the example; Zig invokes a Node 24 build-only script
+to embed generated JavaScript. The core remains Zig-only; its normal native
+library build does not require Node or npm. The example build requires Node;
+running the compiled example does not. TypeScript and Playwright development
+tools are pinned in the example package lock.
+
+Linux x86_64, Zig 0.17.1, Node 24.24.0, TypeScript 5.9.3:
+
+| Command | Result |
+|---|---|
+| zig build test --summary all (root) | PASS: 11/11 |
+| node scripts/smoke.ts | PASS: 7/7 |
+| node scripts/progress.ts --json | PASS: same 7/11 verified, 1 configured, 3 missing |
+| zig build test --summary all (Taskboard) | PASS: 3/3 |
+| zig build test -Doptimize=ReleaseSafe --summary all (Taskboard) | PASS: 3/3 |
+| zig build (Taskboard) | PASS: embedded TypeScript-built browser asset |
+| node smoke.ts (Taskboard) | PASS: 21/21 plus restart reset |
+| npm run typecheck (Taskboard) | PASS: frontend and tooling strict typechecks |
+| CHROMIUM_PATH=/tmp/chromium npm run browser (Taskboard) | PASS: real desktop/mobile CRUD, filtering, reload and safe text rendering |
+
+The last test used a temporary Chromium 158.0.1 binary from the
+@sparticuz/chromium npm package because the Playwright CDN was blocked.
+It is not a project dependency; CI uses Playwright's managed Chromium.
+No Python is needed by the current demo, repository scripts or workflows.
+The earlier Python commands above are retained only as historical evidence.

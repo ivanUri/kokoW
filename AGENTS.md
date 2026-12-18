@@ -14,3 +14,6 @@ Maintain docs/PROGRESS.md after each batch: source paths, commands, test
 results, gaps, and next actionable tasks. Use short coherent commits; never
 promote untested code to verified. Preserve named exported module "kokow" and
 manifest fingerprint.
+
+Use TypeScript for the demo frontend and repository test/progress automation.
+Keep Node and optional npm tools out of the native KokoW runtime.

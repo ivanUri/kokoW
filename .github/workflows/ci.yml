@@ -21,21 +21,21 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
+          node-version: "24.24.0"
       - run: zig build fmt
       - run: zig build test --summary all
       - run: zig build test -Doptimize=ReleaseSafe --summary all
       - run: zig build
-      - run: python scripts/smoke.py
-      - run: python scripts/progress.py
+      - run: node scripts/smoke.ts
+      - run: node scripts/progress.ts
       - name: Build and test Taskboard application
         working-directory: examples/taskboard
         run: |
           zig build test --summary all
           zig build
-          python smoke.py
+          node smoke.ts
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -56,10 +56,11 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
+          node-version: "24.24.0"
       - run: zig build
-      - run: python -m pip install playwright==1.62.0
-      - run: python -m playwright install --with-deps chromium --only-shell
-      - run: python browser_test.py
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium --only-shell
+      - run: npm run browser
