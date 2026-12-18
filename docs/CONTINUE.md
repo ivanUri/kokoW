@@ -36,6 +36,8 @@
   process-local atomic metrics and runtime health/readiness transitions.
 - Added W3C `traceparent` validation/propagation, runtime connection/queue/
   timeout metrics and safe liveness/readiness response helpers.
+- Added named routes, trailing wildcard matching, reverse URL generation,
+  automatic `OPTIONS/Allow` and validated CORS preflight handling.
 
 ## Next safe batch
 
@@ -54,6 +56,8 @@
   application-owned.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
+- Path decoding, optimized trie routing, dynamic route registration, TLS and
+  storage remain deferred by design.
 
 The production completion sequence is tracked in
 `docs/PRODUCTION_CHECKLIST.md`; the next framework batch should add portable

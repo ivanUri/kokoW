@@ -11,6 +11,7 @@ const context = @import("../middleware/context.zig");
 const services = @import("../services/registry.zig");
 const cancellation = @import("../runtime/cancellation.zig");
 const deadline = @import("../runtime/deadline.zig");
+const cors = @import("../http/cors.zig");
 
 pub const Context = context.Context;
 pub const Handler = middleware.Handler;
@@ -20,24 +21,49 @@ pub const Next = middleware.Next;
 pub const Route = routing.Route;
 pub const Group = routing.Group;
 pub const group = routing.group;
+pub const CorsPolicy = cors.Policy;
+
+fn validPathValue(value: []const u8, wildcard: bool) bool {
+    if (value.len == 0) return false;
+    var index: usize = 0;
+    while (index < value.len) : (index += 1) {
+        const byte = value[index];
+        if (byte <= 32 or byte == '#' or byte == '?' or (!wildcard and byte == '/')) return false;
+        if (byte == '%') {
+            if (index + 2 >= value.len) return false;
+            const first = value[index + 1];
+            const second = value[index + 2];
+            const valid = (first >= '0' and first <= '9') or (first >= 'a' and first <= 'f') or (first >= 'A' and first <= 'F');
+            const valid_second = (second >= '0' and second <= '9') or (second >= 'a' and second <= 'f') or (second >= 'A' and second <= 'F');
+            if (!valid or !valid_second) return false;
+            index += 2;
+        }
+    }
+    return true;
+}
 
 pub const App = struct {
     routes: []const Route,
     middleware: []const Middleware,
     services: ?*const services.Registry = null,
+    cors: ?cors.Policy = null,
 
     /// Validates all borrowed route metadata before returning an immutable App.
     pub fn init(routes: []const Route, middleware_table: []const Middleware) !App {
         if (middleware_table.len > 32) return error.TooManyMiddleware;
         for (routes, 0..) |route, index| {
-            const score = try routing.validate(route.pattern);
+            _ = try routing.validate(route.pattern);
             if (route.operation_id) |id| {
                 if (!http.isToken(id)) return error.InvalidOperationId;
             }
+            if (route.name) |name| if (!http.isToken(name)) return error.InvalidRouteName;
             for (routes[0..index]) |previous| {
                 if (route.operation_id != null and previous.operation_id != null and
                     std.mem.eql(u8, route.operation_id.?, previous.operation_id.?)) return error.DuplicateOperationId;
-                if (route.method == previous.method and score == try routing.validate(previous.pattern) and
+                if (route.name != null and previous.name != null and
+                    std.mem.eql(u8, route.name.?, previous.name.?)) return error.DuplicateRouteName;
+                if (route.method == previous.method and
+                    try routing.ambiguityScore(route.pattern) == try routing.ambiguityScore(previous.pattern) and
                     routing.overlaps(route.pattern, previous.pattern)) return error.AmbiguousRoute;
             }
         }
@@ -47,6 +73,13 @@ pub const App = struct {
     pub fn withServices(self: App, registry: *const services.Registry) App {
         var result = self;
         result.services = registry;
+        return result;
+    }
+
+    pub fn withCors(self: App, policy: cors.Policy) !App {
+        try policy.validate();
+        var result = self;
+        result.cors = policy;
         return result;
     }
 
@@ -61,13 +94,13 @@ pub const App = struct {
         for (self.routes) |route| {
             if (route.method != method) continue;
             const matched = routing.match(route.pattern, path) orelse continue;
-            const score = routing.validate(route.pattern) catch unreachable;
+            const score = routing.specificity(route.pattern) catch unreachable;
             if (best == null or score > best.?.score) best = .{ .route = route, .params = matched, .score = score };
         }
         return best;
     }
 
-    fn unmatched(self: App, allocator: std.mem.Allocator, path: []const u8) !http.Response {
+    fn allowedMethods(self: App, allocator: std.mem.Allocator, path: []const u8) !?[]u8 {
         var allow: std.ArrayList(u8) = .empty;
         errdefer allow.deinit(allocator);
         inline for (std.meta.tags(http.Method)) |method| {
@@ -76,11 +109,108 @@ pub const App = struct {
                 try allow.appendSlice(allocator, @tagName(method));
             }
         }
-        if (allow.items.len == 0) return http.Response.text("Not found").withStatus(.not_found);
+        if (allow.items.len == 0) return null;
+        if (self.resolve(.OPTIONS, path) == null) {
+            if (allow.items.len != 0) try allow.appendSlice(allocator, ", ");
+            try allow.appendSlice(allocator, "OPTIONS");
+        }
+        return try allow.toOwnedSlice(allocator);
+    }
+
+    fn unmatched(self: App, allocator: std.mem.Allocator, path: []const u8) !http.Response {
+        const methods = try self.allowedMethods(allocator, path);
+        const allow = methods orelse return http.Response.text("Not found").withStatus(.not_found);
         const headers = try allocator.alloc(http.Header, 1);
         errdefer allocator.free(headers);
-        headers[0] = .{ .name = "allow", .value = try allow.toOwnedSlice(allocator) };
+        headers[0] = .{ .name = "allow", .value = allow };
         return .{ .status = .method_not_allowed, .body = "Method not allowed", .headers = headers };
+    }
+
+    fn optionsResponse(self: App, allocator: std.mem.Allocator, path: []const u8) !?http.Response {
+        const methods = try self.allowedMethods(allocator, path);
+        const allow = methods orelse return null;
+        const headers = try allocator.alloc(http.Header, 1);
+        errdefer allocator.free(headers);
+        headers[0] = .{ .name = "allow", .value = allow };
+        return .{ .status = .no_content, .headers = headers };
+    }
+
+    fn applyCors(self: App, allocator: std.mem.Allocator, request: http.Request, response: http.Response, preflight: bool) !http.Response {
+        const policy = self.cors orelse return response;
+        try policy.validate();
+        const origin = request.header("origin") orelse return response;
+        if (!policy.originAllowed(origin)) {
+            if (preflight) return http.Response.text("CORS origin denied").withStatus(.forbidden);
+            return response;
+        }
+        if (preflight) {
+            const requested_method = request.header("access-control-request-method") orelse
+                return http.Response.text("CORS method missing").withStatus(.bad_request);
+            if (!policy.allowsMethod(requested_method) or
+                !policy.allowsHeaders(request.header("access-control-request-headers") orelse ""))
+                return http.Response.text("CORS request denied").withStatus(.forbidden);
+        }
+
+        var extra: usize = 2;
+        if (preflight) extra += 2;
+        if (policy.allow_credentials) extra += 1;
+        if (policy.max_age_seconds != null) extra += 1;
+        const max_age = if (policy.max_age_seconds) |seconds|
+            try std.fmt.allocPrint(allocator, "{d}", .{seconds})
+        else
+            null;
+        errdefer if (max_age) |value| allocator.free(value);
+        const headers = try allocator.alloc(http.Header, response.headers.len + extra);
+        errdefer allocator.free(headers);
+        @memcpy(headers[0..response.headers.len], response.headers);
+        var index = response.headers.len;
+        headers[index] = .{ .name = "access-control-allow-origin", .value = policy.allow_origin };
+        index += 1;
+        headers[index] = .{ .name = "vary", .value = "Origin" };
+        index += 1;
+        if (preflight) {
+            headers[index] = .{ .name = "access-control-allow-methods", .value = policy.allow_methods };
+            index += 1;
+            if (policy.allow_headers.len != 0) {
+                headers[index] = .{ .name = "access-control-allow-headers", .value = policy.allow_headers };
+                index += 1;
+            }
+        }
+        if (policy.allow_credentials) {
+            headers[index] = .{ .name = "access-control-allow-credentials", .value = "true" };
+            index += 1;
+        }
+        if (policy.max_age_seconds) |seconds| {
+            _ = seconds;
+            headers[index] = .{ .name = "access-control-max-age", .value = max_age.? };
+        }
+        var result = response;
+        result.headers = headers[0 .. index + @intFromBool(policy.max_age_seconds != null)];
+        return result;
+    }
+
+    pub fn urlFor(self: App, allocator: std.mem.Allocator, name: []const u8, values: routing.Params) ![]u8 {
+        for (self.routes) |route| {
+            if (route.name == null or !std.mem.eql(u8, route.name.?, name)) continue;
+            var output: std.ArrayList(u8) = .empty;
+            errdefer output.deinit(allocator);
+            try output.append(allocator, '/');
+            var parts = std.mem.splitScalar(u8, route.pattern[1..], '/');
+            var first = true;
+            while (parts.next()) |part| {
+                if (!first) try output.append(allocator, '/');
+                first = false;
+                if (part.len > 0 and (part[0] == ':' or part[0] == '*')) {
+                    const value = values.get(part[1..]) orelse return error.MissingRouteParameter;
+                    if (!validPathValue(value, part[0] == '*')) return error.InvalidRouteParameter;
+                    try output.appendSlice(allocator, value);
+                } else {
+                    try output.appendSlice(allocator, part);
+                }
+            }
+            return output.toOwnedSlice(allocator);
+        }
+        return error.UnknownRouteName;
     }
 
     /// Uses the caller's dispatch allocator for transient protocol output.
@@ -109,10 +239,21 @@ pub const App = struct {
         request_deadline: ?*const deadline.Deadline,
         io: ?std.Io,
     ) http.Response {
+        if (request.method == .OPTIONS) {
+            const response = self.optionsResponse(allocator, request.path) catch
+                return http.Response.text("Internal server error").withStatus(.internal_server_error);
+            const preflight = response orelse return http.Response.text("Not found").withStatus(.not_found);
+            return self.applyCors(allocator, request, preflight, true) catch
+                http.Response.text("Internal server error").withStatus(.internal_server_error);
+        }
         const selected = self.resolve(request.method, request.path) orelse
             (if (request.method == .HEAD) self.resolve(.GET, request.path) else null);
-        const found = selected orelse return self.unmatched(allocator, request.path) catch
-            http.Response.text("Internal server error").withStatus(.internal_server_error);
+        const found = selected orelse {
+            const response = self.unmatched(allocator, request.path) catch
+                return http.Response.text("Internal server error").withStatus(.internal_server_error);
+            return self.applyCors(allocator, request, response, false) catch
+                http.Response.text("Internal server error").withStatus(.internal_server_error);
+        };
         var ctx: Context = .{
             .allocator = allocator,
             .request = request,
@@ -126,11 +267,13 @@ pub const App = struct {
             .deadline = request_deadline,
             .io = io,
         };
-        return (Next{
+        const response = (Next{
             .middleware = self.middleware,
             .route_middleware = found.route.middleware,
             .handler = found.route.handler,
         }).run(&ctx) catch http.Response.text("Internal server error").withStatus(.internal_server_error);
+        return self.applyCors(allocator, request, response, false) catch
+            http.Response.text("Internal server error").withStatus(.internal_server_error);
     }
 };
 
@@ -168,4 +311,20 @@ test "application rejects ambiguous routes and maps handler errors" {
     defer arena.deinit();
     const response = app.handle(arena.allocator(), try http.Request.init(.GET, "/", &.{}, ""));
     try std.testing.expectEqual(http.Status.internal_server_error, response.status);
+}
+
+test "application keeps parameter routes ahead of wildcard fallbacks" {
+    const handler = struct {
+        fn run(_: *Context) !http.Response {
+            return http.Response.text("ok");
+        }
+    }.run;
+    const app = try App.init(&.{
+        .{ .method = .GET, .pattern = "/files/:name", .handler = handler },
+        .{ .method = .GET, .pattern = "/files/*path", .handler = handler },
+    }, &.{});
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const response = app.handle(arena.allocator(), try http.Request.init(.GET, "/files/readme.txt", &.{}, ""));
+    try std.testing.expectEqual(http.Status.ok, response.status);
 }

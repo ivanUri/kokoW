@@ -102,8 +102,8 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Routing has no socket/listener dependency", "Matcher and params are independently testable"],
-      "actual_evidence": ["src/routing/routing.zig", "src/routing/router.zig", "src/routing/matcher.zig", "src/routing/params.zig"],
-      "blockers": []
+      "actual_evidence": ["src/routing/routing.zig", "src/routing/router.zig", "src/routing/matcher.zig", "src/routing/params.zig", "src/http/cors.zig", "src/core/application.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0011-route-completeness-and-cors.md"],
+      "blockers": ["Path decoding, optimized trie registry, dynamic route registration and product-specific CORS policy remain deferred"]
     },
     {
       "module_id": "middleware",

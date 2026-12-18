@@ -10,12 +10,15 @@ pub const max_params = params.max_params;
 pub const validate = matcher.validate;
 pub const overlaps = matcher.overlaps;
 pub const match = matcher.match;
+pub const specificity = matcher.specificity;
+pub const ambiguityScore = matcher.ambiguityScore;
 
 pub const Route = struct {
     method: http.Method,
     pattern: []const u8,
     handler: middleware.Handler,
     operation_id: ?[]const u8 = null,
+    name: ?[]const u8 = null,
     middleware: []const middleware.Middleware = &.{},
 };
 
@@ -25,6 +28,10 @@ pub const Group = struct {
 
     pub fn route(comptime self: Group, method: http.Method, comptime suffix: []const u8, handler: middleware.Handler, operation_id: ?[]const u8) Route {
         return .{ .method = method, .pattern = self.prefix ++ suffix, .handler = handler, .operation_id = operation_id, .middleware = self.middleware };
+    }
+
+    pub fn namedRoute(comptime self: Group, method: http.Method, comptime suffix: []const u8, handler: middleware.Handler, name: []const u8, operation_id: ?[]const u8) Route {
+        return .{ .method = method, .pattern = self.prefix ++ suffix, .handler = handler, .operation_id = operation_id, .name = name, .middleware = self.middleware };
     }
 
     pub fn nested(comptime self: Group, comptime suffix: []const u8, comptime scoped: []const middleware.Middleware) Group {

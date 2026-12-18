@@ -70,7 +70,21 @@
       "acceptance_criteria": "Prefixes and scoped middleware compose without request allocation",
       "evidence": ["src/routing/router.zig:Group", "src/core/application.zig:test application dispatches static and parameter routes through middleware"],
       "platform": "macOS arm64, Zig 0.17.1",
-      "blocker": "Wildcard, named-route registry and OPTIONS generation remain deferred",
+      "blocker": "Path decoding and optimized trie registry remain deferred",
+      "commit": null
+    },
+    {
+      "id": "A2-ROUTE-002",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Named/wildcard routes, reverse URL generation, automatic OPTIONS and CORS policy",
+      "dependencies": ["A2-ROUTE-001", "A1-CORE-001"],
+      "public_api": "Route.name, App.urlFor, App.withCors, CorsPolicy",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Trailing wildcards capture bounded path suffixes, named routes reverse-generate safe paths, OPTIONS emits Allow, and CORS validates origin/method/header preflight policy",
+      "evidence": ["src/routing/matcher.zig", "src/routing/router.zig", "src/http/cors.zig", "src/core/application.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0011-route-completeness-and-cors.md"],
+      "platform": "Windows x64, Zig 0.17.1",
+      "blocker": "Path decoding, dynamic route registration and product-specific CORS policy remain application-owned",
       "commit": null
     },
     {

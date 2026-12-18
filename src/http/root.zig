@@ -7,6 +7,7 @@
 pub const headers = @import("headers.zig");
 pub const request = @import("request.zig");
 pub const response = @import("response.zig");
+pub const cors = @import("cors.zig");
 
 pub const Method = headers.Method;
 pub const Status = headers.Status;
@@ -18,9 +19,11 @@ pub const isHeaderValue = headers.isHeaderValue;
 pub const Request = request.Request;
 pub const Response = response.Response;
 pub const BodyStream = response.BodyStream;
+pub const CorsPolicy = cors.Policy;
 
 test {
     _ = headers;
     _ = request;
     _ = response;
+    _ = cors;
 }

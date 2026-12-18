@@ -109,6 +109,42 @@ test "valid traceparent reaches the application context" {
     try std.testing.expect(std.mem.find(u8, output.written(), "4bf92f3577b34da6a3ce929d0e0e4736") != null);
 }
 
+test "named wildcard routes reverse-generate and automatic OPTIONS advertises Allow" {
+    const handler = struct {
+        fn run(ctx: *w.Context) !w.Response {
+            return w.Response.text(ctx.param("path") orelse "missing");
+        }
+    }.run;
+    const routes = [_]w.Route{
+        .{ .method = .GET, .pattern = "/assets/*path", .handler = handler, .name = "asset" },
+    };
+    var app = try w.App.init(&routes, &.{});
+    app = try app.withCors(.{ .allow_origin = "https://example.test", .allow_methods = "GET, OPTIONS", .allow_headers = "X-Client", .max_age_seconds = 600 });
+
+    var values: w.routing.Params = .{};
+    values.values[0] = .{ .name = "path", .value = "css/app.css" };
+    values.len = 1;
+    const generated = try app.urlFor(std.testing.allocator, "asset", values);
+    defer std.testing.allocator.free(generated);
+    try std.testing.expectEqualStrings("/assets/css/app.css", generated);
+
+    var options_input = std.Io.Reader.fixed("OPTIONS /assets/css/app.css HTTP/1.1\r\nHost: localhost\r\nOrigin: https://example.test\r\nAccess-Control-Request-Method: GET\r\nAccess-Control-Request-Headers: X-Client\r\n\r\n");
+    var options_output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer options_output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &options_input, &options_output.writer, .{});
+    try std.testing.expect(std.mem.find(u8, options_output.written(), "204 No Content") != null);
+    try std.testing.expect(std.mem.find(u8, options_output.written(), "allow: GET, HEAD, OPTIONS") != null);
+    try std.testing.expect(std.mem.find(u8, options_output.written(), "access-control-allow-origin: https://example.test") != null);
+    try std.testing.expect(std.mem.find(u8, options_output.written(), "access-control-max-age: 600") != null);
+
+    var request_input = std.Io.Reader.fixed("GET /assets/css/app.css HTTP/1.1\r\nHost: localhost\r\nOrigin: https://example.test\r\n\r\n");
+    var request_output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer request_output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &request_input, &request_output.writer, .{});
+    try std.testing.expect(std.mem.find(u8, request_output.written(), "css/app.css") != null);
+    try std.testing.expect(std.mem.find(u8, request_output.written(), "access-control-allow-origin: https://example.test") != null);
+}
+
 test "keep alive and explicit close remain bounded" {
     const app = try DispatcherFixture.app();
     var input = std.Io.Reader.fixed(

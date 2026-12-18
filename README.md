@@ -114,7 +114,7 @@ deployment gates that still require implementation.
 | Implemented foundation | Explicitly deferred |
 |---|---|
 | Transport-independent dispatch, concurrent serving, keep-alive and deadlines | TLS, distributed rate limiting and observability exporters/alerting |
-| Static and parameterized routes, precedence, method matching | Trie optimization, named/wildcard routes, path decoding |
+| Static/parameterized/wildcard routes, named reverse generation, precedence and method matching | Trie optimization, path decoding and dynamic route registry |
 | Middleware pipeline, route groups, error mapping, fail-closed auth and bounded rate-limit gates | Concrete credential provider, sessions and CSRF |
 | Typed JSON inputs and outputs, generated HTTP bindings and OpenAPI/TypeScript client | Frontend framework integration |
 | Bounded HTTP/1 head/body, chunked body, streaming response and optional WebSocket protocol adapter | HTTP/2, native upgrade I/O, TLS |

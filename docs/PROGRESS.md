@@ -132,6 +132,23 @@ implement probes without inspecting application state.
 | `zig build -Dwith-idl=true idl-check` | PASS: 1/1 contract test |
 | `zig build -Dwith-websocket=true websocket-check` | PASS |
 
+## Route completeness and CORS batch - 2026-12-19
+
+Routing now supports validated named routes, trailing wildcard capture with
+static/parameter/wildcard precedence, safe reverse URL generation, automatic
+`OPTIONS/Allow`, and explicit CORS origin/method/header preflight validation.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 85/85 tests |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 85/85 tests |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `node tools/codegen/check.ts` | PASS |
+| `node tools/codegen/client-check.ts` | PASS |
+| `zig build -Dwith-idl=true idl-check` | PASS: 1/1 contract test |
+| `zig build -Dwith-websocket=true websocket-check` | PASS |
+
 ## Trace propagation and runtime metrics batch - 2026-12-19
 
 The operational core now validates W3C `traceparent`, propagates trace/span
