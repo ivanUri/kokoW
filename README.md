@@ -1,0 +1,105 @@
+# KokoW
+
+**Define once. Run native.**
+
+KokoW is a native, contract-first web framework written in Zig. It aims to make
+HTTP application development predictable, fast and composable by combining
+small runtime primitives with build-time contracts from [Koko IDL](https://github.com/ivanUri/koko-idl).
+
+This is the initial development foundation (0.1.0-dev), not a production server.
+The default build has no third-party runtime dependencies.
+
+## Quick start
+
+Install Zig **0.17.1**, the toolchain used by the Koko ecosystem.
+
+```sh
+zig build
+zig build test
+zig build run -- 8080
+```
+
+In another terminal:
+
+```sh
+curl http://127.0.0.1:8080/health
+curl http://127.0.0.1:8080/hello/Zig
+curl -X POST http://127.0.0.1:8080/echo -H 'Content-Type: application/json' -d '{"message":"hello"}'
+```
+
+The example listens on loopback only. Do not expose it directly to the public
+Internet: P0 does not yet implement connection deadlines, concurrent serving,
+TLS, or rate limiting.
+
+## Application API
+
+```zig
+const std = @import("std");
+const w = @import("kokow");
+
+fn hello(ctx: *w.Context) !w.Response {
+    return w.Response.json(ctx.allocator, .{ .hello = ctx.param("name").? });
+}
+
+const routes = [_]w.Route{
+    .{ .method = .GET, .pattern = "/hello/:name", .handler = hello,
+       .operation_id = "hello" },
+};
+
+pub fn main(init: std.process.Init) !void {
+    const app = try w.App.init(&routes, &.{});
+    const address = try std.Io.net.IpAddress.parse("127.0.0.1", 8080);
+    try w.server.serve(init.io, init.gpa, address, app, .{});
+}
+```
+
+KokoW exports a Zig package module named `kokow`; applications can add it to
+their build graph without starting a server.
+
+## Koko IDL contract example
+
+```sh
+zig build -Dwith-idl=true idl-check
+```
+
+The opt-in gate uses an immutable pinned compiler revision, validates
+`examples/contracts/echo.idl`, generates Zig declarations, compiles a native
+implementation against the generated function signature, and tests the generated
+input/output types through real HTTP message dispatch. The framework's default
+runtime does not depend on the compiler.
+
+HTTP mapping is deliberately explicit in P0. WebIDL describes types and operation
+signatures; it does not specify REST routes or status codes. Automatic route
+generation, validation metadata, OpenAPI and frontend SDKs are future milestones.
+
+## Scope today
+
+| Implemented foundation | Explicitly deferred |
+|---|---|
+| Transport-independent dispatch | Concurrent serving, keep-alive, deadlines |
+| Static and parameterized routes, precedence, method matching | Trie optimization, groups, path decoding |
+| Middleware pipeline and error mapping | Authentication, rate limiting, observability |
+| Typed JSON inputs and outputs | Generated HTTP bindings and OpenAPI |
+| Bounded HTTP/1 head and content-length body | Chunked requests, HTTP/2, WebSocket, TLS |
+| HEAD fallback, 404/405 and Allow | Static assets, multipart, streaming |
+| Loopback demo, wire tests, CI | Production hardening and benchmark baseline |
+
+The transport uses Zig's standard HTTP/1 implementation rather than introducing
+a novel wire parser. Path parameters and queries remain raw encoded bytes. Request
+and response lifetimes are bounded by the dispatch arena; see
+[Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
+
+## Verification
+
+```sh
+zig build fmt
+zig build test
+zig build test -Doptimize=ReleaseSafe
+zig build
+python3 scripts/smoke.py
+python3 scripts/progress.py
+zig build -Dwith-idl=true idl-check
+```
+
+See the [progress ledger](docs/PROGRESS.md) for what has actually been tested.
+No performance or production-readiness claims are made.
