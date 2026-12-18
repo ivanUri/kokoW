@@ -25,7 +25,18 @@ pub fn build(b: *std.Build) !void {
 
     const tests = b.addTest(.{ .root_module = mod });
     const run_tests = b.addRunArtifact(tests);
-    b.step("test", "Run framework and HTTP wire tests").dependOn(&run_tests.step);
+    const integration_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/integration/http_server.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "kokow", .module = mod }},
+        }),
+    });
+    const run_integration_tests = b.addRunArtifact(integration_tests);
+    const test_step = b.step("test", "Run framework and integration tests");
+    test_step.dependOn(&run_tests.step);
+    test_step.dependOn(&run_integration_tests.step);
 
     // Toolchain-only dependency. The default framework module imports no IDL
     // compiler. Generation runs on the host even for cross-compiled targets.
@@ -67,7 +78,7 @@ pub fn build(b: *std.Build) !void {
     }
 
     const fmt = b.addFmt(.{
-        .paths = b.pathList(&.{ "src", "examples/server.zig", "examples/contracts/echo_test.zig", "build.zig", "build.zig.zon" }),
+        .paths = b.pathList(&.{ "src", "tests/integration/http_server.zig", "examples/server.zig", "examples/contracts/echo_test.zig", "build.zig", "build.zig.zon" }),
         .check = true,
     });
     b.step("fmt", "Check Zig formatting").dependOn(&fmt.step);

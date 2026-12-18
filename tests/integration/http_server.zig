@@ -1,0 +1,110 @@
+//! Integration coverage for the public compatibility facade and runtime seam.
+const std = @import("std");
+const w = @import("kokow");
+
+fn hello(_: *w.Context) !w.Response {
+    return w.Response.text("hello");
+}
+
+fn echo(ctx: *w.Context) !w.Response {
+    return .{ .body = ctx.request.body, .headers = &.{.{ .name = "x-echo", .value = "yes" }} };
+}
+
+fn invalid(_: *w.Context) !w.Response {
+    return .{ .body = "unsafe", .headers = &.{.{ .name = "x-invalid", .value = "injected\r\nX-Bad: yes" }} };
+}
+
+const DispatcherFixture = struct {
+    fn app() !w.App {
+        return w.App.init(&.{.{ .method = .GET, .pattern = "/hello", .handler = hello }}, &.{});
+    }
+};
+
+fn wireApp() !w.App {
+    return w.App.init(&.{
+        .{ .method = .GET, .pattern = "/", .handler = hello },
+        .{ .method = .POST, .pattern = "/echo", .handler = echo },
+        .{ .method = .GET, .pattern = "/invalid", .handler = invalid },
+    }, &.{});
+}
+
+fn expectWire(raw: []const u8, options: w.server.Options, expected: []const []const u8, absent: ?[]const u8) !void {
+    const app = try wireApp();
+    var input = std.Io.Reader.fixed(raw);
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, options);
+    for (expected) |part| try std.testing.expect(std.mem.find(u8, output.written(), part) != null);
+    if (absent) |part| try std.testing.expect(std.mem.find(u8, output.written(), part) == null);
+}
+
+test "HTTP wire preserves GET HEAD and not-found behavior" {
+    try expectWire("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{ "200 OK", "connection: close", "content-length: 5", "\r\n\r\nhello" }, null);
+    try expectWire("HEAD / HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{ "200 OK", "content-length: 5" }, "\r\n\r\nhello");
+    try expectWire("GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{"404 Not Found"}, null);
+}
+
+test "HTTP wire bounds fixed and chunked request bodies" {
+    try expectWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\n\r\nABC", .{}, &.{ "200 OK", "x-echo: yes", "\r\n\r\nABC" }, null);
+    try expectWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nABC\r\n0\r\n\r\n", .{}, &.{ "200 OK", "x-echo: yes", "\r\n\r\nABC" }, null);
+    try expectWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\n\r\nABC", .{ .max_body_bytes = 2 }, &.{"413"}, "ABC");
+    try expectWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 5\r\n\r\nABC", .{}, &.{"400"}, "ABC");
+}
+
+test "HTTP wire rejects ambiguity invalid host and unsafe response headers" {
+    try expectWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", .{}, &.{"400"}, null);
+    try expectWire("GET / HTTP/1.1\r\n\r\n", .{}, &.{"400"}, null);
+    try expectWire("GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n", .{}, &.{"400"}, null);
+    try expectWire("GET /invalid HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{"500"}, "X-Bad");
+}
+
+test "runtime options map config limits" {
+    const options = w.server.Options.fromConfig(.{ .max_body_bytes = 128, .max_headers = 4, .max_response_headers = 3, .max_connections = 2, .max_workers = 2, .queue_capacity = 8, .read_timeout_ms = 10, .write_timeout_ms = 20 });
+    try options.validate();
+    try std.testing.expectEqual(@as(usize, 128), options.max_body_bytes);
+    try std.testing.expectEqual(@as(?u64, 10), options.request_timeout_ms);
+    try std.testing.expectEqual(@as(?u64, 20), options.write_timeout_ms);
+    try std.testing.expectError(error.InvalidHeaderLimit, (w.server.Options{ .max_headers = w.runtime.server.max_headers + 1 }).validate());
+}
+
+test "public server facade dispatches a request" {
+    const app = try DispatcherFixture.app();
+    var input = std.Io.Reader.fixed("GET /hello HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{});
+    try std.testing.expect(std.mem.find(u8, output.written(), "200 OK") != null);
+    try std.testing.expect(std.mem.find(u8, output.written(), "hello") != null);
+}
+
+test "keep alive and explicit close remain bounded" {
+    const app = try DispatcherFixture.app();
+    var input = std.Io.Reader.fixed(
+        "GET /hello HTTP/1.1\r\nHost: localhost\r\n\r\n" ++
+            "GET /hello HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+    );
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try w.server.handleConnectionWithIo(null, app, std.testing.allocator, &input, &output.writer, .{ .max_requests_per_connection = 2 });
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, output.written(), "200 OK"));
+}
+
+const StreamState = struct {
+    fn write(_: *anyopaque, writer: *std.Io.Writer) !void {
+        try writer.writeAll("hello");
+    }
+};
+
+fn streaming(_: *w.Context) !w.Response {
+    return w.Response.streaming("text/plain", .{ .context = undefined, .write = StreamState.write });
+}
+
+test "streaming response uses HTTP/1 chunked framing" {
+    const app = try w.App.init(&.{.{ .method = .GET, .pattern = "/stream", .handler = streaming }}, &.{});
+    var input = std.Io.Reader.fixed("GET /stream HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{});
+    try std.testing.expect(std.mem.find(u8, output.written(), "transfer-encoding: chunked") != null);
+    try std.testing.expect(std.mem.find(u8, output.written(), "hello") != null);
+}

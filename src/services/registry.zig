@@ -1,9 +1,9 @@
-//! Small, typed, non-owning service registry.
+//! Typed application service registry.
 //!
-//! Application singleton pointers are the only implemented scope in this
-//! batch. Other scopes fail explicitly instead of silently behaving like a
-//! singleton. The application owns values and is responsible for their
-//! synchronization and deinitialization.
+//! The registry is non-owning: it owns only its `Entry` table, never the
+//! values passed to `provide`. The application owns those values and must keep
+//! them alive and synchronized until the registry is deinitialized. A frozen
+//! registry is read-only for the remainder of the runtime lifecycle.
 const std = @import("std");
 
 pub const Scope = enum {
@@ -42,6 +42,9 @@ pub const Registry = struct {
         return .{ .allocator = allocator };
     }
 
+    /// Releases only registry metadata. Registered values remain caller-owned.
+    /// Calling deinit twice is harmless; resolving or providing after deinit
+    /// is invalid for callers and is guarded on the mutating path.
     pub fn deinit(self: *Registry) void {
         if (self.deinitialized) return;
         self.entries.deinit(self.allocator);
@@ -52,6 +55,9 @@ pub const Registry = struct {
         return self.provideScoped(T, value, .application);
     }
 
+    /// Stores a borrowed pointer. Only `.application` is implemented in this
+    /// batch; unsupported scopes return an explicit error rather than silently
+    /// changing lifetime semantics.
     pub fn provideScoped(self: *Registry, comptime T: type, value: *T, scope: Scope) !void {
         if (self.deinitialized) return error.RegistryDeinitialized;
         if (self.frozen) return error.RegistryFrozen;
@@ -77,6 +83,8 @@ pub const Registry = struct {
         return null;
     }
 
+    /// Freezes registration after application construction. This transition is
+    /// one-way so runtime dispatch can safely treat the table as immutable.
     pub fn freeze(self: *Registry) void {
         self.frozen = true;
     }

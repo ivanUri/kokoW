@@ -40,7 +40,7 @@
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "Typed lookup, duplicate rejection and freeze behavior are tested",
-      "evidence": ["src/core/services.zig", "src/app.zig"],
+      "evidence": ["src/services/registry.zig", "src/core/application.zig"],
       "platform": "macOS arm64, Zig 0.17.1",
       "blocker": "Concurrent synchronization remains application-owned",
       "commit": null
@@ -68,7 +68,7 @@
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "Prefixes and scoped middleware compose without request allocation",
-      "evidence": ["src/app.zig:Group", "src/app.zig:test route groups compose prefixes and scoped middleware"],
+      "evidence": ["src/routing/router.zig:Group", "src/core/application.zig:test application dispatches static and parameter routes through middleware"],
       "platform": "macOS arm64, Zig 0.17.1",
       "blocker": "Wildcard, named-route registry and OPTIONS generation remain deferred",
       "commit": null
@@ -82,7 +82,7 @@
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "Accepted connections run through a bounded worker pool with explicit queue backpressure",
-      "evidence": ["src/server.zig", "src/runtime/concurrent.zig", "src/runtime/socket.zig"],
+      "evidence": ["src/runtime/server.zig", "src/runtime/concurrent.zig", "src/runtime/socket.zig"],
       "platform": "Darwin arm64, Zig 0.17.1",
       "blocker": "No benchmark/load gate yet; graceful listener cancellation remains deferred",
       "commit": null
@@ -96,7 +96,7 @@
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "The HTTP adapter carries explicit request state and runtime contracts into dispatch",
-      "evidence": ["src/runtime/transport.zig", "src/runtime/cancellation.zig", "src/runtime/deadline.zig", "src/server.zig", "src/app.zig"],
+      "evidence": ["src/runtime/transport.zig", "src/runtime/cancellation.zig", "src/runtime/deadline.zig", "src/runtime/server.zig", "src/core/application.zig"],
       "platform": "macOS arm64, Zig 0.17.1",
       "blocker": "Context cancellation is cooperative; socket interruption is exposed by runtime.socket.Socket",
       "commit": null
@@ -110,7 +110,7 @@
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "Self-delimited HTTP/1 exchanges reuse connections; chunked bodies are bounded and streamed with backpressure",
-      "evidence": ["src/server.zig", "src/http.zig", "src/runtime/http1.zig"],
+      "evidence": ["src/runtime/server.zig", "src/http/root.zig", "src/http/http1/root.zig"],
       "platform": "Darwin arm64, Zig 0.17.1",
       "blocker": "No trailers API or HTTP/2 adapter; streaming callbacks remain application-owned",
       "commit": null
@@ -124,7 +124,7 @@
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "Socket reads/writes use operateTimeout and cancellation wakes blocked local I/O",
-      "evidence": ["src/runtime/socket.zig", "src/server.zig"],
+      "evidence": ["src/runtime/socket.zig", "src/runtime/server.zig"],
       "platform": "Darwin arm64, Zig 0.17.1; Windows cross-build",
       "blocker": "Kqueue netShutdown support is unavailable in Zig 0.17.1; cancellation is backend-dependent",
       "commit": null

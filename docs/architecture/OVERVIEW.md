@@ -34,20 +34,20 @@ remain explicit.
 
 ## Boundaries
 
-- `src/app.zig` owns request dispatch, context, route groups and middleware
-  ordering.
-- `src/router.zig` owns path grammar, matching and conflict checks.
+- `src/core/application.zig` owns application dispatch and composition.
+- `src/routing/*` owns path grammar, matching, route groups and conflict checks.
+- `src/middleware/*` owns context and middleware ordering.
 - `src/core/*` owns startup composition, module dependency validation,
   lifecycle state and typed service lookup.
-- `src/http.zig` owns HTTP values and bounded JSON helpers.
-- `src/server.zig` adapts the runtime to the current sequential HTTP/1
-  transport. It is not the application composition layer.
+- `src/http/*` owns HTTP values, bounded JSON helpers and HTTP/1 framing.
+- `src/runtime/*` adapts listener, connection and transport lifecycle through
+  the `Dispatcher` contract; it does not own application composition.
 - Koko IDL owns IDL parsing, semantics and code generation. KokoW owns the
   future versioned HTTP mapping adapter.
 
 ## Current non-goals
 
-Concurrent connection serving, deadlines, cancellation, keep-alive, chunked
-requests, TLS, HTTP/2, security adapters, generated HTTP bindings and OpenAPI
-are not claimed as implemented by this batch. Their intended extension points
-are recorded in [DECISIONS.md](DECISIONS.md) and [CONTINUE.md](../CONTINUE.md).
+Generated HTTP bindings/OpenAPI, concrete TLS/auth providers, HTTP/2, fuzzing,
+benchmarks and external integrations remain intentionally deferred. Their
+extension points are recorded in [STRUCTURE.md](STRUCTURE.md) and
+[MIGRATION_REPORT.md](MIGRATION_REPORT.md).

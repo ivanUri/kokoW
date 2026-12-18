@@ -1,0 +1,157 @@
+# KokoW architecture structure
+
+Status: locked architecture after migration from commit `8840411`.
+
+This document defines the canonical boundaries. The implementation status and
+evidence are machine-readable in [MODULE_MATRIX.json](./MODULE_MATRIX.json),
+and the before/after accounting is in [MIGRATION_REPORT.md](./MIGRATION_REPORT.md).
+
+## Canonical layout
+
+```text
+kokoW/
+├── src/
+│   ├── root.zig
+│   ├── core/
+│   ├── runtime/
+│   ├── http/
+│   ├── routing/
+│   ├── middleware/
+│   ├── services/
+│   ├── contract/
+│   ├── security/
+│   ├── web/
+│   ├── observability/
+│   ├── integrations/
+│   └── testing/
+├── tools/
+│   ├── cli/
+│   ├── codegen/
+│   └── templates/
+├── packages/
+│   ├── client-ts/
+│   └── frontend-integration/
+├── examples/
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── conformance/
+│   ├── contract/
+│   ├── security/
+│   ├── fuzz/
+│   └── e2e/
+├── benchmarks/
+├── scripts/
+├── docs/
+├── .github/
+├── build.zig
+└── build.zig.zon
+```
+
+`src/testing/` is the framework testing support subsystem. `tests/` contains
+repository-level test suites. Neither is a substitute for the other.
+
+## Responsibilities and contracts
+
+| Boundary | Owns | Must not own |
+|---|---|---|
+| `core` | composition, configuration, lifecycle, shared contracts | sockets, HTTP parsing, application business state |
+| `runtime` | listener, connection, transport I/O, deadlines, cancellation, dispatch execution | route matching policy, IDL compiler semantics |
+| `http` | method/target/headers/body/response types, protocol validation and framing contracts | listener ownership, application services |
+| `routing` | route registration, matching, params and route metadata | socket/transport details |
+| `middleware` | ordered request/response interception contracts | socket access and business persistence |
+| `services` | typed registry and service lifecycle contracts | global mutable application state |
+| `contract` | Koko IDL adapter boundary and generated contract consumption | a duplicate IDL compiler or HTTP server |
+| `security` | security policy interfaces and enforcement adapters | mandatory provider dependencies in core |
+| `web` | web-facing adapters and rendering integration points | transport internals |
+| `observability` | logging/metrics/tracing interfaces and optional sinks | request ownership or business decisions |
+| `integrations` | optional external-system adapters | dependencies required by core |
+| `testing` | deterministic fixtures, test doubles and harness contracts | production runtime state |
+
+## Dependency rules
+
+The matrix is the source of truth for allowed subsystem imports. The intended
+direction is:
+
+```text
+contract ─┐
+          ├──> core contracts
+http ─────┘
+  ▲
+  ├── routing
+  ├── middleware
+  └── runtime ───> dispatch interface ─── application
+
+services ───> core
+security ───> core/http/middleware/observability
+integrations ───> core/contract/observability
+```
+
+The diagram describes contracts, not direct implementation imports. In
+particular:
+
+- HTTP primitives are independent of application modules.
+- Routing may consume HTTP request metadata but never a socket or listener.
+- Middleware depends on request/response contracts, never on transport.
+- Runtime calls an explicit dispatch interface; it does not import an example.
+- Contract adapters map generated types to application handlers without owning
+  the HTTP runtime.
+- Optional integrations are leaf adapters from the perspective of core.
+- `src/root.zig` may re-export public symbols, but is not an implementation
+  dependency escape hatch. A legacy path can survive temporarily only as an
+  explicitly marked facade importing the canonical module; it may not contain
+  a second implementation.
+
+The architecture validator follows relative imports in Zig and TypeScript,
+ignores standard-library/external package imports, reports disallowed edges and
+detects cycles with a DFS heuristic. It is intentionally conservative: an
+unresolved relative import is a validation error, not an assumption that the
+edge is safe.
+
+## Ownership and lifecycle contract
+
+Each subsystem documents the owner of allocations, borrowed views and handles
+at its public boundary. Constructors must clean partial state on error.
+Runtime accepts ownership of listener/connection resources only at the dispatch
+boundary; handlers receive scoped borrows. HTTP parsers own bounded buffers;
+routers own immutable route tables after freeze; service registries are typed
+and non-owning unless their contract explicitly says otherwise. Shutdown must
+close or join resources in reverse dependency order and must be safe to retry.
+
+## Error model
+
+Errors are boundary-specific and preserve protocol meaning. Validation errors
+must be distinguishable from transport cancellation, timeout, resource
+exhaustion and application errors. Unsupported behavior remains an explicit
+error or documented extension point; it must not return a false success.
+Every new error path needs a deterministic test at the owning boundary.
+
+## Testing expectations
+
+- `tests/unit`: local invariants and ownership/error paths.
+- `tests/integration`: cross-subsystem dispatch and lifecycle seams.
+- `tests/conformance`: HTTP and wire-level behavior.
+- `tests/contract`: generated Koko IDL contract compatibility.
+- `tests/security`: hostile input and policy enforcement.
+- `tests/fuzz`: parser and boundary fuzz targets.
+- `tests/e2e`: runnable examples and browser-facing flows.
+- `benchmarks`: repeatable measurements only; no performance claim from a
+  build or smoke test.
+
+The existing colocated tests remain valid during migration, but a subsystem is
+not considered migrated until its tests move with its implementation or an
+ADR explains why the test boundary is intentionally different.
+
+## ADR process
+
+Architecture decisions live in `docs/architecture/adr/` as numbered Markdown
+files. A decision must include Context, Decision, Alternatives, Consequences,
+Migration/Rollback and Status. Update this document and the module matrix in
+the same change. The CI architecture job is the enforcement point for paths,
+boundaries, forbidden monoliths and cycles.
+
+## Migration gate
+
+The gate is deliberately strict. Legacy implementation files are removed or
+must be public re-exports only, and every required path must exist. The job
+exits nonzero if a future change adds implementation to the old shape.

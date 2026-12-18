@@ -2,35 +2,31 @@
 
 ## Completed in this batch
 
-- Added builder-owned runtime composition in `src/core/builder.zig`.
-- Added typed, non-owning services in `src/core/services.zig`.
-- Added module dependency validation and lifecycle hooks.
-- Added compile-time route groups and route-scoped middleware.
-- Rebuilt Taskboard around module registration and injected `Store`.
-- Added a minimal Zig-only example.
-- Added architecture references, decisions, dependency boundaries and threat
-  model.
-- Hardened builder ownership, lifecycle rollback, module validation and typed
-  service identity; allocation-failure cleanup is covered.
-- Added a real request-scope contract with cancellation, deadlines and server
-  integration, without claiming concurrent serving or interruptible socket I/O.
+- Locked the canonical subsystem tree in `docs/architecture/STRUCTURE.md` and
+  `docs/architecture/MODULE_MATRIX.json`.
+- Moved HTTP primitives to `src/http/`, application dispatch to
+  `src/core/application.zig`, routing to `src/routing/`, middleware to
+  `src/middleware/`, services to `src/services/`, and runtime server/connection
+  to `src/runtime/`.
+- Removed the legacy implementation files at `src/app.zig`, `src/http.zig`,
+  `src/router.zig`, `src/server.zig` and `src/core/services.zig`.
+- Preserved the public `kokow` API through `src/root.zig` and added integration
+  tests for dispatch, keep-alive and streaming.
+- Added `scripts/architecture.ts`, CI enforcement, ADR-0001 and a before/after
+  migration report.
 
-## Next safe batch
+## Next safe batch (feature development remains paused)
 
-1. Implement bounded concurrent serving behind the request-scope contract;
-   add socket-level timeout behavior and load/failure evidence.
-2. Add wildcard/OPTIONS route semantics only with conflict tests.
+1. Add an ADR before any boundary or dependency change.
+2. Migrate more tests into the taxonomy only when that does not change runtime
+   behavior.
 3. Define versioned KokoW HTTP mapping metadata and connect one generated
    endpoint; do not modify Koko IDL semantics.
-4. Add allocator-failure and hostile-input fixtures beyond the current core
-   allocation-failure test.
-5. Add a benchmark harness and report actual p50/p95/p99, allocations and
-   binary size before making performance claims.
+4. Add allocator-failure, hostile-input, fuzz and benchmark gates in a later
+   explicitly authorized batch.
 
 ## Known blockers
 
-- Current `std.http.Server` adapter is sequential and one request per
-  connection; `RequestScope` does not interrupt blocking reads/writes.
 - No TLS, authentication, sessions, rate limiting or storage adapter is
   implemented.
 - Browser E2E requires a compatible Chromium executable.

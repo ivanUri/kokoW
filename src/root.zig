@@ -1,23 +1,50 @@
-//! KokoW public API; transport-independent dispatch plus a std.Io adapter.
-pub const http = @import("http.zig");
-pub const router = @import("router.zig");
-pub const application = @import("app.zig");
-pub const server = @import("server.zig");
-pub const runtime = struct {
-    pub const cancellation = @import("runtime/cancellation.zig");
-    pub const concurrent = @import("runtime/concurrent.zig");
-    pub const deadline = @import("runtime/deadline.zig");
-    pub const http1 = @import("runtime/http1.zig");
-    pub const socket = @import("runtime/socket.zig");
-    pub const transport = @import("runtime/transport.zig");
+//! KokoW public API. This file is a compatibility facade only; implementations
+//! live in the subsystem entry points below.
+const std = @import("std");
+pub const http = @import("http/root.zig");
+pub const routing = @import("routing/routing.zig");
+pub const router = routing;
+pub const middleware = @import("middleware/middleware.zig");
+pub const application = @import("core/application.zig");
+pub const runtime_server = @import("runtime/server.zig");
+pub const server = struct {
+    pub const Options = runtime_server.Options;
+    pub const Dispatcher = runtime_server.Dispatcher;
+
+    fn dispatchApp(context: *anyopaque, allocator: std.mem.Allocator, request: http.Request, token: *const runtime.cancellation.Token, request_deadline: *const runtime.deadline.Deadline, io: ?std.Io) http.Response {
+        const app: *const application.App = @ptrCast(@alignCast(context));
+        return app.handleWithRuntime(allocator, request, token, request_deadline, io);
+    }
+
+    fn dispatcher(app: *const application.App) runtime_server.Dispatcher {
+        return .{ .context = @ptrCast(@constCast(app)), .dispatch = dispatchApp };
+    }
+
+    pub fn handleOne(app: application.App, allocator: std.mem.Allocator, input: *std.Io.Reader, output: *std.Io.Writer, options: Options) !void {
+        return runtime_server.handleOne(dispatcher(&app), allocator, input, output, options);
+    }
+
+    pub fn handleOneWithIo(io: ?std.Io, app: application.App, allocator: std.mem.Allocator, input: *std.Io.Reader, output: *std.Io.Writer, options: Options) !void {
+        return runtime_server.handleOneWithIo(io, dispatcher(&app), allocator, input, output, options);
+    }
+
+    pub fn handleConnectionWithIo(io: ?std.Io, app: application.App, allocator: std.mem.Allocator, input: *std.Io.Reader, output: *std.Io.Writer, options: Options) !void {
+        return runtime_server.handleConnectionWithIo(io, dispatcher(&app), allocator, input, output, options);
+    }
+
+    pub fn serve(io: std.Io, allocator: std.mem.Allocator, address: std.Io.net.IpAddress, app: application.App, options: Options) !void {
+        return runtime_server.serve(io, allocator, address, dispatcher(&app), options);
+    }
 };
-pub const core = struct {
-    pub const config = @import("core/config.zig");
-    pub const lifecycle = @import("core/lifecycle.zig");
-    pub const module = @import("core/module.zig");
-    pub const services = @import("core/services.zig");
-    pub const builder = @import("core/builder.zig");
-};
+pub const runtime = @import("runtime/root.zig");
+pub const core = @import("core/core.zig");
+pub const services = @import("services/services.zig");
+pub const contract = @import("contract/root.zig");
+pub const security = @import("security/root.zig");
+pub const web = @import("web/root.zig");
+pub const observability = @import("observability/root.zig");
+pub const integrations = @import("integrations/root.zig");
+pub const testing = @import("testing/root.zig");
 
 pub const Request = http.Request;
 pub const Response = http.Response;
@@ -25,13 +52,13 @@ pub const Method = http.Method;
 pub const Status = http.Status;
 pub const Header = http.Header;
 pub const App = application.App;
-pub const Route = application.Route;
-pub const Group = application.Group;
-pub const group = application.group;
-pub const Context = application.Context;
-pub const Next = application.Next;
-pub const Handler = application.Handler;
-pub const Middleware = application.Middleware;
+pub const Route = routing.Route;
+pub const Group = routing.Group;
+pub const group = routing.group;
+pub const Context = middleware.Context;
+pub const Next = middleware.Next;
+pub const Handler = middleware.Handler;
+pub const Middleware = middleware.Middleware;
 pub const CancellationToken = runtime.cancellation.Token;
 pub const Deadline = runtime.deadline.Deadline;
 pub const RequestScope = runtime.transport.RequestScope;
@@ -43,18 +70,19 @@ pub const LifecycleHook = core.lifecycle.Hook;
 
 test {
     _ = http;
-    _ = router;
+    _ = routing;
     _ = application;
     _ = server;
-    _ = runtime.cancellation;
-    _ = runtime.concurrent;
-    _ = runtime.deadline;
-    _ = runtime.http1;
-    _ = runtime.socket;
-    _ = runtime.transport;
-    _ = core.config;
-    _ = core.lifecycle;
-    _ = core.module;
-    _ = core.services;
+    _ = runtime_server;
+    _ = middleware;
+    _ = runtime;
+    _ = core;
+    _ = services;
+    _ = contract;
+    _ = security;
+    _ = web;
+    _ = observability;
+    _ = integrations;
+    _ = testing;
     _ = core.builder;
 }

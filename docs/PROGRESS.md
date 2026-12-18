@@ -6,19 +6,43 @@ inventing a percentage for all possible framework capabilities.
 | ID | Requirement | State | Evidence |
 |---|---|---|---|
 | BASE-01 | Package / runnable demo | VERIFIED | build.zig |
-| BASE-02 | Request/response and JSON | VERIFIED | src/http.zig tests |
-| BASE-03 | Routing & conflicts | VERIFIED | src/router.zig and src/app.zig tests |
-| BASE-04 | Middleware & HTTP errors | VERIFIED | src/app.zig tests |
-| BASE-05 | Bounded HTTP/1 adapter | VERIFIED | src/server.zig wire tests |
+| BASE-02 | Request/response and JSON | VERIFIED | src/http/request.zig and src/http/response.zig tests |
+| BASE-03 | Routing & conflicts | VERIFIED | src/routing/matcher.zig and src/core/application.zig tests |
+| BASE-04 | Middleware & HTTP errors | VERIFIED | src/middleware/chain.zig and src/core/application.zig tests |
+| BASE-05 | Bounded HTTP/1 adapter | VERIFIED | src/runtime/server.zig and tests/integration/http_server.zig |
 | BASE-06 | Loopback end-to-end | VERIFIED | scripts/smoke.ts |
 | BASE-07 | Generated Koko IDL typed route | VERIFIED | examples/contracts/echo_test.zig |
 | BASE-08 | Native platform CI | CONFIGURED | .github/workflows/ci.yml |
-| P0-09 | Deadlines, cancellation and concurrent transport | IMPLEMENTED | src/runtime/socket.zig, src/runtime/concurrent.zig and src/server.zig tests; load gate remains |
-| P0-10 | Streaming, chunked framing and keep-alive | IMPLEMENTED | src/runtime/http1.zig and src/server.zig HTTP/1 tests; trailers/HTTP/2 remain out of scope |
+| P0-09 | Deadlines, cancellation and concurrent transport | IMPLEMENTED | src/runtime/socket.zig, src/runtime/concurrent.zig and src/runtime/server.zig tests; load gate remains |
+| P0-10 | Streaming, chunked framing and keep-alive | IMPLEMENTED | src/http/http1/root.zig and tests/integration/http_server.zig; trailers/HTTP/2 remain out of scope |
 | P0-11 | Fault, fuzz, security and load gates | MISSING | next batch |
 
 A test state may be promoted to VERIFIED only with a recorded command, toolchain,
 platform and actual test result; CI configuration is not a passing CI run.
+
+## Architecture-first migration — 2026-12-18
+
+Feature development is paused while the repository shape is locked against
+reference commit `8840411`. Root implementation files were removed after the
+real implementations moved to canonical subsystem paths. The public
+`src/root.zig` facade preserves `kokow` imports while runtime dispatches
+through `runtime.Dispatcher`.
+
+| Command | Result |
+|---|---|
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `zig build test --summary all` | PASS: 48 framework + 3 integration tests |
+| `zig build fmt` | PASS |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS |
+| `zig build` in `examples/minimal` | PASS |
+| Taskboard tests/build/smoke | PASS |
+| `zig build -Dwith-idl=true idl-check` | PASS |
+| Windows cross-build | PASS; native hosted runner remains CI evidence |
+
+Canonical evidence is tracked in `docs/architecture/STRUCTURE.md`,
+`MODULE_MATRIX.json`, `MIGRATION_REPORT.md` and ADR-0001. Deferred work remains
+explicit: generated HTTP mappings, TLS/auth providers, fuzz/load benchmarks,
+HTTP/2 and concrete external integrations.
 
 
 ## Local verification — 2026-12-18
@@ -190,7 +214,7 @@ streaming remain outside this ownership/CI batch.
 
 ## HTTP/1 streaming primitives — 2026-12-18
 
-The new src/runtime/http1.zig module provides a transport-independent
+The canonical src/http/http1/root.zig module provides a transport-independent
 request-loop policy, safe response framing plans, pull-based response body
 streaming, and a fixed-capacity mutex-protected byte buffer. HTTP/1.1
 streaming selects chunked framing; HTTP/1.0 streaming is close-delimited.
@@ -208,8 +232,8 @@ bodies, and concurrent socket serving through `src/server.zig`.
 
 | Command | Result |
 |---|---|
-| zig test src/runtime/http1.zig | PASS: 4/4 |
-| zig test src/runtime/http1.zig -target x86_64-windows-gnu --test-no-exec | PASS |
+| zig test src/http/http1/root.zig | PASS: 4/4 |
+| zig test src/http/http1/root.zig -target x86_64-windows-gnu --test-no-exec | PASS |
 | zig build test --summary all | PASS |
 | zig build test -Doptimize=ReleaseSafe --summary all | PASS: 38/38 |
 | zig build fmt | PASS |
@@ -240,7 +264,7 @@ matrix.
 | Taskboard tests, build and `node smoke.ts` | PASS: 3/3, 21/21 plus restart reset |
 | `zig build -Dtarget=x86_64-windows-gnu` | PASS: native artifact cross-build |
 | `zig test src/runtime/socket.zig` | PASS: 4/4 local socket tests |
-| `zig test src/runtime/http1.zig` | PASS: 4/4 framing/backpressure tests |
+| `zig test src/http/http1/root.zig` | PASS: 4/4 framing/backpressure tests |
 | `node scripts/progress.ts --json` | PASS: architecture/implementation matrix validation |
 
 Platform: Darwin arm64, Zig 0.17.1, Node 22.19.0. Remaining production gate:

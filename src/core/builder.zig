@@ -1,11 +1,11 @@
 //! Application builder and immutable runtime owner.
 const std = @import("std");
-const app = @import("../app.zig");
+const app = @import("application.zig");
 const config = @import("config.zig");
-const http = @import("../http.zig");
+const http = @import("../http/root.zig");
 const lifecycle = @import("lifecycle.zig");
 const module = @import("module.zig");
-const services = @import("services.zig");
+const services = @import("../services/registry.zig");
 
 pub const State = enum {
     configuring,
@@ -221,6 +221,12 @@ test "builder freezes routes, services and lifecycle into a runtime" {
     try std.testing.expectEqual(@as(usize, 0), owned.app.middleware.len);
     try std.testing.expect(owned.app.services == null);
     try owned.deinit();
+}
+
+test "new subsystem entry points compile without changing runtime ownership" {
+    _ = @import("../routing/routing.zig");
+    _ = @import("../middleware/middleware.zig");
+    _ = @import("../services/services.zig");
 }
 
 test "builder is failure-safe for every allocator failure" {
