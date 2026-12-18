@@ -5,6 +5,7 @@ pub const application = @import("app.zig");
 pub const server = @import("server.zig");
 pub const runtime = struct {
     pub const cancellation = @import("runtime/cancellation.zig");
+    pub const concurrent = @import("runtime/concurrent.zig");
     pub const deadline = @import("runtime/deadline.zig");
     pub const transport = @import("runtime/transport.zig");
 };
@@ -44,6 +45,7 @@ test {
     _ = application;
     _ = server;
     _ = runtime.cancellation;
+    _ = runtime.concurrent;
     _ = runtime.deadline;
     _ = runtime.transport;
     _ = core.config;
