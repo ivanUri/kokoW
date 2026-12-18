@@ -122,6 +122,7 @@ pub const AcquireOptions = struct {
 
 pub const ConnectFn = *const fn (*anyopaque, std.mem.Allocator) anyerror!*anyopaque;
 pub const CloseFn = *const fn (*anyopaque, *anyopaque) anyerror!void;
+pub const HealthFn = *const fn (*anyopaque, *anyopaque) bool;
 pub const ExecuteFn = *const fn (*anyopaque, *anyopaque, Query) anyerror!ExecResult;
 pub const QueryFn = *const fn (*anyopaque, *anyopaque, Query, *Result) anyerror!void;
 pub const TransactionFn = *const fn (*anyopaque, *anyopaque) anyerror!void;
@@ -136,6 +137,9 @@ pub const Driver = struct {
     context: *anyopaque,
     connect: ConnectFn,
     close: CloseFn,
+    /// Optional cheap check of an idle handle before assigning a new lease.
+    /// A false result retires it; failed SQL is never replayed.
+    is_healthy: ?HealthFn = null,
     execute: ExecuteFn,
     query: QueryFn,
     begin: ?TransactionFn = null,
@@ -288,10 +292,10 @@ pub const Database = struct {
     }
 
     pub fn start(self: *Database) !void {
-        if (self.deinitialized) return error.DatabaseDeinitialized;
-        if (self.started) return error.DatabaseAlreadyStarted;
         self.mutex.lock();
         defer self.mutex.unlock();
+        if (self.deinitialized) return error.DatabaseDeinitialized;
+        if (self.started) return error.DatabaseAlreadyStarted;
         var connected: usize = 0;
         while (connected < self.min_connections) : (connected += 1) {
             const handle = self.driver.connect(self.driver.context, self.allocator) catch |err| {
@@ -308,9 +312,9 @@ pub const Database = struct {
     }
 
     pub fn stop(self: *Database) !void {
-        if (!self.started) return;
         self.mutex.lock();
         defer self.mutex.unlock();
+        if (!self.started) return;
         for (self.slots) |slot| if (slot.busy) return error.DatabaseBusy;
         var first_error: ?anyerror = null;
         for (self.slots, 0..) |*slot, index| {
@@ -327,44 +331,83 @@ pub const Database = struct {
 
     pub fn acquire(self: *Database, options: AcquireOptions) !Lease {
         if (self.deinitialized) return error.DatabaseDeinitialized;
-        if (!self.started) return error.DatabaseNotStarted;
         var deadline: ?std.Io.Clock.Timestamp = null;
         if (options.timeout_ms) |timeout| {
             const io = options.io orelse return error.IoRequiredForTimeout;
-            const duration: std.Io.Clock.Duration = .{ .raw = .{ .nanoseconds = @intCast(timeout * std.time.ns_per_ms) }, .clock = .awake };
+            const nanos = std.math.mul(u64, timeout, std.time.ns_per_ms) catch return error.InvalidAcquireTimeout;
+            const duration: std.Io.Clock.Duration = .{ .raw = .{ .nanoseconds = @intCast(nanos) }, .clock = .awake };
             deadline = std.Io.Clock.Timestamp.fromNow(io, duration);
         }
 
-        while (true) {
+        var first_attempt = true;
+        acquire_loop: while (true) {
+            if (options.cancellation) |cancellation| if (cancellation.is_cancelled(cancellation.context)) return error.Canceled;
+            if (!first_attempt) {
+                if (deadline) |when| if (std.Io.Clock.Timestamp.compare(when, .lte, std.Io.Clock.Timestamp.now(options.io.?, .awake))) return error.AcquireTimeout;
+            }
+            first_attempt = false;
             self.mutex.lock();
             if (!self.started) {
                 self.mutex.unlock();
                 return error.DatabaseNotStarted;
             }
             for (self.slots, 0..) |*slot, index| {
-                if (slot.handle != null and !slot.busy) {
+                if (slot.handle) |handle| {
+                    if (slot.busy) continue;
                     slot.busy = true;
                     self.mutex.unlock();
+                    if (self.driver.is_healthy) |healthy| {
+                        if (!healthy(self.driver.context, handle)) {
+                            const closed = self.driver.close(self.driver.context, handle);
+                            self.mutex.lock();
+                            self.slots[index] = .{};
+                            self.mutex.unlock();
+                            closed catch |err| return mapDriverError(err, error.ConnectionCloseFailed);
+                            continue :acquire_loop;
+                        }
+                    }
                     return .{ .database = self, .slot_index = index };
                 }
             }
-            for (self.slots, 0..) |*slot, index| {
-                if (slot.handle == null) {
+            // Reserve an empty slot while locked, then establish the connection
+            // outside the pool lock. Other threads can use/release live leases.
+            // Serialize new connections to preserve driver context semantics.
+            var dial_slot: ?usize = null;
+            var dialing = false;
+            for (self.slots, 0..) |slot, index| {
+                if (slot.handle == null and slot.busy) dialing = true;
+                if (slot.handle == null and !slot.busy and dial_slot == null) dial_slot = index;
+            }
+            if (!dialing) {
+                if (dial_slot) |index| {
+                    self.slots[index].busy = true;
+                    self.mutex.unlock();
                     const handle = self.driver.connect(self.driver.context, self.allocator) catch |err| {
-                        self.mutex.unlock();
+                        self.release(index);
                         return mapDriverError(err, error.ConnectionFailed);
                     };
-                    slot.handle = handle;
-                    slot.busy = true;
+                    self.mutex.lock();
+                    self.slots[index].handle = handle;
                     self.mutex.unlock();
-                    return .{ .database = self, .slot_index = index };
+                    // The synchronous driver cannot be interrupted mid-connect.
+                    // Return the connected slot to the pool if the caller's
+                    // acquisition budget was exhausted while dialing.
+                    var lease = Lease{ .database = self, .slot_index = index };
+                    if (options.cancellation) |cancellation| if (cancellation.is_cancelled(cancellation.context)) {
+                        lease.release();
+                        return error.Canceled;
+                    };
+                    if (deadline) |when| if (std.Io.Clock.Timestamp.compare(when, .lte, std.Io.Clock.Timestamp.now(options.io.?, .awake))) {
+                        lease.release();
+                        return error.AcquireTimeout;
+                    };
+                    return lease;
                 }
             }
             self.mutex.unlock();
 
-            if (options.cancellation) |cancellation| if (cancellation.is_cancelled(cancellation.context)) return error.Canceled;
-            const io = options.io orelse return error.PoolExhausted;
-            if (deadline) |when| if (std.Io.Clock.Timestamp.compare(when, .lte, std.Io.Clock.Timestamp.now(io, .awake))) return error.AcquireTimeout;
+            // An IO handle alone does not opt into waiting for a lease.
+            if (deadline == null) return error.PoolExhausted;
             std.Thread.yield() catch {};
         }
     }
@@ -590,6 +633,8 @@ test "database pool bounds acquisition and maps driver failures" {
     var lease = try database.acquire(.{});
     defer lease.release();
     try std.testing.expectError(error.PoolExhausted, database.acquire(.{}));
+    try std.testing.expectError(error.PoolExhausted, database.acquire(.{ .io = std.testing.io }));
+    try std.testing.expectError(error.InvalidAcquireTimeout, database.acquire(.{ .timeout_ms = std.math.maxInt(u64), .io = std.testing.io }));
     var canceled = true;
     const check = struct {
         fn run(context: *anyopaque) bool {
@@ -599,6 +644,8 @@ test "database pool bounds acquisition and maps driver failures" {
     try std.testing.expectError(error.Canceled, database.acquire(.{ .timeout_ms = 100, .io = std.testing.io, .cancellation = .{ .context = &canceled, .is_cancelled = check } }));
     try std.testing.expectError(error.ExecuteFailed, lease.execute(.{ .sql = "FAIL" }));
     lease.release();
+    // Cancellation is also honored when a free slot is immediately available.
+    try std.testing.expectError(error.Canceled, database.acquire(.{ .cancellation = .{ .context = &canceled, .is_cancelled = check } }));
     try database.stop();
 }
 
@@ -645,4 +692,79 @@ test "database installs as a typed service and runtime lifecycle resource" {
     try runtime.deinit();
     try std.testing.expectEqual(@as(usize, 1), fake.opens);
     try std.testing.expectEqual(@as(usize, 1), fake.closes);
+}
+
+test "pool reserves an empty slot without holding the mutex during driver connect" {
+    const State = struct {
+        db: ?*Database = null,
+        opens: usize = 0,
+        fn connect(raw: *anyopaque, _: std.mem.Allocator) !*anyopaque {
+            const state: *@This() = @ptrCast(@alignCast(raw));
+            state.opens += 1;
+            if (state.opens > 1 and state.db.?.mutex.state.load(.acquire)) return error.PoolLockHeld;
+            return raw;
+        }
+        fn close(_: *anyopaque, _: *anyopaque) !void {}
+        fn execute(_: *anyopaque, _: *anyopaque, _: Query) !ExecResult {
+            return .{};
+        }
+        fn query(_: *anyopaque, _: *anyopaque, _: Query, _: *Result) !void {}
+    };
+    var state = State{};
+    const driver = Driver{ .name = "pool-lock-test", .context = &state, .connect = State.connect, .close = State.close, .execute = State.execute, .query = State.query };
+    var db = try Database.init(std.testing.allocator, driver, 1, 2);
+    defer db.deinit() catch unreachable;
+    state.db = &db;
+    try db.start();
+    var a = try db.acquire(.{});
+    var b = try db.acquire(.{});
+    try std.testing.expectEqual(@as(usize, 2), state.opens);
+    try std.testing.expectError(error.DatabaseBusy, db.stop());
+    b.release();
+    a.release();
+    try db.stop();
+}
+
+test "unhealthy idle pool handles are retired before the next lease" {
+    const State = struct {
+        healthy: bool = true,
+        opens: usize = 0,
+        closes: usize = 0,
+        fn connect(raw: *anyopaque, _: std.mem.Allocator) !*anyopaque {
+            const state: *@This() = @ptrCast(@alignCast(raw));
+            state.opens += 1;
+            state.healthy = true;
+            return raw;
+        }
+        fn close(raw: *anyopaque, _: *anyopaque) !void {
+            const state: *@This() = @ptrCast(@alignCast(raw));
+            state.closes += 1;
+        }
+        fn health(raw: *anyopaque, _: *anyopaque) bool {
+            return @as(*@This(), @ptrCast(@alignCast(raw))).healthy;
+        }
+        fn execute(_: *anyopaque, _: *anyopaque, _: Query) !ExecResult {
+            return .{};
+        }
+        fn query(_: *anyopaque, _: *anyopaque, _: Query, _: *Result) !void {}
+    };
+    var state = State{};
+    var database = try Database.init(std.testing.allocator, .{
+        .name = "health-test",
+        .context = &state,
+        .connect = State.connect,
+        .close = State.close,
+        .is_healthy = State.health,
+        .execute = State.execute,
+        .query = State.query,
+    }, 1, 1);
+    defer database.deinit() catch unreachable;
+    try database.start();
+    state.healthy = false;
+    var lease = try database.acquire(.{});
+    try std.testing.expectEqual(@as(usize, 2), state.opens);
+    try std.testing.expectEqual(@as(usize, 1), state.closes);
+    lease.release();
+    try database.stop();
+    try std.testing.expectEqual(@as(usize, 2), state.closes);
 }

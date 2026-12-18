@@ -666,3 +666,17 @@ because Zig's direct Git transport was unavailable in this workspace.
 - Native Windows/macOS and clean remote fetching remain CI verification.
 Full PostgreSQL/SDK CRUD and comparative production-load benchmarking remain
 separate acceptance work; this batch does not claim those gates are complete.
+
+## Pool recovery and database time budgets
+
+Linux x86_64, Zig 0.17.1. Pool growth reserves a slot and dials outside
+the pool mutex, lease admission observes cancellation and bounded timeout,
+and optional idle-health checks retire disconnected handles without replay.
+Postgres supports opt-in connection, statement and lock timeouts.
+
+- zig build test --summary all: PASS, 108/108.
+- zig build test -Doptimize=ReleaseSafe --summary all: PASS, 108/108.
+- Pool tests cover overflow, cancellation on idle, fail-fast admission,
+  lock-free dial reservation, busy shutdown and idle handle retirement.
+- Driver option tests and live PostgreSQL proof are exercised by the
+  application test gate in the subsequent integration batch.

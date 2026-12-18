@@ -142,3 +142,10 @@ cover multi-method paths, URL encoding and unsuccessful HEAD responses.
 The CLI templates pin the IDL compiler, generate a typed health route and SDK,
 and export artifacts explicitly. The CLI smoke covers local and remote package
 resolution; generated artifacts are not required in the native source tree.
+
+
+## Pool recovery and time budgets
+
+Connection establishment is outside the pool mutex, cancellation is checked
+before acquisition, and optional idle-health checking retires dead handles.
+The PostgreSQL example opts into bounded connect, statement and lock timeouts.

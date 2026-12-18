@@ -61,3 +61,20 @@ network buffers can be reused after the callback returns.
 Concrete drivers are intentionally a separate integration package. A driver
 must implement `connect`, `close`, `execute` and `query`; transaction and
 migration callbacks are required when those features are advertised.
+
+## Pool recovery and time budgets
+
+Pool growth reserves an empty slot, releases the lock and establishes the
+connection. Existing leases remain usable; stop refuses while a lease or
+connection reservation is active. A null acquire timeout is fail-fast even
+when IO is supplied. Cancellation is checked before lease acquisition and
+after connection establishment. A driver may opt in to `is_healthy` to
+retire an unhealthy idle handle; an SQL failure is never automatically
+retried. Detection may occur on the failed request, then recovery on the
+next lease.
+
+`postgres.Postgres.initWithOptions` supports optional connect, statement and
+lock timeout budgets. PostgreSQL checks connection/transaction health between
+leases. Synchronous libpq does not support hard request cancellation or a
+guaranteed network-read deadline through these options. Use a supervisor,
+server-side timeouts and explicit retry/idempotency policies as appropriate.

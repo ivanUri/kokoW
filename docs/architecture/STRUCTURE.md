@@ -177,3 +177,9 @@ does not own IDL type semantics. See ADR-0018.
 CLI templates resolve codegen scripts from the framework dependency (rather
 than the worktree location). API/fullstack template routes consume generated
 IDL output; the generated SDK lives outside native runtime. See ADR-0019.
+
+
+Database pool connection growth reserves slots without holding the pool
+lock across network dialing; optional driver health checks retire idle
+handles without replaying SQL. Connection and server-side query budgets are
+owned by the optional driver. See ADR-0021.

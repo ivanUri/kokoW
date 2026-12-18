@@ -8,15 +8,29 @@ const c = @import("c");
 
 const max_columns = 128;
 
+pub const Options = struct {
+    connect_timeout_seconds: ?u16 = null,
+    statement_timeout_ms: ?u32 = null,
+    lock_timeout_ms: ?u32 = null,
+};
+
 pub const Postgres = struct {
     allocator: std.mem.Allocator,
     conninfo: [:0]u8,
+    options: Options,
 
     pub fn init(allocator: std.mem.Allocator, conninfo: []const u8) !Postgres {
+        return initWithOptions(allocator, conninfo, .{});
+    }
+
+    pub fn initWithOptions(allocator: std.mem.Allocator, conninfo: []const u8, options: Options) !Postgres {
+        if (options.connect_timeout_seconds) |value| if (value == 0) return error.InvalidTimeout;
+        if (options.statement_timeout_ms) |value| if (value == 0 or value > std.math.maxInt(i32)) return error.InvalidTimeout;
+        if (options.lock_timeout_ms) |value| if (value == 0 or value > std.math.maxInt(i32)) return error.InvalidTimeout;
         if (conninfo.len == 0 or std.mem.indexOfScalar(u8, conninfo, 0) != null) return error.InvalidConnectionString;
         const owned = try allocator.allocSentinel(u8, conninfo.len, 0);
         @memcpy(owned[0..conninfo.len], conninfo);
-        return .{ .allocator = allocator, .conninfo = owned };
+        return .{ .allocator = allocator, .conninfo = owned, .options = options };
     }
 
     pub fn deinit(self: *Postgres) void {
@@ -30,6 +44,7 @@ pub const Postgres = struct {
             .context = self,
             .connect = connect,
             .close = close,
+            .is_healthy = healthy,
             .execute = execute,
             .query = query,
             .begin = begin,
@@ -57,12 +72,35 @@ fn resultStatus(result: *c.pg_result) c.ExecStatusType {
 
 fn connect(context: *anyopaque, _: std.mem.Allocator) !*anyopaque {
     const postgres: *Postgres = @ptrCast(@alignCast(context));
-    const conn = c.PQconnectdb(postgres.conninfo.ptr) orelse return error.ConnectionFailed;
-    if (c.PQstatus(conn) != c.CONNECTION_OK) {
-        c.PQfinish(conn);
-        return error.ConnectionFailed;
-    }
-    return @ptrCast(conn);
+    const conn = if (postgres.options.connect_timeout_seconds) |seconds| blk: {
+        const timeout = try std.fmt.allocPrintSentinel(postgres.allocator, "{d}", .{seconds}, 0);
+        defer postgres.allocator.free(timeout);
+        const keys = [_][*c]const u8{ "dbname", "connect_timeout", null };
+        const values = [_][*c]const u8{ postgres.conninfo.ptr, timeout.ptr, null };
+        break :blk c.PQconnectdbParams(&keys, &values, 1);
+    } else c.PQconnectdb(postgres.conninfo.ptr);
+    const opened = conn orelse return error.ConnectionFailed;
+    errdefer c.PQfinish(opened);
+    if (c.PQstatus(opened) != c.CONNECTION_OK) return error.ConnectionFailed;
+    if (postgres.options.statement_timeout_ms) |value| try configureTimeout(postgres, opened, "statement_timeout", value);
+    if (postgres.options.lock_timeout_ms) |value| try configureTimeout(postgres, opened, "lock_timeout", value);
+    return @ptrCast(opened);
+}
+
+fn configureTimeout(postgres: *Postgres, conn: *c.pg_conn, name: []const u8, milliseconds: u32) !void {
+    var arena = std.heap.ArenaAllocator.init(postgres.allocator);
+    defer arena.deinit();
+    const result = try executeParams(conn, arena.allocator(), .{
+        .sql = "SELECT set_config($1, $2, false)",
+        .params = &.{ .{ .text = name }, .{ .unsigned = milliseconds } },
+    });
+    defer c.PQclear(result);
+    if (resultStatus(result) != c.PGRES_TUPLES_OK) return error.ConnectionFailed;
+}
+
+fn healthy(_: *anyopaque, handle: *anyopaque) bool {
+    const conn = connection(handle);
+    return c.PQstatus(conn) == c.CONNECTION_OK and c.PQtransactionStatus(conn) == c.PQTRANS_IDLE;
 }
 
 fn close(_: *anyopaque, handle: *anyopaque) !void {
@@ -217,4 +255,9 @@ test "postgres driver exposes the generic driver contract" {
     const driver = postgres.driver();
     try driver.validate();
     try std.testing.expectEqualStrings("postgres", driver.name);
+}
+
+test "postgres optional timeouts reject zero and out-of-range values" {
+    try std.testing.expectError(error.InvalidTimeout, Postgres.initWithOptions(std.testing.allocator, "dbname=test", .{ .connect_timeout_seconds = 0 }));
+    try std.testing.expectError(error.InvalidTimeout, Postgres.initWithOptions(std.testing.allocator, "dbname=test", .{ .statement_timeout_ms = std.math.maxInt(u32) }));
 }

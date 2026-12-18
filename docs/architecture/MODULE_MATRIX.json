@@ -186,7 +186,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Integrations remain optional leaves and cannot become core dependencies"],
-      "actual_evidence": ["src/integrations/adapter.zig", "src/integrations/database.zig", "src/integrations/postgres.zig", "src/integrations/root.zig", "examples/koko-api", "docs/DATABASE.md", "docs/architecture/adr/0013-vendor-neutral-database-engine.md", "docs/architecture/adr/0014-postgres-libpq-adapter.md"],
+      "actual_evidence": ["src/integrations/adapter.zig", "src/integrations/database.zig", "src/integrations/postgres.zig", "docs/architecture/adr/0021-pool-recovery-time-budgets.md", "src/integrations/root.zig", "examples/koko-api", "docs/DATABASE.md", "docs/architecture/adr/0013-vendor-neutral-database-engine.md", "docs/architecture/adr/0014-postgres-libpq-adapter.md"],
       "blockers": ["MySQL/SQLite/Mongo drivers, retry budgets, backup and recovery tooling remain application integrations"]
     },
     {
