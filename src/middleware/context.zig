@@ -19,6 +19,9 @@ pub const Context = struct {
     principal: ?[]const u8 = null,
     /// Borrowed runtime correlation id. Empty means instrumentation is off.
     request_id: []const u8 = "",
+    /// Borrowed trace identifiers; empty when no valid traceparent was sent.
+    trace_id: []const u8 = "",
+    span_id: []const u8 = "",
     services: ?*const services.Registry = null,
     cancellation: ?*const cancellation.Token = null,
     deadline: ?*const deadline.Deadline = null,

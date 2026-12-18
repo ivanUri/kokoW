@@ -18,6 +18,10 @@ fn requestID(ctx: *w.Context) !w.Response {
     return w.Response.text(ctx.request_id);
 }
 
+fn traceID(ctx: *w.Context) !w.Response {
+    return w.Response.text(ctx.trace_id);
+}
+
 const DispatcherFixture = struct {
     fn app() !w.App {
         return w.App.init(&.{.{ .method = .GET, .pattern = "/hello", .handler = hello }}, &.{});
@@ -94,6 +98,15 @@ test "request instrumentation returns an id and records metrics without query da
     const snapshot = metrics.snapshot();
     try std.testing.expectEqual(@as(u64, 1), snapshot.requests);
     try std.testing.expectEqual(@as(u64, 1), snapshot.status_2xx);
+}
+
+test "valid traceparent reaches the application context" {
+    const app = try w.App.init(&.{.{ .method = .GET, .pattern = "/trace", .handler = traceID }}, &.{});
+    var input = std.Io.Reader.fixed("GET /trace HTTP/1.1\r\nHost: localhost\r\ntraceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{});
+    try std.testing.expect(std.mem.find(u8, output.written(), "4bf92f3577b34da6a3ce929d0e0e4736") != null);
 }
 
 test "keep alive and explicit close remain bounded" {

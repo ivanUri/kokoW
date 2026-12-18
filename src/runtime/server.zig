@@ -320,6 +320,10 @@ fn handleRequest(
     var request_id_buffer: [32]u8 = undefined;
     const request_id = if (options.observability) |hooks| hooks.nextRequestId(&request_id_buffer) else "";
     request.request_id = request_id;
+    if (observability.parseTraceParent(request.header("traceparent") orelse "")) |trace| {
+        request.trace_id = trace.trace_id;
+        request.span_id = trace.span_id;
+    }
     if (declared > 0) {
         const body = try a.alloc(u8, @intCast(declared));
         var buffer: [4096]u8 = undefined;
@@ -364,6 +368,8 @@ fn handleRequest(
             .request_id = request_id,
             .method = @tagName(request.method),
             .path = request.path,
+            .trace_id = request.trace_id,
+            .span_id = request.span_id,
             .status = @intCast(@backingInt(response.status)),
             .duration_ns = duration_ns,
         });
@@ -381,6 +387,14 @@ const ConnectionTask = struct {
 
 fn runConnection(raw: *anyopaque) void {
     const task: *ConnectionTask = @ptrCast(@alignCast(raw));
+    if (task.options.observability) |hooks| {
+        if (hooks.metrics) |metrics| metrics.recordConnectionStarted();
+    }
+    defer {
+        if (task.options.observability) |hooks| {
+            if (hooks.metrics) |metrics| metrics.recordConnectionFinished();
+        }
+    }
     var owned = connection.Connection.init(task.io, task.stream, .{
         .read_timeout = connection.timeoutFromMilliseconds(task.options.request_timeout_ms),
         .write_timeout = connection.timeoutFromMilliseconds(task.options.write_timeout_ms),
@@ -390,6 +404,11 @@ fn runConnection(raw: *anyopaque) void {
     var reader = owned.reader();
     var writer = owned.writer();
     handleConnectionWithIo(task.io, task.dispatcher, task.allocator, &reader.interface, &writer.interface, task.options) catch |err| {
+        if (err == error.Timeout) {
+            if (task.options.observability) |hooks| {
+                if (hooks.metrics) |metrics| metrics.recordTimeout();
+            }
+        }
         std.log.debug("HTTP connection ended: {s}", .{@errorName(err)});
     };
 }
@@ -464,6 +483,9 @@ pub fn serveWithShutdown(
             break;
         }
         accepted += 1;
+        if (options.observability) |hooks| {
+            if (hooks.metrics) |metrics| metrics.recordAcceptedConnection();
+        }
         const task = allocator.create(ConnectionTask) catch {
             stream.close(io);
             continue;
@@ -474,9 +496,18 @@ pub fn serveWithShutdown(
             .run = runConnection,
             .destroy = destroyConnection,
         }) catch {
+            if (options.observability) |hooks| {
+                if (hooks.metrics) |metrics| {
+                    metrics.recordQueueRejection();
+                    metrics.setQueuedTasks(pool.stats().queued);
+                }
+            }
             stream.close(io);
             allocator.destroy(task);
         };
+        if (options.observability) |hooks| {
+            if (hooks.metrics) |metrics| metrics.setQueuedTasks(pool.stats().queued);
+        }
     }
 }
 

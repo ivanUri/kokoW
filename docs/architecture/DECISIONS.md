@@ -91,9 +91,10 @@ See [ADR-0009](adr/0009-bounded-rate-limit-gate.md).
 
 ## ADR-014 - Operational core instrumentation and health state
 
-The runtime assigns a borrowed request ID, emits only method/path/status and
-duration metadata, updates process-local atomic metrics and exposes a health
-state transition for liveness/readiness probes. Query strings, headers and
-bodies are deliberately excluded from the framework record. Application sinks,
-tracing/exporters and actual probe routes remain outside the transport core.
+The runtime assigns a borrowed request ID, validates/propagates W3C trace
+identifiers, emits only method/path/status/duration metadata, updates
+process-local request/connection/queue metrics and exposes health plus safe
+liveness/readiness helpers. Query strings, headers and bodies are deliberately
+excluded from the framework record. Application sinks, exporters, alerts and
+actual probe routes remain outside the transport core.
 See [ADR-0010](adr/0010-operational-core-instrumentation.md).

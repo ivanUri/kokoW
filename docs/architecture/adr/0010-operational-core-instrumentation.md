@@ -19,15 +19,21 @@ Add `observability.Hooks`, process-local atomic `Metrics` and runtime
 - each instrumented request receives a monotonic `req-*` ID;
 - `x-request-id` is emitted by the runtime and handler attempts to override it
   are rejected as reserved framing metadata;
-- request records contain only ID, method, normalized path, status and
-  monotonic duration;
-- metrics count requests, status classes and total duration without retaining
+- request records contain only ID, method, normalized path, validated trace
+  identifiers, status and monotonic duration;
+- W3C `traceparent` version 00 is validated without allocation and its trace
+  and span identifiers are propagated into the request context;
+- metrics count requests, status classes, total duration, accepted/active
+  connections, queue depth, queue rejection and timeouts without retaining
   request data;
 - health transitions are `starting`, `ready`, `draining`, `stopped` or
   `failed`, and are safe to read concurrently.
+- liveness/readiness response helpers return opaque text and `503` while the
+  state is unavailable, leaving route registration to the application.
 
 The runtime borrows hooks and health state. It does not install a logger,
-export metrics, create tracing spans or register public health routes.
+export metrics, create tracing spans, configure alerts or register public
+health routes.
 
 ## Consequences
 

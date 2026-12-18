@@ -134,13 +134,13 @@
       "architecture_status": "IMPLEMENTED",
       "scope": "Request instrumentation, process-local metrics and health/readiness lifecycle state",
       "dependencies": ["A1-CORE-001", "A2-RUNTIME-001", "A2-RUNTIME-002"],
-      "public_api": "ObservabilityHooks, Metrics, HealthState, Context.request_id",
+      "public_api": "ObservabilityHooks, Metrics, HealthState, Context.request_id/trace_id/span_id",
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
-      "acceptance_criteria": "Runtime emits request id/method/path/status/duration metadata without query or body, returns x-request-id, updates atomic status metrics and transitions health state through serving lifecycle",
+      "acceptance_criteria": "Runtime emits request id/method/path/trace/status/duration metadata without query or body, validates and propagates W3C traceparent, returns x-request-id, updates atomic request/connection/queue/timeout metrics, transitions health state and provides safe liveness/readiness responses",
       "evidence": ["src/observability/events.zig", "src/runtime/health.zig", "src/runtime/transport.zig", "src/runtime/server.zig", "src/http/request.zig", "src/middleware/context.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0010-operational-core-instrumentation.md"],
       "platform": "Windows x64, Zig 0.17.1",
-      "blocker": "Structured log exporter, tracing propagation, active-connection/queue metrics and automatic probe routes remain deployment/application-owned",
+      "blocker": "Structured log/trace exporters, alerting and automatic route registration remain deployment/application-owned",
       "commit": null
     },
     {

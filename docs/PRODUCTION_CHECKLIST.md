@@ -82,12 +82,14 @@ và lỗi dependency được phân loại deterministic.
 - [x] Framework request event hook có request ID, method, normalized path,
   status và duration; query/body không đi vào record. Application sink vẫn
   phải cung cấp structured-log redaction/export policy.
-- [x] Process-local atomic metrics cho request count, status class và tổng
-  latency đã có; active connections, queue, rejection, timeout, error rate và
-  exporter production vẫn cần nối tiếp.
-- [ ] Tracing hoặc propagation hook cho downstream calls.
+- [x] Process-local atomic metrics cho request count, status class, tổng latency,
+  accepted/active connections, queue, rejection và timeout đã có; exporter
+  production và alert policy vẫn cần nối tiếp.
+- [x] W3C `traceparent` được validate, propagate vào `Context` và đưa vào
+  request event record; span creation/exporter downstream vẫn do application.
 - [x] Health/readiness lifecycle state `starting/ready/draining/stopped/failed`
-  đã có; route probe và response policy vẫn do application/deployment wiring.
+  và safe liveness/readiness response helper đã có; route registration vẫn do
+  application/deployment wiring.
 - [ ] Alert thresholds và runbook cho saturation, error spike, latency và
   dependency failure.
 

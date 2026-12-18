@@ -1,5 +1,6 @@
 //! Runtime health/readiness state shared by probes and service managers.
 const std = @import("std");
+const http = @import("../http/root.zig");
 
 pub const Status = enum(u8) {
     starting,
@@ -56,6 +57,14 @@ pub const State = struct {
     }
 };
 
+pub fn liveness(state: *const State) http.Response {
+    return if (state.snapshot().live()) http.Response.text("ok") else http.Response.text("unavailable").withStatus(.service_unavailable);
+}
+
+pub fn readiness(state: *const State) http.Response {
+    return if (state.snapshot().ready()) http.Response.text("ready") else http.Response.text("not ready").withStatus(.service_unavailable);
+}
+
 test "health state exposes live and readiness transitions" {
     var health = State{};
     try std.testing.expect(health.snapshot().live());
@@ -68,4 +77,6 @@ test "health state exposes live and readiness transitions" {
     try std.testing.expect(!health.snapshot().live());
     health.markFailed();
     try std.testing.expect(!health.snapshot().live());
+    try std.testing.expectEqual(http.Status.service_unavailable, liveness(&health).status);
+    try std.testing.expectEqual(http.Status.service_unavailable, readiness(&health).status);
 }
