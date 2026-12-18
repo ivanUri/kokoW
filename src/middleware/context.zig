@@ -13,6 +13,10 @@ pub const Context = struct {
     request: http.Request,
     params: params.Params = .{},
     operation_id: ?[]const u8 = null,
+    /// Borrowed identity assigned by an authentication middleware. The
+    /// security adapter owns authentication semantics; handlers only observe
+    /// the current principal for this request.
+    principal: ?[]const u8 = null,
     services: ?*const services.Registry = null,
     cancellation: ?*const cancellation.Token = null,
     deadline: ?*const deadline.Deadline = null,

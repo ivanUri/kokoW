@@ -146,12 +146,12 @@
       "path": "src/security",
       "responsibility": "security policy interfaces and optional enforcement adapters",
       "public_api": ["SecurityPolicy", "Identity adapter extension points"],
-      "allowed_dependencies": ["core", "http", "middleware", "observability"],
+      "allowed_dependencies": ["core", "http", "middleware", "services", "observability"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Trust boundaries and policy failures are explicit", "Security tests cover hostile input and policy enforcement"],
-      "actual_evidence": ["src/security/policy.zig", "src/security/root.zig", "docs/security/THREAT_MODEL.md"],
-      "blockers": ["Authentication, TLS and rate limiting remain deferred"]
+      "actual_evidence": ["src/security/policy.zig", "src/security/auth.zig", "src/security/root.zig", "src/middleware/context.zig", "docs/security/THREAT_MODEL.md", "docs/architecture/adr/0008-auth-authorization-gate.md"],
+      "blockers": ["Concrete credential providers, password hashing, sessions, TLS and rate limiting remain deferred"]
     },
     {
       "module_id": "web",

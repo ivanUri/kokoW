@@ -28,8 +28,8 @@ curl -X POST http://127.0.0.1:8080/echo -H 'Content-Type: application/json' -d '
 ```
 
 The example listens on loopback only. Do not expose it directly to the public
-Internet: P0 does not yet implement connection deadlines, concurrent serving,
-TLS, or rate limiting.
+Internet: TLS, rate limiting and a concrete application identity provider are
+still outside the verified framework scope.
 
 ## Actual web application example
 
@@ -101,8 +101,8 @@ The optional Koko WebSocket adapter is verified with:
 zig build -Dwith-websocket=true websocket-check
 ```
 
-It handles bounded post-upgrade protocol state; socket upgrade, TLS and
-application authentication remain caller-owned.
+It handles bounded post-upgrade protocol state; socket upgrade, TLS and the
+application-owned credential provider remain caller-owned.
 
 Production completion is tracked in
 [`docs/PRODUCTION_CHECKLIST.md`](docs/PRODUCTION_CHECKLIST.md). It separates
@@ -113,12 +113,12 @@ deployment gates that still require implementation.
 
 | Implemented foundation | Explicitly deferred |
 |---|---|
-| Transport-independent dispatch | Concurrent serving, keep-alive, deadlines |
-| Static and parameterized routes, precedence, method matching | Trie optimization, groups, path decoding |
-| Middleware pipeline, route groups and error mapping | Authentication, rate limiting, observability |
+| Transport-independent dispatch, concurrent serving, keep-alive and deadlines | TLS, rate limiting and observability |
+| Static and parameterized routes, precedence, method matching | Trie optimization, named/wildcard routes, path decoding |
+| Middleware pipeline, route groups, error mapping and fail-closed auth gate | Concrete credential provider, sessions and CSRF |
 | Typed JSON inputs and outputs, generated HTTP bindings and OpenAPI/TypeScript client | Frontend framework integration |
-| Bounded HTTP/1 head and content-length body, optional WebSocket protocol adapter | Chunked requests, HTTP/2, native upgrade I/O, TLS |
-| HEAD fallback, 404/405 and Allow | Static assets, multipart, streaming |
+| Bounded HTTP/1 head/body, chunked body, streaming response and optional WebSocket protocol adapter | HTTP/2, native upgrade I/O, TLS |
+| HEAD fallback, 404/405 and Allow | Static assets, multipart and file streaming |
 | Loopback demo, wire tests, CI and benchmark baseline | Production hardening and enforced performance SLA |
 
 The transport uses Zig's standard HTTP/1 implementation rather than introducing

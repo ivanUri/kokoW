@@ -63,7 +63,8 @@ paths and methods without entering the Zig runtime.
 
 Koko WebSocket is pinned at commit `de8e34c` and integrated only as an opt-in
 post-upgrade protocol adapter. KokoW/application code still owns HTTP upgrade
-I/O, sockets, TLS, deadlines, cancellation and authentication.
+I/O, sockets, TLS and concrete credential verification; the generic auth gate
+and request-principal propagation are framework-provided.
 
 | Command | Result |
 |---|---|
@@ -82,8 +83,21 @@ handlers or forcefully terminate active application code.
 | Command | Result |
 |---|---|
 | `zig build fmt` | PASS |
-| `zig build test --summary all` | PASS: 69/69 tests |
-| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 69/69 tests |
+| `zig build test --summary all` | PASS: 69/69 tests at this batch |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 69/69 tests at this batch |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
+## Authentication and authorization gate batch - 2026-12-19
+
+`security.auth.Guard` and `security.auth.require` now provide a generic,
+application-owned identity boundary. The middleware fails closed when the guard
+is absent, returns 401 for missing/invalid credentials, returns 403 for denied
+authorization, and exposes the authorized principal to the handler.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 73/73 tests |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 
 Canonical evidence is tracked in `docs/architecture/STRUCTURE.md`,
@@ -314,9 +328,8 @@ matrix.
 | `zig test src/http/http1/root.zig` | PASS: 4/4 framing/backpressure tests |
 | `node scripts/progress.ts --json` | PASS: architecture/implementation matrix validation |
 
-Platform: Darwin arm64, Zig 0.17.1, Node 22.19.0. Remaining production gate:
-load/latency benchmarks, graceful listener cancellation, TLS/authentication,
-and backend-specific cancellation verification on native Windows and kqueue.
+Platform: Darwin arm64, Zig 0.17.1, Node 22.19.0. Historical baseline; the
+current Windows verification is recorded in the latest batch sections above.
 
 ## CI repair — 2026-12-18
 

@@ -73,3 +73,10 @@ See [ADR-0006](adr/0006-optional-websocket-transport.md).
 request, rejects new accepts and drains accepted worker tasks. Signal wiring
 and hard cancellation remain host/application responsibilities. See
 [ADR-0007](adr/0007-graceful-shutdown-controller.md).
+
+## ADR-012 - Fail-closed authentication and authorization gate
+
+`security.auth.require` resolves an application-owned guard, returns 401/403
+for failed identity/policy checks, and exposes an authorized principal to the
+handler. Credential formats and providers remain application-owned. See
+[ADR-0008](adr/0008-auth-authorization-gate.md).

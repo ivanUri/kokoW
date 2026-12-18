@@ -28,24 +28,27 @@
   lifetime, masking, output backpressure and close-timeout tests.
 - Added `server.serveWithShutdown` and an application-owned shutdown controller
   that stops listener admission and drains accepted worker tasks.
+- Added a fail-closed authentication/authorization gate with tested 401/403
+  behavior and request principal propagation.
 
 ## Next safe batch
 
 1. Add an ADR before any boundary or dependency change.
 2. Migrate more tests into the taxonomy only when that does not change runtime
    behavior.
-3. Add security-provider ADRs before implementing TLS, authentication or rate
-   limiting; keep native upgrade I/O separate from the WebSocket codec.
+3. Add the concrete credential provider, TLS and storage adapters only after
+   their ownership contracts and ADRs are written; keep native upgrade I/O
+   separate from the WebSocket codec.
 
 ## Known blockers
 
-- No TLS, authentication, sessions, rate limiting or storage adapter is
-  implemented.
+- No concrete credential provider, TLS, sessions, rate limiting or storage
+  adapter is implemented; the generic auth/authorization gate is now present.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
 
 The production completion sequence is tracked in
 `docs/PRODUCTION_CHECKLIST.md`; the next framework batch should add portable
-OS signal wiring, then TLS and identity/storage adapters.
-- Browser E2E requires a compatible Chromium executable.
+OS signal wiring, then a concrete credential provider/TLS and storage adapter.
 - Cross-platform CI results are not inferred from local macOS tests.
+- Browser E2E requires a compatible Chromium executable.

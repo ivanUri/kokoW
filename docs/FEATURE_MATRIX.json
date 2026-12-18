@@ -200,6 +200,20 @@
       "commit": null
     },
     {
+      "id": "A3-SEC-002",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Fail-closed authentication and authorization middleware gate",
+      "dependencies": ["A1-CORE-002", "A3-SEC-001"],
+      "public_api": "security.auth.Guard, security.auth.require",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Missing/invalid credentials fail with 401, denied authorization fails with 403, absent policy fails closed, and only authorized principals reach handlers",
+      "evidence": ["src/security/auth.zig", "src/security/root.zig", "src/middleware/context.zig", "docs/architecture/adr/0008-auth-authorization-gate.md"],
+      "platform": "Windows x64, Zig 0.17.1",
+      "blocker": "Concrete credential provider, password hashing, sessions, TLS and rate limiting remain deferred",
+      "commit": null
+    },
+    {
       "id": "A4-TASK-001",
       "architecture_status": "IMPLEMENTED",
       "scope": "Taskboard module registration, route groups and DI",

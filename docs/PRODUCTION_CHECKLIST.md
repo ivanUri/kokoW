@@ -42,8 +42,11 @@ và test timeout/close được ghi nhận trên các target hỗ trợ.
 
 ### Identity và application security
 
-- [ ] Authentication adapter: bearer/session/API key theo policy ứng dụng.
-- [ ] Authorization policy: role/scope/resource checks và fail-closed behavior.
+- [x] Generic authentication/authorization gate fail-closed: missing/invalid
+  credentials return 401, denied policy returns 403, and handlers receive only
+  an authorized principal.
+- [ ] Concrete authentication adapter: bearer/session/API key theo policy ứng
+  dụng.
 - [ ] Password hashing hoặc external identity provider; không tự lưu plaintext
   credential.
 - [ ] Session/cookie policy, CSRF protection cho browser flows và secure cookie

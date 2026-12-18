@@ -2,8 +2,9 @@
 
 ## Scope
 
-This batch covers the dispatch and current HTTP/1 adapter, not TLS, identity,
-sessions or a public deployment profile.
+This batch covers the dispatch and current HTTP/1 adapter plus the generic
+fail-closed authentication/authorization boundary, not TLS, credential
+providers, sessions or a public deployment profile.
 
 ## Assets and trust boundaries
 
@@ -28,11 +29,13 @@ sessions or a public deployment profile.
 |---|---|---|
 | Slow clients / resource exhaustion | MISSING | Deadline, cancellation and concurrent connection tests |
 | TLS and certificate policy | DEFERRED | Transport adapter contract and integration tests |
-| Authentication / authorization | DEFERRED | Adapter API plus fail-closed fixtures |
+| Authentication / authorization boundary | IMPLEMENTED | `security.auth` 401/403 and absent-policy fixtures |
+| Concrete identity, credential and session policy | DEFERRED | Bearer/API-key/session provider, password hashing and replay/session tests |
 | CSRF, session and cookie policy | DEFERRED | Security module design and regression tests |
 | Rate limiting | DEFERRED | Bounded policy implementation and load evidence |
 | Request smuggling across keep-alive/chunking | BLOCKED | Implement and fuzz persistent/chunked transport first |
 | Path traversal in file/static modules | DEFERRED | Canonicalization and hostile path fixtures |
 
-No authentication, password hashing, TLS or production-security claim is made
-by the current framework.
+The framework provides an enforcement boundary, not a credential provider:
+applications still own identity verification, password hashing, sessions,
+TLS and the production-security profile.
