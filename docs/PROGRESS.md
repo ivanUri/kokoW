@@ -182,8 +182,35 @@ and test coverage without depending on that process-control behavior.
 
 Platform: Darwin arm64, Zig 0.17.1. A native Windows runner result remains
 unverified locally; the workflow is the source of truth for that platform.
-The root verification blocker is an uncommitted concurrent-runtime change
-outside this batch's permitted write scope; it was preserved rather than
-silently modified.
+At the time of that batch, root verification was blocked by a concurrent
+runtime change outside the batch's permitted write scope; it was preserved
+rather than silently modified.
 The loopback smoke harness, concurrent transport, socket deadlines and
 streaming remain outside this ownership/CI batch.
+
+## HTTP/1 streaming primitives — 2026-12-18
+
+The new src/runtime/http1.zig module provides a transport-independent
+request-loop policy, safe response framing plans, pull-based response body
+streaming, and a fixed-capacity mutex-protected byte buffer. HTTP/1.1
+streaming selects chunked framing; HTTP/1.0 streaming is close-delimited.
+Keep-alive is allowed only for self-delimited responses and is bounded by
+request limits and connection tokens. ResponseStream.prepare/commit lets an
+adapter retain a frame while its output sink applies backpressure.
+
+This is an independently tested primitive, not a claim that the existing
+src/server.zig already supports keep-alive, streaming, or concurrent socket
+serving. Header parsing, socket integration, and retry-safe async writes remain
+the main agent's integration work.
+
+| Command | Result |
+|---|---|
+| zig test src/runtime/http1.zig | PASS: 4/4 |
+| zig test src/runtime/http1.zig -target x86_64-windows-gnu --test-no-exec | PASS |
+| zig build test --summary all | PASS |
+| zig build test -Doptimize=ReleaseSafe --summary all | PASS: 38/38 |
+| zig build fmt | PASS |
+
+Platform: Darwin arm64, Zig 0.17.1. The module is not yet exported through
+src/root.zig; integration should add that export and exercise it from the
+HTTP adapter without duplicating HTTP parsing or framing policy.
