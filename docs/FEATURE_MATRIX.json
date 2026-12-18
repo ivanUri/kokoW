@@ -60,6 +60,20 @@
       "commit": null
     },
     {
+      "id": "A1-CORE-004",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Process and dotenv environment configuration",
+      "dependencies": ["A1-CORE-001"],
+      "public_api": "env.Environment",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Applications can load process variables plus an optional bounded .env file with process precedence and deterministic malformed-input errors",
+      "evidence": ["src/core/env.zig", "docs/ENVIRONMENT.md", "examples/koko-api/.env.example"],
+      "platform": "Windows x64, Zig 0.17.1",
+      "blocker": "Secret storage, redaction, rotation and deployment policy remain application-owned",
+      "commit": null
+    },
+    {
       "id": "A2-ROUTE-001",
       "architecture_status": "IMPLEMENTED",
       "scope": "Compile-time route groups and route-level middleware",

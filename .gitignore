@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 zig-pkg/
 node_modules/
+.env
+.env.*
+!.env.example

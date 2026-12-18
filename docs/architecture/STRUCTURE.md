@@ -55,7 +55,7 @@ repository-level test suites. Neither is a substitute for the other.
 
 | Boundary | Owns | Must not own |
 |---|---|---|
-| `core` | composition, configuration, lifecycle, shared contracts | sockets, HTTP parsing, application business state |
+| `core` | composition, configuration, lifecycle, shared contracts and process-first environment loading | sockets, HTTP parsing, application business state |
 | `runtime` | listener, connection, transport I/O, deadlines, cancellation, dispatch execution | route matching policy, IDL compiler semantics |
 | `http` | method/target/headers/body/response types, protocol validation and framing contracts | listener ownership, application services |
 | `routing` | route registration, matching, params and route metadata | socket/transport details |
@@ -103,6 +103,8 @@ particular:
 - `src/integrations/database.zig` owns the vendor-neutral pool, lease,
   transaction, migration and lifecycle contract; vendor protocol code remains
   in optional application drivers.
+- `src/core/env.zig` owns the bounded dotenv parser and process-variable
+  precedence contract; it never mutates global process state.
 - `src/root.zig` may re-export public symbols, but is not an implementation
   dependency escape hatch. A legacy path can survive temporarily only as an
   explicitly marked facade importing the canonical module; it may not contain

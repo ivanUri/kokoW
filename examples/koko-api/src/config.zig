@@ -1,4 +1,5 @@
 const std = @import("std");
+const w = @import("kokow");
 
 pub const Config = struct {
     allocator: std.mem.Allocator,
@@ -6,15 +7,15 @@ pub const Config = struct {
     conninfo: []const u8,
     owned_conninfo: ?[]u8,
 
-    pub fn load(init: std.process.Init) !Config {
+    pub fn load(init: std.process.Init, environment: *const w.env.Environment) !Config {
         const args = try init.minimal.args.toSlice(init.arena.allocator());
         const port: u16 = if (args.len > 1) try std.fmt.parseInt(u16, args[1], 10) else 8090;
         if (port == 0) return error.InvalidPort;
 
-        const owned_conninfo = if (args.len > 2)
-            null
-        else
-            init.minimal.environ.getAlloc(init.gpa, "DATABASE_URL") catch return error.DatabaseUrlMissing;
+        const owned_conninfo = if (args.len > 2) null else blk: {
+            const conninfo = environment.get("DATABASE_URL") orelse return error.DatabaseUrlMissing;
+            break :blk try init.gpa.dupe(u8, conninfo);
+        };
         return .{
             .allocator = init.gpa,
             .port = port,

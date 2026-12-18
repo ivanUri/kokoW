@@ -28,11 +28,17 @@ src/
 Ensure PostgreSQL 15 is installed and `libpq.dll` is available on `PATH`:
 
 ```powershell
-$env:DATABASE_URL = "host=127.0.0.1 port=5432 dbname=kokow user=postgres password=postgres"
 cd examples/koko-api
+Copy-Item .env.example .env
+# Edit .env and set DATABASE_URL to your local PostgreSQL connection string.
 zig build
 zig build run -- 8090
 ```
+
+`koko-api` loads `.env` from the current working directory. Existing process
+environment variables take precedence, and `.env` is ignored by Git. Passing a
+connection string as the second CLI argument remains supported for deployments
+that do not use a file.
 
 If PostgreSQL is installed elsewhere:
 

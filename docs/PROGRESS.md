@@ -199,6 +199,18 @@ the supplied credential, completed migrations and passed the live CRUD smoke.
 | `pg_isready -h 127.0.0.1 -p 5432` | PASS: server accepting connections |
 | Live migration + curl CRUD | PASS: health 200, create 201, list/get 200, delete 204 |
 
+## Environment configuration batch - 2026-12-19
+
+Added `w.env.Environment` as a core startup configuration primitive. It loads
+the process environment first, fills missing values from an optional bounded
+`.env`, and keeps `.env` out of Git while examples commit `.env.example`.
+
+| Command | Result |
+|---|---|
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 98/98 tests |
+| `examples/koko-api: zig build test -Doptimize=ReleaseSafe --summary all` | PASS: dotenv/config tests included |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
 ## Trace propagation and runtime metrics batch - 2026-12-19
 
 The operational core now validates W3C `traceparent`, propagates trace/span

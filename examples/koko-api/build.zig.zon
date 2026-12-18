@@ -4,5 +4,5 @@
     .fingerprint = 0x2d265e6456315a5b,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{ .kokow = .{ .path = "../.." } },
-    .paths = .{ "build.zig", "build.zig.zon", "src", "README.md" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "README.md", ".env.example" },
 }

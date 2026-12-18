@@ -61,12 +61,12 @@
       "module_id": "core",
       "path": "src/core",
       "responsibility": "composition, configuration, lifecycle and shared framework contracts",
-      "public_api": ["ApplicationBuilder", "Runtime", "Config", "LifecycleHook"],
+      "public_api": ["ApplicationBuilder", "Runtime", "Config", "Environment", "LifecycleHook"],
       "allowed_dependencies": ["core", "services", "contract", "http", "routing", "middleware", "runtime"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["No application or transport implementation is owned by core", "Composition and lifecycle contracts are independently testable"],
-      "actual_evidence": ["src/core/builder.zig", "src/core/config.zig", "src/core/core.zig", "src/core/lifecycle.zig", "src/core/module.zig"],
+      "actual_evidence": ["src/core/builder.zig", "src/core/config.zig", "src/core/env.zig", "src/core/core.zig", "src/core/lifecycle.zig", "src/core/module.zig"],
       "blockers": []
     },
     {

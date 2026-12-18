@@ -76,6 +76,7 @@ pub const Metrics = observability.events.Metrics;
 pub const ApplicationBuilder = core.builder.Builder;
 pub const Runtime = core.builder.Runtime;
 pub const AppConfig = core.config.Config;
+pub const env = core.env;
 pub const Module = core.module.Definition;
 pub const LifecycleHook = core.lifecycle.Hook;
 
@@ -97,4 +98,5 @@ test {
     _ = database;
     _ = testing;
     _ = core.builder;
+    _ = env;
 }

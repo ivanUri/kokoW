@@ -70,6 +70,10 @@ pub fn main(init: std.process.Init) !void {
 KokoW exports a Zig package module named `kokow`; applications can add it to
 their build graph without starting a server.
 
+For application startup configuration, `kokow.env.Environment` loads process
+variables plus an optional local `.env` file without overwriting deployment
+variables. See [the environment configuration guide](docs/ENVIRONMENT.md).
+
 For applications that need composition, `ApplicationBuilder` adds module
 registration, typed non-owning services, lifecycle hooks and compile-time route
 groups while keeping the direct `App.init` API available for small programs.

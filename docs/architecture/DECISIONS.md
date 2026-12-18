@@ -121,3 +121,10 @@ The first concrete database adapter lives under `src/integrations/postgres.zig`
 and is consumed by `examples/koko-api`. It links the installed PostgreSQL
 `libpq` through Zig 0.17 `translate-c`; it does not enter the default KokoW
 build. See [ADR-0014](adr/0014-postgres-libpq-adapter.md).
+
+## ADR-018 - Process-first dotenv configuration
+
+KokoW exposes a bounded, dependency-free `env.Environment` loader for
+application startup. It loads process variables first and uses an optional
+`.env` file only for missing keys; malformed input fails deterministically.
+See [ADR-0015](adr/0015-environment-configuration.md).

@@ -6,7 +6,9 @@ const config = @import("config.zig");
 const migrations = @import("database/migrations.zig");
 
 pub fn main(init: std.process.Init) !void {
-    var settings = try config.Config.load(init);
+    var environment = try w.env.Environment.loadDefault(init.gpa, init.io, init.minimal.environ);
+    defer environment.deinit();
+    var settings = try config.Config.load(init, &environment);
     defer settings.deinit();
 
     var postgres_client = try postgres.Postgres.init(init.gpa, settings.conninfo);

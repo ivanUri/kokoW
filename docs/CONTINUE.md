@@ -46,6 +46,8 @@
 - Added the optional PostgreSQL `libpq` driver and `examples/koko-api` with
   migration-backed CRUD endpoints for `curl`; local credentialed migration and
   CRUD smoke passed.
+- Added the dependency-free `w.env.Environment` loader with process-variable
+  precedence, bounded `.env` parsing and an application `.env.example`.
 
 ## Next safe batch
 
