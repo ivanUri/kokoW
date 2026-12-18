@@ -20,6 +20,28 @@ inventing a percentage for all possible framework capabilities.
 A test state may be promoted to VERIFIED only with a recorded command, toolchain,
 platform and actual test result; CI configuration is not a passing CI run.
 
+## Developer experience and contract-first batch — 2026-12-19
+
+This batch adds the high-level `w.Application` facade over the existing builder
+and runtime, a native Zig `kokow` CLI with embedded minimal/API/fullstack
+templates, a bounded polling `dev` loop, and a framework-agnostic frontend
+JSON transport. Contract metadata now carries path/query parameters, rejects
+GET/HEAD JSON bodies, and generated clients handle bodyless requests and 204
+responses. The koko-api example owns the active proof contract because the
+previous `examples/contracts` and Taskboard trees were already deleted in the
+worktree before this batch.
+
+| Command | Result |
+|---|---|
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `node tools/codegen/check.ts` | PASS: deterministic Zig/OpenAPI/TypeScript output |
+| `node tools/codegen/client-check.ts` | PASS: generated client compatibility double |
+| `git diff --check` | PASS |
+| `zig build`, `zig build test`, `zig build fmt` | BLOCKED locally: Zig 0.17.1 is not installed in this shell; existing worktree deletions also reference removed contract/example files |
+
+Native compile and host smoke verification must be run with Zig 0.17.1 on
+Windows, Linux and macOS before marking the CLI and facade `VERIFIED`.
+
 ## Architecture-first migration — 2026-12-18
 
 Feature development is paused while the repository shape is locked against

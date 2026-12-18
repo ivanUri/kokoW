@@ -41,19 +41,21 @@ export class EchoServiceClient {
   }
 
   async echo(input: EchoInput): Promise<EchoOutput> {
-    return this.request<EchoOutput>("/echo", "POST", input);
+    return this.request<EchoOutput>(`/echo`, "POST", input);
   }
 
   async mirror(input: EchoInput): Promise<EchoOutput> {
-    return this.request<EchoOutput>("/mirror", "POST", input);
+    return this.request<EchoOutput>(`/mirror`, "POST", input);
   }
 
-  private async request<T>(path: string, method: string, input: unknown): Promise<T> {
-    const response = await this.fetchImpl(this.baseUrl + path, {
+  private async request<T>(path: string, method: string, input?: unknown): Promise<T> {
+    const init: RequestInit = {
       method,
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    };
+    if (input !== undefined) init.body = JSON.stringify(input);
+    const response = await this.fetchImpl(this.baseUrl + path, init);
+    if (method === "HEAD" || response.status === 204 || response.status === 205 || response.status === 304) return undefined as T;
     const body = await response.json() as T | StructuredError;
     if (!response.ok) throw new KokoWApiError(response.status, body as StructuredError);
     return body as T;

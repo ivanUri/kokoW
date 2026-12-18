@@ -1,0 +1,48 @@
+{
+  "mapping_version": 1,
+  "idl": { "interface": "EchoService" },
+  "operations": [
+    {
+      "operation_id": "echo",
+      "idl_operation": "echo",
+      "method": "POST",
+      "path": "/echo",
+      "request_type": "EchoInput",
+      "response_type": "EchoOutput",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [
+        { "name": "message", "required": true, "schema_type": "string" },
+        { "name": "greeting", "required": false, "default_json": "\"hello\"", "schema_type": "string" },
+        { "name": "nickname", "required": false, "default_json": "null", "schema_type": "string", "nullable": true }
+      ],
+      "response_fields": [
+        { "name": "message", "required": true, "schema_type": "string" },
+        { "name": "greeting", "required": true, "schema_type": "string" },
+        { "name": "nickname", "required": false, "schema_type": "string", "nullable": true }
+      ]
+    },
+    {
+      "operation_id": "mirror",
+      "idl_operation": "mirror",
+      "method": "POST",
+      "path": "/mirror",
+      "request_type": "EchoInput",
+      "response_type": "EchoOutput",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [
+        { "name": "message", "required": true, "schema_type": "string" },
+        { "name": "greeting", "required": false, "default_json": "\"hello\"", "schema_type": "string" },
+        { "name": "nickname", "required": false, "default_json": "null", "schema_type": "string", "nullable": true }
+      ],
+      "response_fields": [
+        { "name": "message", "required": true, "schema_type": "string" },
+        { "name": "greeting", "required": true, "schema_type": "string" },
+        { "name": "nickname", "required": false, "schema_type": "string", "nullable": true }
+      ]
+    }
+  ]
+}

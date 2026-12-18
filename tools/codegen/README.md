@@ -8,7 +8,7 @@ The version-1 adapter is generated with:
 
 ```sh
 node tools/codegen/http-mapping.ts \
-  --input examples/contracts/echo.http.json \
+  --input examples/koko-api/contracts/echo.http.json \
   --output echo.http.generated.zig
 ```
 

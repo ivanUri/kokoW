@@ -7,7 +7,7 @@ Regenerate and verify from the repository root:
 
 ```sh
 node tools/codegen/openapi-client.ts \
-  --input examples/contracts/echo.http.json \
+  --input examples/koko-api/contracts/echo.http.json \
   --openapi packages/client-ts/openapi.json \
   --client packages/client-ts/generated/echo.ts
 node tools/codegen/check.ts

@@ -13,6 +13,8 @@ type Operation = {
   error_status: string;
   request_fields: Field[];
   response_fields: Field[];
+  path_params?: string[];
+  query_params?: string[];
 };
 type Mapping = { mapping_version: number; idl: { interface: string }; operations: Operation[] };
 type Schema = { type: "object"; properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties: false };
@@ -32,6 +34,10 @@ function readMapping(path: string): Mapping {
   for (const operation of mapping.operations) {
     if (!identifiers.test(operation.operation_id) || !identifiers.test(operation.request_type) || !identifiers.test(operation.response_type)) fail(`invalid identifiers for ${operation.operation_id}`);
     if (!statusCodes[operation.success_status] || !statusCodes[operation.error_status]) fail(`unsupported status for ${operation.operation_id}`);
+    const pathParams = [...operation.path.matchAll(/[:*]([A-Za-z_][A-Za-z0-9_]*)/g)].map(match => match[1]);
+    const declaredPathParams = operation.path_params ?? [];
+    if (new Set(pathParams).size !== declaredPathParams.length || pathParams.some(name => !declaredPathParams.includes(name))) fail(`path_params do not match ${operation.path}`);
+    if ((operation.method === "GET" || operation.method === "HEAD") && operation.request_fields.length !== 0) fail(`${operation.method} operation cannot declare a JSON request body: ${operation.operation_id}`);
     for (const fields of [operation.request_fields, operation.response_fields]) {
       if (!Array.isArray(fields)) fail(`field schema missing for ${operation.operation_id}`);
       for (const field of fields) {
@@ -78,12 +84,18 @@ function schemas(mapping: Mapping): Record<string, Schema> {
 function openapi(mapping: Mapping): string {
   const paths: Record<string, unknown> = {};
   for (const operation of mapping.operations) {
+    const hasBody = operation.method !== "GET" && operation.method !== "HEAD" && operation.request_fields.length !== 0;
+    const parameters = [
+      ...(operation.path_params ?? []).map(name => ({ name, in: "path", required: true, schema: { type: "string" } })),
+      ...(operation.query_params ?? []).map(name => ({ name, in: "query", required: false, schema: { type: "string" } })),
+    ];
     paths[operation.path] = {
       [operation.method.toLowerCase()]: {
         operationId: operation.operation_id,
-        requestBody: { required: operation.request_fields.some(field => field.required), content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.request_type}` } } } },
+        ...(parameters.length === 0 ? {} : { parameters }),
+        ...(hasBody ? { requestBody: { required: operation.request_fields.some(field => field.required), content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.request_type}` } } } } } : {}),
         responses: {
-          [String(statusCodes[operation.success_status])]: { description: "Successful response", content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.response_type}` } } } },
+          [String(statusCodes[operation.success_status])]: operation.success_status === "no_content" || operation.method === "HEAD" ? { description: "Successful response" } : { description: "Successful response", content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.response_type}` } } } },
           [String(statusCodes[operation.error_status])]: { description: "Request error", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } },
         },
       },
@@ -113,9 +125,25 @@ function client(mapping: Mapping): string {
     types.set(operation.response_type, operation.response_fields);
   }
   const declarations = [...types.entries()].map(([name, fields]) => `export interface ${name} {\n${tsFields(fields)}\n}`).join("\n\n");
-  const methods = mapping.operations.map(operation => `  async ${operation.operation_id}(input: ${operation.request_type}): Promise<${operation.response_type}> {
-    return this.request<${operation.response_type}>("${operation.path}", "${operation.method}", input);
-  }`).join("\n\n");
+  const methods = mapping.operations.map(operation => {
+    const pathParams = operation.path_params ?? [];
+    const queryParams = operation.query_params ?? [];
+    const hasBody = operation.method !== "GET" && operation.method !== "HEAD" && operation.request_fields.length !== 0;
+    const returnType = operation.success_status === "no_content" || operation.method === "HEAD" ? "void" : operation.response_type;
+    const argumentsList = [
+      ...pathParams.map(name => `${name}: string`),
+      ...(hasBody ? [`input: ${operation.request_type}`] : []),
+      ...(queryParams.length === 0 ? [] : [`query: { ${queryParams.map(name => `${name}?: string`).join("; ")} } = {}`]),
+    ].join(", ");
+    let path = operation.path;
+    for (const name of pathParams) path = path.replace(`:${name}`, `\${encodeURIComponent(${name})}`).replace(`*${name}`, `\${encodeURIComponent(${name})}`);
+    const query = queryParams.length === 0 ? "" : ` + (() => { const params = new URLSearchParams(); ${queryParams.map(name => `if (query.${name} !== undefined) params.set("${name}", query.${name});`).join(" ")} const encoded = params.toString(); return encoded ? "?" + encoded : ""; })()`;
+    const pathExpression = `\`${path}\`${query}`;
+    const input = hasBody ? ", input" : "";
+    return `  async ${operation.operation_id}(${argumentsList}): Promise<${returnType}> {
+    return this.request<${returnType}>(${pathExpression}, "${operation.method}"${input});
+  }`;
+  }).join("\n\n");
   const className = `${mapping.idl.interface}Client`;
   return `/** Generated by tools/codegen/openapi-client.ts. DO NOT EDIT. */
 ${declarations}
@@ -151,12 +179,14 @@ export class ${className} {
 
 ${methods}
 
-  private async request<T>(path: string, method: string, input: unknown): Promise<T> {
-    const response = await this.fetchImpl(this.baseUrl + path, {
+  private async request<T>(path: string, method: string, input?: unknown): Promise<T> {
+    const init: RequestInit = {
       method,
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    };
+    if (input !== undefined) init.body = JSON.stringify(input);
+    const response = await this.fetchImpl(this.baseUrl + path, init);
+    if (method === "HEAD" || response.status === 204 || response.status === 205 || response.status === 304) return undefined as T;
     const body = await response.json() as T | StructuredError;
     if (!response.ok) throw new KokoWApiError(response.status, body as StructuredError);
     return body as T;

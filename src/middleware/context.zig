@@ -2,6 +2,7 @@
 const std = @import("std");
 const http = @import("../http/root.zig");
 const params = @import("../routing/params.zig");
+const path = @import("../routing/path.zig");
 const services = @import("../services/registry.zig");
 const cancellation = @import("../runtime/cancellation.zig");
 const deadline = @import("../runtime/deadline.zig");
@@ -29,6 +30,14 @@ pub const Context = struct {
 
     pub fn param(self: *const Context, name: []const u8) ?[]const u8 {
         return self.params.get(name);
+    }
+
+    /// Looks up a borrowed query value without allocating. Query parsing is
+    /// bounded by the routing subsystem's fixed parameter budget.
+    pub fn query(self: *const Context, name: []const u8) ?[]const u8 {
+        var values: path.QueryParams = .{};
+        path.parseQuery(self.request.query, &values) catch return null;
+        return values.get(name);
     }
 
     pub fn service(self: *const Context, comptime T: type) ?*T {

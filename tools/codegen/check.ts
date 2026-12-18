@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const input = join(here, "../../examples/contracts/echo.http.json");
+const input = join(here, "../../examples/koko-api/contracts/echo.http.json");
 const generator = join(here, "http-mapping.ts");
 const clientGenerator = join(here, "openapi-client.ts");
 const temporary = mkdtempSync(join(tmpdir(), "kokow-http-mapping-"));

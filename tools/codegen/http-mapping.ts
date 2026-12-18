@@ -14,6 +14,8 @@ type Operation = {
   error_status: string;
   encoding: string;
   request_fields: Field[];
+  path_params?: string[];
+  query_params?: string[];
 };
 type Mapping = {
   mapping_version: number;
@@ -59,6 +61,14 @@ function readMapping(path: string): Mapping {
       fail(`unsupported status mapping for ${operation.operation_id}`);
     if (operation.encoding !== "json") fail(`unsupported encoding: ${operation.encoding}`);
     if (!Array.isArray(operation.request_fields)) fail(`request_fields must be an array for ${operation.operation_id}`);
+    const pathParams = [...operation.path.matchAll(/[:*]([A-Za-z_][A-Za-z0-9_]*)/g)].map(match => match[1]);
+    const declaredPathParams = operation.path_params ?? [];
+    if (new Set(pathParams).size !== declaredPathParams.length || pathParams.some(name => !declaredPathParams.includes(name)))
+      fail(`path_params do not match ${operation.path}`);
+    if ((operation.method === "GET" || operation.method === "HEAD") && operation.request_fields.length !== 0)
+      fail(`${operation.method} operation cannot declare a JSON request body: ${operation.operation_id}`);
+    for (const name of [...declaredPathParams, ...(operation.query_params ?? [])])
+      if (!identifier.test(name)) fail(`invalid transport parameter: ${name}`);
     const fieldNames = new Set<string>();
     for (const field of operation.request_fields) {
       if (!identifier.test(field.name)) fail(`invalid request field name: ${field.name}`);
@@ -81,19 +91,28 @@ function renderFields(fields: Field[]): string {
   return `&.{${fields.map(field => `.{ .name = ${zigString(field.name)}, .required = ${field.required}${field.default_json == null ? "" : `, .default_json = ${zigString(field.default_json)}`} }`).join(", ")}}`;
 }
 
+function renderNames(names: string[]): string {
+  if (names.length === 0) return "&.{}";
+  return `&.{${names.map(name => zigString(name)).join(", ")}}`;
+}
+
 function renderAdapter(operation: Operation, index: number, interfaceName: string): string {
-  return `pub fn endpoint_${operation.operation_id}(comptime native: contract.${interfaceName}.${operation.idl_operation}) type {
-    return struct {
-        pub fn handle(ctx: *w.Context) !w.Response {
-            const parsed = w.contract.http.parseJson(
+  const noBody = operation.method === "GET" || operation.method === "HEAD" || operation.request_fields.length === 0;
+  const input = noBody ? `            const input: contract.${operation.request_type} = .{};
+            const result: contract.${operation.response_type} = native(input);` : `            const parsed = w.contract.http.parseJson(
                 ctx.allocator,
                 contract.${operation.request_type},
                 ctx.request.body,
                 mapping.operations[${index}].request_fields,
             ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
             defer parsed.deinit();
-            const result: contract.${operation.response_type} = native(parsed.value);
-            return (try w.Response.json(ctx.allocator, result)).withStatus(.${operation.success_status});
+            const result: contract.${operation.response_type} = native(parsed.value);`;
+  const response = operation.success_status === "no_content" ? "            return .{ .status = .no_content };" : `            return (try w.Response.json(ctx.allocator, result)).withStatus(.${operation.success_status});`;
+  return `pub fn endpoint_${operation.operation_id}(comptime native: contract.${interfaceName}.${operation.idl_operation}) type {
+    return struct {
+        pub fn handle(ctx: *w.Context) !w.Response {
+${input}
+${response}
         }
     };
 }
@@ -121,6 +140,8 @@ function render(mapping: Mapping): string {
         .request_type = ${zigString(operation.request_type)},
         .response_type = ${zigString(operation.response_type)},
         .request_fields = ${renderFields(operation.request_fields)},
+        .path_params = ${renderNames(operation.path_params ?? [])},
+        .query_params = ${renderNames(operation.query_params ?? [])},
     }`).join(",\n    ");
   const adapters = mapping.operations.map((operation, index) => renderAdapter(operation, index, mapping.idl.interface)).join("\n");
   const routeCalls = mapping.operations.map((operation, index) => `route_${operation.operation_id}(natives[${index}])`).join(",\n        ");

@@ -61,12 +61,12 @@
       "module_id": "core",
       "path": "src/core",
       "responsibility": "composition, configuration, lifecycle and shared framework contracts",
-      "public_api": ["ApplicationBuilder", "Runtime", "Config", "Environment", "LifecycleHook"],
+      "public_api": ["Application", "ApplicationBuilder", "Runtime", "Config", "Environment", "LifecycleHook"],
       "allowed_dependencies": ["core", "services", "contract", "http", "routing", "middleware", "runtime"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["No application or transport implementation is owned by core", "Composition and lifecycle contracts are independently testable"],
-      "actual_evidence": ["src/core/builder.zig", "src/core/config.zig", "src/core/env.zig", "src/core/core.zig", "src/core/lifecycle.zig", "src/core/module.zig"],
+      "actual_evidence": ["src/core/high_level.zig", "src/core/builder.zig", "src/core/config.zig", "src/core/env.zig", "src/core/core.zig", "src/core/lifecycle.zig", "src/core/module.zig", "docs/architecture/adr/0015-high-level-application-facade.md"],
       "blockers": []
     },
     {
@@ -138,7 +138,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["KokoW maps generated types without duplicating the IDL compiler", "Generated contract compatibility is tested independently"],
-      "actual_evidence": ["src/contract/idl.zig", "src/contract/http.zig", "build.zig", "examples/contracts/echo.idl", "examples/contracts/echo.http.json", "examples/contracts/echo_test.zig", "tests/contract/http_mapping.zig", "docs/architecture/adr/0003-contract-field-validation.md", "docs/architecture/adr/0004-multi-operation-http-mapping.md"],
+      "actual_evidence": ["src/contract/idl.zig", "src/contract/http.zig", "build.zig", "examples/koko-api/contracts/echo.idl", "examples/koko-api/contracts/echo.http.json", "examples/koko-api/contracts/echo_test.zig", "tests/contract/http_mapping.zig", "docs/architecture/adr/0003-contract-field-validation.md", "docs/architecture/adr/0004-multi-operation-http-mapping.md"],
       "blockers": []
     },
     {
@@ -207,11 +207,11 @@
       "responsibility": "repository and developer CLI commands",
       "public_api": ["CLI commands"],
       "allowed_dependencies": ["tools-codegen", "tools-templates", "contract"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "partial",
       "acceptance_criteria": ["CLI remains optional and does not become a native runtime dependency"],
-      "actual_evidence": [],
-      "blockers": ["Directory exists but contains no CLI implementation"]
+      "actual_evidence": ["tools/cli/src/main.zig", "build.zig", "docs/CLI.md", "docs/architecture/adr/0016-native-cli-and-templates.md"],
+      "blockers": ["Native CLI executable still needs host verification on Linux and macOS"]
     },
     {
       "module_id": "tools-codegen",
@@ -234,7 +234,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Templates are versioned independently from runtime implementation"],
-      "actual_evidence": ["tools/templates/http_adapter.zig.tmpl", "tools/templates/README.md"],
+      "actual_evidence": ["tools/templates/http_adapter.zig.tmpl", "tools/templates/project", "tools/templates/README.md"],
       "blockers": []
     },
     {
@@ -255,11 +255,11 @@
       "responsibility": "optional frontend integration package",
       "public_api": ["Frontend integration package"],
       "allowed_dependencies": ["packages-client-ts"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "partial",
       "acceptance_criteria": ["Frontend tooling remains outside the native runtime"],
-      "actual_evidence": ["examples/taskboard/src/web/app.ts"],
-      "blockers": ["Directory exists but contains no frontend integration package"]
+      "actual_evidence": ["packages/frontend-integration/src/index.ts", "packages/frontend-integration/package.json", "packages/frontend-integration/README.md"],
+      "blockers": ["Framework-specific adapters and browser CI are intentionally deferred"]
     },
     {
       "module_id": "examples",
@@ -270,8 +270,8 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Examples consume public KokoW APIs and keep business logic outside framework modules"],
-      "actual_evidence": ["examples/minimal", "examples/taskboard", "examples/contracts", "examples/koko-api"],
-      "blockers": []
+      "actual_evidence": ["examples/koko-api", "examples/koko-api/contracts", "examples/server.zig"],
+      "blockers": ["Pre-existing uncommitted deletion of examples/minimal and examples/taskboard prevents smoke verification of those consumers"]
     },
     {
       "module_id": "tests-unit",
@@ -318,7 +318,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Generated contract APIs and KokoW HTTP mapping remain compatible"],
-      "actual_evidence": ["tests/contract/http_mapping.zig", "examples/contracts/echo_test.zig", "zig build -Dwith-idl=true idl-check"],
+      "actual_evidence": ["tests/contract/http_mapping.zig", "examples/koko-api/contracts/echo_test.zig", "zig build -Dwith-idl=true idl-check"],
       "blockers": []
     },
     {

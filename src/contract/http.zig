@@ -25,6 +25,10 @@ pub const Operation = struct {
     request_type: []const u8,
     response_type: []const u8,
     request_fields: []const Field = &.{},
+    /// Names declared by the path template, e.g. `/users/:id`.
+    path_params: []const []const u8 = &.{},
+    /// Query values are transport metadata and are never parsed as JSON body.
+    query_params: []const []const u8 = &.{},
 
     pub fn validate(self: Operation) !void {
         if (!http.isToken(self.operation_id)) return error.InvalidOperationId;
@@ -35,6 +39,27 @@ pub const Operation = struct {
             return error.MissingTypeName;
         if (!isTypeName(self.request_type) or !isTypeName(self.response_type))
             return error.InvalidTypeName;
+        if ((self.method == .GET or self.method == .HEAD) and self.request_fields.len != 0)
+            return error.BodyNotAllowed;
+        var declared_path_params: [16][]const u8 = undefined;
+        var declared_count: usize = 0;
+        var segments = std.mem.splitScalar(u8, self.path, '/');
+        while (segments.next()) |segment| {
+            if (segment.len < 2 or (segment[0] != ':' and segment[0] != '*')) continue;
+            if (declared_count == declared_path_params.len) return error.TooManyPathParameters;
+            const name = segment[1..];
+            if (!isTypeName(name)) return error.InvalidPathParameter;
+            declared_path_params[declared_count] = name;
+            declared_count += 1;
+        }
+        if (declared_count != self.path_params.len) return error.PathParameterMismatch;
+        for (self.path_params) |name| {
+            if (!isTypeName(name)) return error.InvalidPathParameter;
+            var found = false;
+            for (declared_path_params[0..declared_count]) |declared| if (std.mem.eql(u8, name, declared)) found = true;
+            if (!found) return error.PathParameterMismatch;
+        }
+        for (self.query_params) |name| if (!isTypeName(name)) return error.InvalidQueryParameter;
         if (@backingInt(self.success_status) < 200 or @backingInt(self.success_status) >= 300)
             return error.InvalidSuccessStatus;
         if (@backingInt(self.error_status) < 400 or @backingInt(self.error_status) >= 600)
@@ -183,4 +208,50 @@ test "HTTP mapping validates version, operation metadata and conflicts" {
             .request_fields = &.{.{ .name = "value", .required = true, .default_json = "1" }},
         }},
     }).validate());
+    try std.testing.expectError(error.BodyNotAllowed, (Mapping{
+        .version = current_version,
+        .operations = &.{.{
+            .operation_id = "bad_get",
+            .idl_operation = "bad_get",
+            .method = .GET,
+            .path = "/bad",
+            .request_type = "Input",
+            .response_type = "Output",
+            .request_fields = &.{.{ .name = "value", .required = true }},
+        }},
+    }).validate());
+    try std.testing.expectError(error.PathParameterMismatch, (Mapping{
+        .version = current_version,
+        .operations = &.{.{
+            .operation_id = "user",
+            .idl_operation = "user",
+            .method = .GET,
+            .path = "/users/:id",
+            .request_type = "Input",
+            .response_type = "Output",
+            .path_params = &.{},
+        }},
+    }).validate());
+    const read = Operation{
+        .operation_id = "read_user",
+        .idl_operation = "read_user",
+        .method = .GET,
+        .path = "/users/:id",
+        .request_type = "EmptyInput",
+        .response_type = "Output",
+        .path_params = &.{"id"},
+        .query_params = &.{"include"},
+    };
+    const write = Operation{
+        .operation_id = "write_user",
+        .idl_operation = "write_user",
+        .method = .POST,
+        .path = "/users/:id",
+        .request_type = "Input",
+        .response_type = "Output",
+        .path_params = &.{"id"},
+        .request_fields = &.{.{ .name = "value", .required = true }},
+        .success_status = .no_content,
+    };
+    try (Mapping{ .version = current_version, .operations = &.{ read, write } }).validate();
 }
