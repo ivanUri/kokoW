@@ -1,0 +1,342 @@
+const std = @import("std");
+
+/// Deadline-aware and cancellation-aware ownership for one
+/// `std.Io.net.Stream`.
+///
+/// Passing a stream to `init` transfers responsibility for its handle to the
+/// returned Socket. Callers must not close or otherwise use the original
+/// stream afterwards. `close` is idempotent and waits for in-flight
+/// operations and cancellation interrupts before closing the handle.
+/// Zig does not enforce move-only values, so keep this value at one stable
+/// address and use it through pointers after initialization.
+///
+/// Reads and writes use the low-level `net_read`/`net_write` operations so
+/// `std.Io.operateTimeout` applies a real backend deadline. Cancellation also
+/// calls `shutdown(.both)`, which wakes a read or write already blocked in the
+/// kernel; that backend-specific socket error is normalized to
+/// `error.Canceled`.
+pub const Socket = struct {
+    pub const State = enum { open, closing, closed };
+
+    pub const Options = struct {
+        /// A duration is relative to each operation. Use `.deadline` for one
+        /// absolute timestamp shared by multiple operations.
+        read_timeout: std.Io.Timeout = .none,
+        write_timeout: std.Io.Timeout = .none,
+    };
+
+    pub const ReadError = std.Io.Operation.NetRead.Error ||
+        std.Io.OperateTimeoutError ||
+        error{ Closed, ConcurrentRead };
+
+    pub const WriteError = std.Io.Operation.NetWrite.Error ||
+        std.Io.OperateTimeoutError ||
+        error{ Closed, ConcurrentWrite, EmptyWrite };
+
+    io: std.Io,
+    stream: std.Io.net.Stream,
+    options: Options,
+    gate: std.Io.Mutex = .init,
+    changed: std.Io.Condition = .init,
+    state: State = .open,
+    active_operations: usize = 0,
+    active_controls: usize = 0,
+    read_active: std.atomic.Value(bool) = .init(false),
+    write_active: std.atomic.Value(bool) = .init(false),
+    canceled: std.atomic.Value(bool) = .init(false),
+
+    pub fn init(io: std.Io, stream: std.Io.net.Stream, options: Options) Socket {
+        return .{ .io = io, .stream = stream, .options = options };
+    }
+
+    /// Performs one low-level read. One read may be active at a time; one read
+    /// and one write may run concurrently.
+    pub fn read(self: *Socket, data: [][]u8) ReadError!usize {
+        self.beginOperation(.read) catch |err| switch (err) {
+            error.ConcurrentWrite => unreachable,
+            error.Closed => return error.Closed,
+            error.ConcurrentRead => return error.ConcurrentRead,
+            error.Canceled => return error.Canceled,
+        };
+        defer self.endOperation(.read);
+
+        const result = self.io.operateTimeout(.{ .net_read = .{
+            .socket_handle = self.stream.socket.handle,
+            .data = data,
+        } }, self.options.read_timeout) catch |err| {
+            return self.normalizeReadError(err);
+        };
+        const read_result = result.net_read catch |err| {
+            return self.normalizeReadError(err);
+        };
+        if (self.canceled.load(.acquire)) return error.Canceled;
+        if (self.isClosing()) return error.Closed;
+        return read_result.data_len;
+    }
+
+    /// Performs one low-level write. `data` must contain at least one slice,
+    /// matching the invariant required by Zig's `net_write` operation.
+    pub fn write(
+        self: *Socket,
+        header: []const u8,
+        data: []const []const u8,
+        splat: usize,
+    ) WriteError!usize {
+        if (data.len == 0) return error.EmptyWrite;
+        try self.beginOperation(.write);
+        defer self.endOperation(.write);
+
+        const result = self.io.operateTimeout(.{ .net_write = .{
+            .socket_handle = self.stream.socket.handle,
+            .header = header,
+            .data = data,
+            .splat = splat,
+        } }, self.options.write_timeout) catch |err| {
+            return self.normalizeWriteError(err);
+        };
+        const written = result.net_write catch |err| {
+            return self.normalizeWriteError(err);
+        };
+        if (self.canceled.load(.acquire)) return error.Canceled;
+        if (self.isClosing()) return error.Closed;
+        return written;
+    }
+
+    pub fn writeBytes(self: *Socket, bytes: []const u8) WriteError!usize {
+        const data: [1][]const u8 = .{bytes};
+        return self.write(&.{}, &data, 1);
+    }
+
+    /// Requests cancellation and interrupts a currently blocked operation by
+    /// shutting down both socket directions. Repeated calls are harmless.
+    /// Cross-thread calls require an Io backend that supports concurrent
+    /// network operations; the standard Threaded and io_uring backends do.
+    pub fn cancel(self: *Socket) void {
+        if (!self.beginControl()) return;
+        defer self.endControl();
+        if (self.canceled.swap(true, .acq_rel)) return;
+        self.stream.shutdown(self.io, .both) catch {};
+    }
+
+    /// Shuts down, waits for all users, and closes the owned handle exactly
+    /// once. A racing close waits until this call has finished closing.
+    pub fn close(self: *Socket) void {
+        self.gate.lockUncancelable(self.io);
+        switch (self.state) {
+            .closed => {
+                self.gate.unlock(self.io);
+                return;
+            },
+            .closing => {
+                while (self.state != .closed) self.changed.waitUncancelable(self.io, &self.gate);
+                self.gate.unlock(self.io);
+                return;
+            },
+            .open => self.state = .closing,
+        }
+        self.gate.unlock(self.io);
+
+        // Keep a control reference so cancel() cannot race the final close.
+        self.gate.lockUncancelable(self.io);
+        self.active_controls += 1;
+        self.gate.unlock(self.io);
+        self.stream.shutdown(self.io, .both) catch {};
+        self.gate.lockUncancelable(self.io);
+        self.active_controls -= 1;
+        self.changed.broadcast(self.io);
+
+        while (self.active_operations != 0 or self.active_controls != 0) {
+            self.changed.waitUncancelable(self.io, &self.gate);
+        }
+        self.stream.close(self.io);
+        self.state = .closed;
+        self.changed.broadcast(self.io);
+        self.gate.unlock(self.io);
+    }
+
+    pub fn stateOf(self: *Socket) State {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
+        return self.state;
+    }
+
+    pub fn isCanceled(self: *const Socket) bool {
+        return self.canceled.load(.acquire);
+    }
+
+    /// Read-only coordination signal for adapters/tests. It exposes no handle.
+    pub fn isReadActive(self: *const Socket) bool {
+        return self.read_active.load(.acquire);
+    }
+
+    const Kind = enum { read, write };
+
+    fn beginOperation(self: *Socket, kind: Kind) error{ Closed, ConcurrentRead, ConcurrentWrite, Canceled }!void {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
+        if (self.state != .open) return error.Closed;
+        if (self.canceled.load(.acquire)) return error.Canceled;
+        switch (kind) {
+            .read => {
+                if (self.read_active.load(.acquire)) return error.ConcurrentRead;
+                self.read_active.store(true, .release);
+            },
+            .write => {
+                if (self.write_active.load(.acquire)) return error.ConcurrentWrite;
+                self.write_active.store(true, .release);
+            },
+        }
+        self.active_operations += 1;
+    }
+
+    fn endOperation(self: *Socket, kind: Kind) void {
+        self.gate.lockUncancelable(self.io);
+        switch (kind) {
+            .read => self.read_active.store(false, .release),
+            .write => self.write_active.store(false, .release),
+        }
+        self.active_operations -= 1;
+        self.changed.broadcast(self.io);
+        self.gate.unlock(self.io);
+    }
+
+    fn beginControl(self: *Socket) bool {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
+        if (self.state == .closed) return false;
+        self.active_controls += 1;
+        return true;
+    }
+
+    fn endControl(self: *Socket) void {
+        self.gate.lockUncancelable(self.io);
+        self.active_controls -= 1;
+        self.changed.broadcast(self.io);
+        self.gate.unlock(self.io);
+    }
+
+    fn isClosing(self: *Socket) bool {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
+        return self.state != .open;
+    }
+
+    fn normalizeReadError(
+        self: *Socket,
+        err: ReadError,
+    ) ReadError {
+        if (self.canceled.load(.acquire)) return error.Canceled;
+        if (self.isClosing()) return error.Closed;
+        return err;
+    }
+
+    fn normalizeWriteError(
+        self: *Socket,
+        err: WriteError,
+    ) WriteError {
+        if (self.canceled.load(.acquire)) return error.Canceled;
+        if (self.isClosing()) return error.Closed;
+        return err;
+    }
+};
+
+fn timeoutImmediately() std.Io.Timeout {
+    return .{ .duration = .{ .raw = .{ .nanoseconds = 0 }, .clock = .awake } };
+}
+
+fn makePair(io: std.Io) ![2]std.Io.net.Stream {
+    var address: std.Io.net.IpAddress = .{ .ip4 = .loopback(0) };
+    var listener = try address.listen(io, .{ .reuse_address = true });
+    defer listener.deinit(io);
+    const client_address: std.Io.net.IpAddress = .{ .ip4 = .loopback(listener.socket.address.getPort()) };
+    const client = try client_address.connect(io, .{ .mode = .stream });
+    const accepted = try listener.accept(io);
+    return .{ accepted, client };
+}
+
+test "socket wrapper performs local pair I/O and owns close" {
+    const io = std.testing.io;
+    const pair = try makePair(io);
+    var peer = pair[1];
+    defer peer.close(io);
+
+    var socket = Socket.init(io, pair[0], .{});
+    defer socket.close();
+
+    try std.testing.expectEqual(Socket.State.open, socket.stateOf());
+    var peer_buffer: [16]u8 = undefined;
+    var peer_writer = peer.writer(io, &peer_buffer);
+    try peer_writer.interface.writeAll("ok");
+    try peer_writer.interface.flush();
+
+    var buffer: [2]u8 = undefined;
+    var data: [1][]u8 = .{buffer[0..]};
+    try std.testing.expectEqual(@as(usize, 2), try socket.read(&data));
+    try std.testing.expectEqualStrings("ok", &buffer);
+
+    socket.close();
+    try std.testing.expectEqual(Socket.State.closed, socket.stateOf());
+}
+
+test "socket wrapper applies an immediate read deadline" {
+    const io = std.testing.io;
+    var pair = try makePair(io);
+    defer pair[1].close(io);
+
+    var socket = Socket.init(io, pair[0], .{ .read_timeout = timeoutImmediately() });
+    defer socket.close();
+    var buffer: [1]u8 = undefined;
+    var data: [1][]u8 = .{buffer[0..]};
+    try std.testing.expectError(error.Timeout, socket.read(&data));
+}
+
+test "socket cancellation interrupts a blocked local read" {
+    const io = std.testing.io;
+    var pair = try makePair(io);
+    defer pair[1].close(io);
+
+    var socket = Socket.init(io, pair[0], .{});
+    defer socket.close();
+
+    const ReadResult = struct { value: ?Socket.ReadError = null };
+    var result: ReadResult = .{};
+    const Worker = struct {
+        fn run(s: *Socket, out: *ReadResult) void {
+            var buffer: [1]u8 = undefined;
+            var data: [1][]u8 = .{buffer[0..]};
+            _ = s.read(&data) catch |err| {
+                out.value = err;
+                return;
+            };
+        }
+    };
+    var thread = try std.Thread.spawn(.{}, Worker.run, .{ &socket, &result });
+    while (!socket.isReadActive()) std.Thread.yield() catch {};
+    socket.cancel();
+    thread.join();
+    try std.testing.expectEqual(error.Canceled, result.value.?);
+    try std.testing.expect(socket.isCanceled());
+}
+
+test "socket wrapper rejects a second concurrent read" {
+    const io = std.testing.io;
+    var pair = try makePair(io);
+    defer pair[1].close(io);
+
+    var socket = Socket.init(io, pair[0], .{});
+    defer socket.close();
+    const Worker = struct {
+        fn run(s: *Socket) void {
+            var buffer: [1]u8 = undefined;
+            var data: [1][]u8 = .{buffer[0..]};
+            _ = s.read(&data) catch {};
+        }
+    };
+    var thread = try std.Thread.spawn(.{}, Worker.run, .{&socket});
+    while (!socket.isReadActive()) std.Thread.yield() catch {};
+    var buffer: [1]u8 = undefined;
+    var data: [1][]u8 = .{buffer[0..]};
+    try std.testing.expectError(error.ConcurrentRead, socket.read(&data));
+    socket.cancel();
+    thread.join();
+}
