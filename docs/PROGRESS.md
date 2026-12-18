@@ -45,3 +45,27 @@ Remote macOS/Windows CI results and throughput benchmarks are not yet verified.
 Production deployment remains blocked by connection concurrency and deadlines,
 streaming/framing coverage, load/failure testing, and
 security hardening. No library license has been selected by the owner.
+
+## Real application proof — 2026-12-18
+
+Taskboard in `examples/taskboard` is an independent package consuming the
+KokoW module through a local path dependency. An installed native executable
+serves embedded HTML/CSS/JavaScript and a bounded in-memory CRUD task API.
+
+| Command (from examples/taskboard) | Result |
+|---|---|
+| zig build test --summary all | PASS: 3/3 (store and framework dispatch) |
+| zig build test -Doptimize=ReleaseSafe --summary all | PASS: 3/3 |
+| zig build | PASS: native executable |
+| python3 smoke.py | PASS: 21/21 HTTP checks plus restart reset |
+
+Platform: Linux x86_64, Zig 0.17.1. Added the application tests to the
+existing native CI matrix; remote results are unverified. This is a real
+application slice, not a change to the P0 denominator. The app's task routes
+remain handwritten. No database or browser persistence; limits and
+production restrictions are documented in the example README.
+
+The frontend script passed `node --check src/web/app.js`. The optional browser
+test is configured in a separate Ubuntu CI job. Local execution was blocked
+by a missing Chromium binary and the browser download returning HTTP 403;
+no browser-interaction pass is claimed.

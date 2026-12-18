@@ -31,6 +31,18 @@ The example listens on loopback only. Do not expose it directly to the public
 Internet: P0 does not yet implement connection deadlines, concurrent serving,
 TLS, or rate limiting.
 
+## Actual web application example
+
+[Taskboard](examples/taskboard/) is an independent Zig package that consumes
+KokoW. The native executable serves a real UI and CRUD JSON endpoints.
+
+```sh
+cd examples/taskboard
+zig build run -- 8081
+```
+
+Open http://127.0.0.1:8081. The demo is loopback-only and resets on restart.
+
 ## Application API
 
 ```zig

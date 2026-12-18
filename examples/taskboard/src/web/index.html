@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taskboard — KokoW</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="brand"><span class="mark">K</span><span>KokoW <span class="brand-divider">/</span> Taskboard</span></div><span class="connection" id="connection" role="status">Connecting…</span></header>
+  <main>
+    <div class="intro"><div><h1>My tasks</h1><p>Keep track of what needs to get done.</p></div><span class="date" id="today"></span></div>
+    <section class="summary" aria-label="Task summary">
+      <div class="stat"><span>Total tasks</span><strong id="total">0</strong></div>
+      <div class="stat"><span>In progress</span><strong id="active">0</strong></div>
+      <div class="stat done"><span>Completed</span><strong id="completed">0</strong></div>
+    </section>
+    <section class="board" aria-label="Task list">
+      <form id="create-form">
+        <label class="sr-only" for="title">New task</label>
+        <input id="title" name="title" placeholder="What needs to be done?" maxlength="200" required autocomplete="off">
+        <button type="submit" class="primary" id="add">+ Add task</button>
+      </form>
+      <div class="toolbar"><div class="tabs" aria-label="Filter tasks">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="active" aria-pressed="false">Active</button>
+        <button type="button" data-filter="completed" aria-pressed="false">Completed</button>
+      </div><span id="shown" class="shown"></span></div>
+      <p id="error" role="alert" hidden></p>
+      <ul id="tasks" aria-label="Tasks"></ul>
+      <div id="empty" class="empty"><div class="empty-mark">✓</div><strong>No tasks yet</strong><p>Add a task to get started.</p></div>
+    </section>
+    <footer>Powered by KokoW · Native Zig HTTP server <span>In-memory demo — resets on restart</span></footer>
+  </main>
+</body>
+</html>
