@@ -1,0 +1,66 @@
+//! Engine-independent HTTP response values.
+const std = @import("std");
+const headers = @import("headers.zig");
+
+pub const Status = headers.Status;
+pub const Header = headers.Header;
+
+/// A streaming callback borrows the transport writer for one dispatch.
+/// The callback owns its context and must not retain the writer after return.
+pub const BodyStream = struct {
+    context: *anyopaque,
+    write: *const fn (*anyopaque, *std.Io.Writer) anyerror!void,
+};
+
+/// Response body and header slices are borrowed until transport serialization
+/// completes. JSON allocates a body owned by the caller, which must free it.
+pub const Response = struct {
+    status: Status = .ok,
+    content_type: []const u8 = "text/plain; charset=utf-8",
+    body: []const u8 = "",
+    headers: []const Header = &.{},
+    stream: ?BodyStream = null,
+
+    pub fn text(body: []const u8) Response {
+        return .{ .body = body };
+    }
+
+    pub fn html(body: []const u8) Response {
+        return .{ .body = body, .content_type = "text/html; charset=utf-8" };
+    }
+
+    /// The returned body is allocated with `allocator` and must be freed by
+    /// the caller after response serialization has finished.
+    pub fn json(allocator: std.mem.Allocator, value: anytype) !Response {
+        return .{
+            .content_type = "application/json",
+            .body = try std.json.Stringify.valueAlloc(allocator, value, .{}),
+        };
+    }
+
+    pub fn withStatus(self: Response, status: Status) Response {
+        var result = self;
+        result.status = status;
+        return result;
+    }
+
+    pub fn streaming(content_type: []const u8, stream: BodyStream) Response {
+        return .{ .content_type = content_type, .stream = stream };
+    }
+};
+
+test "response constructors preserve status and content type" {
+    const text = Response.text("hello").withStatus(.created);
+    try std.testing.expectEqual(Status.created, text.status);
+    try std.testing.expectEqualStrings("hello", text.body);
+    try std.testing.expectEqualStrings("text/plain; charset=utf-8", text.content_type);
+    try std.testing.expectEqualStrings("text/html; charset=utf-8", Response.html("<p>x</p>").content_type);
+}
+
+test "JSON response body has explicit allocator ownership" {
+    const allocator = std.testing.allocator;
+    const response = try Response.json(allocator, .{ .value = @as(u32, 42) });
+    defer allocator.free(response.body);
+    try std.testing.expectEqualStrings("{\"value\":42}", response.body);
+    try std.testing.expectEqualStrings("application/json", response.content_type);
+}
