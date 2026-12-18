@@ -17,13 +17,15 @@ kokow generate [zig build options]
 ```
 
 `new` refuses an existing destination and embeds versioned project templates.
-The default dependency is the pinned KokoW repository revision. When local
-codegen is required, pass `--framework-path PATH`; the CLI writes a portable
-relative dependency path and uses that same path for the build-time generators.
+The default dependency is the pinned KokoW repository revision. Pass
+`--framework-path PATH` to develop against a local checkout. Both modes resolve
+the generators through Zig's dependency path and pin the host Koko-IDL compiler.
+The API and fullstack templates compile and test the generated health route.
 `dev` starts `zig build run`, watches Zig/IDL/JSON inputs and restarts the
 child after a change. Child processes inherit standard handles and are killed
 before restart. `build` and `test` forward extra options to Zig. `generate`
-invokes the project's generated native/OpenAPI/TypeScript build step.
+exports the IDL-derived contract, native adapter, OpenAPI and TypeScript SDK
+in `generated/`. The fullstack frontend uses the generated SDK.
 
 The CLI has no Python dependency and is not linked into native application
 runtime code.

@@ -11,6 +11,7 @@ const minimal = [_]Template{
     .{ .path = "build.zig", .contents = @embedFile("templates/project/minimal/build.zig") },
     .{ .path = "build.zig.zon", .contents = @embedFile("templates/project/minimal/build.zig.zon") },
     .{ .path = "src/main.zig", .contents = @embedFile("templates/project/minimal/src/main.zig") },
+    .{ .path = "contracts/health.idl", .contents = @embedFile("templates/project/common/health.idl") },
     .{ .path = "contracts/health.http.json", .contents = @embedFile("templates/project/common/health.http.json") },
     .{ .path = "README.md", .contents = @embedFile("templates/project/minimal/README.md") },
 };
@@ -19,6 +20,7 @@ const api = [_]Template{
     .{ .path = "build.zig", .contents = @embedFile("templates/project/api/build.zig") },
     .{ .path = "build.zig.zon", .contents = @embedFile("templates/project/api/build.zig.zon") },
     .{ .path = "src/main.zig", .contents = @embedFile("templates/project/api/src/main.zig") },
+    .{ .path = "contracts/health.idl", .contents = @embedFile("templates/project/common/health.idl") },
     .{ .path = "contracts/health.http.json", .contents = @embedFile("templates/project/common/health.http.json") },
     .{ .path = "README.md", .contents = @embedFile("templates/project/api/README.md") },
 };
@@ -27,15 +29,17 @@ const fullstack = [_]Template{
     .{ .path = "build.zig", .contents = @embedFile("templates/project/fullstack/build.zig") },
     .{ .path = "build.zig.zon", .contents = @embedFile("templates/project/fullstack/build.zig.zon") },
     .{ .path = "src/main.zig", .contents = @embedFile("templates/project/fullstack/src/main.zig") },
+    .{ .path = "generated/health.ts", .contents = @embedFile("templates/project/fullstack/generated/health.ts") },
     .{ .path = "frontend/src/client.ts", .contents = @embedFile("templates/project/fullstack/frontend/src/client.ts") },
+    .{ .path = "contracts/health.idl", .contents = @embedFile("templates/project/common/health.idl") },
     .{ .path = "contracts/health.http.json", .contents = @embedFile("templates/project/common/health.http.json") },
     .{ .path = "README.md", .contents = @embedFile("templates/project/fullstack/README.md") },
 };
 
 const ProjectCommand = enum { build_cmd, test_cmd, generate_cmd };
 const cli_version = "0.1.0-dev";
-const pinned_framework = "https://github.com/ivanUri/kokoW#eb5335dea23654bab826f528e98ae19c33da565e";
-const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulsStCADpU03UqncMIQdHYJld8enEEvsbacpFjUsx";
+const pinned_framework = "https://github.com/ivanUri/kokoW#2e1c9f477dc42ccd02bc074f29bf187f9801902e";
+const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulo0-CQC4wTH0hmsJ1tYDmIVCcrFk1keLi6LHRav1";
 
 pub fn main(init: std.process.Init) !void {
     const allocator = init.arena.allocator();
@@ -126,9 +130,7 @@ fn newProject(io: std.Io, allocator: std.mem.Allocator, args: []const []const u8
         }
         const dependency_contents = try std.mem.replaceOwned(u8, allocator, template.contents, "__KOKOW_DEPENDENCY__", dependency);
         defer allocator.free(dependency_contents);
-        const contents = try std.mem.replaceOwned(u8, allocator, dependency_contents, "__KOKOW_PATH__", normalized_framework_path orelse "..");
-        defer allocator.free(contents);
-        try file.writeStreamingAll(io, contents);
+        try file.writeStreamingAll(io, dependency_contents);
     }
     std.debug.print("Created {s} ({s} template).\n", .{ name, template_name });
 }

@@ -1,5 +1,3 @@
-# KokoW API
+# KokoW api application
 
-Routes are registered with the high-level API and run on the native KokoW
-runtime. Use `kokow dev`, `kokow test`, and `kokow build` from this directory.
-Run `kokow generate` to refresh the contract artifacts under `generated/`.
+Run `kokow build` and `kokow test` to compile and exercise the health route generated from `contracts/health.idl` and its HTTP mapping. Run `kokow generate` to export the IDL-derived contract, adapter, OpenAPI and TypeScript SDK in `generated/`. Node is a build-time tool, not a native runtime dependency.

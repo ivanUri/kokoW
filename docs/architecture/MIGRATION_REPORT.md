@@ -136,3 +136,9 @@ outside this batch.
 The contract gate now compiles and exercises an IDL fixture with GET,
 HEAD and POST on the same parameterized route. OpenAPI and TypeScript checks
 cover multi-method paths, URL encoding and unsuccessful HEAD responses.
+
+## Package-resolved scaffolding
+
+The CLI templates pin the IDL compiler, generate a typed health route and SDK,
+and export artifacts explicitly. The CLI smoke covers local and remote package
+resolution; generated artifacts are not required in the native source tree.

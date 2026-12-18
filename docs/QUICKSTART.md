@@ -19,8 +19,10 @@ Generate the starter contract artifacts with:
 ../kokoW/zig-out/bin/kokow generate
 ```
 
-This writes `generated/health.generated.zig`, `generated/health.openapi.json`
-and `generated/health.ts`.
+This writes `generated/health.contract.zig`, `generated/health.generated.zig`,
+`generated/health.openapi.json` and `generated/health.ts`. API and fullstack
+builds consume the generated Zig contract; the fullstack frontend imports
+the generated SDK. The default remote dependency also supports generation.
 
 ## First route
 

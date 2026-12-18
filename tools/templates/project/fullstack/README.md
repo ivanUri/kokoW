@@ -1,7 +1,5 @@
-# KokoW full-stack application
+# KokoW fullstack application
 
-The native API lives in `src` and the framework-agnostic TypeScript client
-example lives in `frontend/src/client.ts`.
+Run `kokow build` and `kokow test` to compile and exercise the health route generated from `contracts/health.idl` and its HTTP mapping. Run `kokow generate` to export the IDL-derived contract, adapter, OpenAPI and TypeScript SDK in `generated/`. Node is a build-time tool, not a native runtime dependency.
 
-Run `kokow generate` to produce the native adapter, OpenAPI document and
-TypeScript client under `generated/`.
+The frontend imports the generated TypeScript client; run generate before importing it.

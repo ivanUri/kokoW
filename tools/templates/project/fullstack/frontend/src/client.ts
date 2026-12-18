@@ -1,7 +1,6 @@
-export type Health = { status: string; frontend: string };
+import { HealthServiceClient } from "../../generated/health.ts";
+export type { HealthOutput as Health } from "../../generated/health.ts";
 
-export async function health(baseUrl = "http://127.0.0.1:8080"): Promise<Health> {
-  const response = await fetch(`${baseUrl}/health`);
-  if (!response.ok) throw new Error(`health request failed: ${response.status}`);
-  return (await response.json()) as Health;
+export function health(baseUrl = "http://127.0.0.1:8080") {
+  return new HealthServiceClient({ baseUrl }).health();
 }

@@ -645,3 +645,24 @@ evidence for tracked minimal/taskboard source (not promoted to VERIFIED).
 - node tools/codegen/check.ts, node tools/codegen/client-check.ts,
   node scripts/architecture.ts, node scripts/progress.ts: PASS.
 - Native Windows/macOS and complete remote CI remain to be verified.
+
+## Package-resolved CLI and generated client smoke
+
+Linux x86_64, Zig 0.17.1, Node 24.24.0. The default scaffold pin now
+uses the corrected framework tree at 2e1c9f477dc42ccd02bc074f29bf187f9801902e.
+The exact package hash was computed with zig fetch against an archive
+of that tree. Remote-mode testing used the hash-verified package cache
+because Zig's direct Git transport was unavailable in this workspace.
+
+- zig build fmt, zig build: PASS.
+- zig build test --summary all: PASS, 106/106.
+- zig build test -Doptimize=ReleaseSafe --summary all: PASS, 106/106.
+- zig build -Dwith-idl=true idl-check --summary all: PASS, 2/2.
+- node scripts/smoke.ts: PASS, 7/7 loopback HTTP checks.
+- node scripts/cli-smoke.ts: PASS, minimal/API/fullstack local and fullstack
+  remote package mode, generate/build/test; both fullstack projects invoke
+  the generated SDK against a running native HTTP server.
+- Node codegen, client compatibility, architecture and progress checks: PASS.
+- Native Windows/macOS and clean remote fetching remain CI verification.
+Full PostgreSQL/SDK CRUD and comparative production-load benchmarking remain
+separate acceptance work; this batch does not claim those gates are complete.

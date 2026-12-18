@@ -373,7 +373,7 @@
       "module_id": "scripts",
       "path": "scripts",
       "responsibility": "repository validation, smoke and progress automation",
-      "public_api": ["architecture.ts", "progress.ts", "smoke.ts", "loopback.ts"],
+      "public_api": ["architecture.ts", "progress.ts", "smoke.ts", "loopback.ts", "cli-smoke.ts"],
       "allowed_dependencies": ["core", "runtime", "http", "examples"],
       "implementation_status": "partial",
       "test_status": "verified",

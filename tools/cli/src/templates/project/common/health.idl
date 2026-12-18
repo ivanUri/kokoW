@@ -1,0 +1,7 @@
+dictionary HealthInput {};
+dictionary HealthOutput {
+    required DOMString status;
+};
+interface HealthService {
+    HealthOutput health(optional HealthInput input = {});
+};

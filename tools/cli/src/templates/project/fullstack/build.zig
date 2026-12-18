@@ -4,11 +4,38 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const kokow = b.dependency("kokow", .{ .target = target, .optimize = optimize });
+    const idl = b.dependency("koko_idl", .{ .target = b.graph.host, .optimize = .Debug });
+    const compiler = idl.artifact("koko-idl");
+    const generate_idl = b.addRunArtifact(compiler);
+    generate_idl.addArg("generate");
+    generate_idl.addFileArg(b.path("contracts/health.idl"));
+    const contract_file = generate_idl.addOutputFileArg("health.contract.zig");
+    const contract = b.createModule(.{ .root_source_file = contract_file, .target = target, .optimize = optimize });
+
+    const generate_native = b.addSystemCommand(&.{"node"});
+    generate_native.addFileArg(kokow.path("tools/codegen/http-mapping.ts"));
+    generate_native.addArg("--input");
+    generate_native.addFileArg(b.path("contracts/health.http.json"));
+    generate_native.addArg("--output");
+    const mapping_file = generate_native.addOutputFileArg("health.generated.zig");
+    const mapping = b.createModule(.{
+        .root_source_file = mapping_file,
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "kokow", .module = kokow.module("kokow") },
+            .{ .name = "contract", .module = contract },
+        },
+    });
     const app = b.addExecutable(.{ .name = "fullstack", .root_module = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{.{ .name = "kokow", .module = kokow.module("kokow") }},
+        .imports = &.{
+            .{ .name = "kokow", .module = kokow.module("kokow") },
+            .{ .name = "contract", .module = contract },
+            .{ .name = "mapping", .module = mapping },
+        },
     }) });
     b.installArtifact(app);
     const run = b.addRunArtifact(app);
@@ -17,18 +44,18 @@ pub fn build(b: *std.Build) void {
     const tests = b.addTest(.{ .root_module = app.root_module });
     const run_tests = b.addRunArtifact(tests);
     b.step("test", "Run application tests").dependOn(&run_tests.step);
-    const generate_native = b.addSystemCommand(&.{ "node", "__KOKOW_PATH__/tools/codegen/http-mapping.ts" });
-    generate_native.addArg("--input");
-    generate_native.addArg("contracts/health.http.json");
-    generate_native.addArg("--output");
-    generate_native.addArg("generated/health.generated.zig");
-    const generate_client = b.addSystemCommand(&.{ "node", "__KOKOW_PATH__/tools/codegen/openapi-client.ts" });
-    generate_client.step.dependOn(&generate_native.step);
+    const generate_client = b.addSystemCommand(&.{"node"});
+    generate_client.addFileArg(kokow.path("tools/codegen/openapi-client.ts"));
     generate_client.addArg("--input");
-    generate_client.addArg("contracts/health.http.json");
+    generate_client.addFileArg(b.path("contracts/health.http.json"));
     generate_client.addArg("--openapi");
-    generate_client.addArg("generated/health.openapi.json");
+    const openapi_file = generate_client.addOutputFileArg("health.openapi.json");
     generate_client.addArg("--client");
-    generate_client.addArg("generated/health.ts");
-    b.step("generate", "Generate contracts and clients").dependOn(&generate_client.step);
+    const client_file = generate_client.addOutputFileArg("health.ts");
+    const publish = b.addUpdateSourceFiles();
+    publish.addCopyFileToSource(contract_file, "generated/health.contract.zig");
+    publish.addCopyFileToSource(mapping_file, "generated/health.generated.zig");
+    publish.addCopyFileToSource(openapi_file, "generated/health.openapi.json");
+    publish.addCopyFileToSource(client_file, "generated/health.ts");
+    b.step("generate", "Generate contracts and clients").dependOn(&publish.step);
 }

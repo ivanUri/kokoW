@@ -173,3 +173,7 @@ exits nonzero if a future change adds implementation to the old shape.
 The contract subsystem merges transport-owned path/query fields with JSON
 before decoding the generated IDL input; it rejects body collisions and
 does not own IDL type semantics. See ADR-0018.
+
+CLI templates resolve codegen scripts from the framework dependency (rather
+than the worktree location). API/fullstack template routes consume generated
+IDL output; the generated SDK lives outside native runtime. See ADR-0019.
