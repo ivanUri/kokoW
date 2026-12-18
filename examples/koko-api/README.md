@@ -51,6 +51,25 @@ zig build run -- 8090
 The process runs migrations on startup. It creates `kokow_schema_migrations`
 and `kokow_items` in the selected database.
 
+## Performance API
+
+The `/bench/*` routes are deterministic workloads for measuring KokoW's native
+HTTP path rather than business CRUD:
+
+- `GET /bench/plain` — static zero-copy plaintext response.
+- `GET /bench/json` — small JSON serialization and response allocation.
+- `GET /bench/cpu/1000` — bounded native CPU/hash work.
+- `GET /bench/bulk/100` — bounded allocation and bulk JSON serialization.
+- `GET /bench/database` — PostgreSQL connection-pool round-trip.
+
+From the repository root, run the reproducible harness after a ReleaseFast
+build:
+
+```sh
+zig build -Doptimize=ReleaseFast
+node benchmarks/koko-api.ts --iterations 1000 --concurrency 32 --warmup 200
+```
+
 ## Curl API
 
 ```sh

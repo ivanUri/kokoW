@@ -31,6 +31,7 @@ through `runtime.Dispatcher`.
 | Command | Result |
 |---|---|
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
 | `zig build test --summary all` | PASS: 48 framework + 3 integration tests |
 | `zig build fmt` | PASS |
 | `zig build -Doptimize=ReleaseSafe test --summary all` | PASS |
@@ -210,6 +211,20 @@ the process environment first, fills missing values from an optional bounded
 | `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 98/98 tests |
 | `examples/koko-api: zig build test -Doptimize=ReleaseSafe --summary all` | PASS: dotenv/config tests included |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
+## Native performance API batch - 2026-12-19
+
+Added deterministic `/bench/*` routes to `examples/koko-api` and a native-server
+benchmark harness at `benchmarks/koko-api.ts`. The default baseline measures
+static plaintext, JSON serialization, bounded CPU work and bulk JSON response;
+the PostgreSQL round-trip remains a separate endpoint because dependency
+latency is host-sensitive.
+
+| Command | Result |
+|---|---|
+| `zig build -Doptimize=ReleaseFast` in `examples/koko-api` | PASS |
+| `node benchmarks/koko-api.ts --iterations 100 --concurrency 32 --warmup 10` | PASS: 4 workloads, local Windows x64 run |
+| Baseline sample | 2.47k req/s plaintext, 2.56k JSON, 3.26k CPU, 3.14k bulk; p95 8.25–10.66 ms |
 
 ## Trace propagation and runtime metrics batch - 2026-12-19
 

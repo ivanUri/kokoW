@@ -7,6 +7,7 @@ import { join } from "node:path";
 
 export type Reply = { status: number; headers: IncomingHttpHeaders; body: string };
 export type Call = (method: string, path: string, body?: string, headers?: OutgoingHttpHeaders) => Promise<Reply>;
+export type ServerOptions = { cwd?: string; quiet?: boolean };
 
 export function executable(project: string, name: string): string {
   return join(project, "zig-out", "bin", name + (process.platform === "win32" ? ".exe" : ""));
@@ -53,13 +54,16 @@ function call(port: number): Call {
   });
 }
 
-export async function withServer<T>(binary: string, run: (request: Call, port: number) => Promise<T>): Promise<T> {
+export async function withServer<T>(binary: string, run: (request: Call, port: number) => Promise<T>, options: ServerOptions = {}): Promise<T> {
   const port = await freePort();
   const request = call(port);
   let failed: Error | undefined;
-  const child = spawn(binary, [String(port)], { stdio: ["ignore", "ignore", "pipe"] });
+  const child = spawn(binary, [String(port)], {
+    stdio: options.quiet ? "ignore" : ["ignore", "ignore", "pipe"],
+    cwd: options.cwd,
+  });
   let stderr = "";
-  child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8192); });
+  child.stderr?.setEncoding("utf8").on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8192); });
   let closed = false;
   const exit = new Promise<void>(resolve => {
     child.once("error", error => { failed = error; });
