@@ -409,7 +409,13 @@ fn runConnection(raw: *anyopaque) void {
                 if (hooks.metrics) |metrics| metrics.recordTimeout();
             }
         }
-        std.log.debug("HTTP connection ended: {s}", .{@errorName(err)});
+        if (reader.last_error) |read_err| {
+            std.log.debug("HTTP connection ended: {s} (socket read: {s})", .{ @errorName(err), @errorName(read_err) });
+        } else if (writer.last_error) |write_err| {
+            std.log.debug("HTTP connection ended: {s} (socket write: {s})", .{ @errorName(err), @errorName(write_err) });
+        } else {
+            std.log.debug("HTTP connection ended: {s}", .{@errorName(err)});
+        }
     };
 }
 

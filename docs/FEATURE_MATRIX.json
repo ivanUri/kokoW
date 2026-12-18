@@ -182,7 +182,21 @@
       "acceptance_criteria": "Applications can install a database as a typed service, start/stop it with Runtime, acquire bounded leases, execute/query typed values, run transactions and apply ordered idempotent migrations with stable framework errors",
       "evidence": ["src/integrations/database.zig", "src/integrations/root.zig", "src/root.zig", "docs/DATABASE.md", "docs/architecture/adr/0013-vendor-neutral-database-engine.md"],
       "platform": "Windows x64, Zig 0.17.1",
-      "blocker": "Concrete PostgreSQL/MySQL/SQLite/Mongo drivers, retry budgets, backup and recovery tooling remain optional application integrations",
+      "blocker": "MySQL/SQLite/Mongo drivers, retry budgets, backup and recovery tooling remain optional application integrations",
+      "commit": null
+    },
+    {
+      "id": "A3-DATA-002",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "PostgreSQL libpq driver and curl CRUD API example",
+      "dependencies": ["A3-DATA-001", "A1-CORE-001", "A2-RUNTIME-003"],
+      "public_api": "integrations.postgres.Postgres, examples/database-api",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "A PostgreSQL libpq driver links through Zig translate-c, runs ordered migrations and exposes health/list/create/get/delete HTTP endpoints through a bounded KokoW Runtime",
+      "evidence": ["src/integrations/postgres.zig", "examples/database-api/build.zig", "examples/database-api/src/main.zig", "examples/database-api/README.md"],
+      "platform": "Windows x64, PostgreSQL 15 libpq, Zig 0.17.1",
+      "blocker": "TLS, secret rotation, retry budget, non-PostgreSQL drivers and backup/recovery remain production work",
       "commit": null
     },
     {

@@ -117,7 +117,7 @@ deployment gates that still require implementation.
 | Static/parameterized/wildcard routes, safe path normalization, bounded query parsing, compiled route ordering, named reverse generation, precedence and method matching | Dynamic route registry and richer query decoding |
 | Middleware pipeline, route groups, error mapping, fail-closed auth and bounded rate-limit gates | Concrete credential provider, sessions and CSRF |
 | Typed JSON inputs and outputs, generated HTTP bindings and OpenAPI/TypeScript client | Frontend framework integration |
-| Vendor-neutral database pool, typed values/results, transactions, migrations and lifecycle DI | Concrete PostgreSQL/MySQL/SQLite/Mongo drivers, backup/recovery and retry policy |
+| Vendor-neutral database pool, PostgreSQL libpq adapter, typed values/results, transactions, migrations, lifecycle DI and curl API example | MySQL/SQLite/Mongo drivers, backup/recovery and retry policy |
 | Bounded HTTP/1 head/body, chunked body, streaming response and optional WebSocket protocol adapter | HTTP/2, native upgrade I/O, TLS |
 | HEAD fallback, 404/405 and Allow | Static assets, multipart and file streaming |
 | Loopback demo, wire tests, request/trace instrumentation, health probes, CI and benchmark baseline | Production hardening and enforced performance SLA |

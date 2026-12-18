@@ -114,3 +114,10 @@ router. Safe path normalization and compiled route ordering are specified in
 KokoW now owns the database pool, lease, transaction, result, migration and
 lifecycle/DI contracts while an application-owned `Driver` owns the concrete
 database protocol and authentication. See [ADR-0013](adr/0013-vendor-neutral-database-engine.md).
+
+## ADR-017 - Optional PostgreSQL libpq adapter
+
+The first concrete database adapter lives under `src/integrations/postgres.zig`
+and is consumed by `examples/database-api`. It links the installed PostgreSQL
+`libpq` through Zig 0.17 `translate-c`; it does not enter the default KokoW
+build. See [ADR-0014](adr/0014-postgres-libpq-adapter.md).

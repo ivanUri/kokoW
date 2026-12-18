@@ -131,6 +131,8 @@ pub fn build(b: *std.Build) !void {
             "tests/security/boundaries.zig",
             "tests/fuzz/http_targets.zig",
             "examples/server.zig",
+            "examples/database-api/build.zig",
+            "examples/database-api/src/main.zig",
             "examples/contracts/echo_test.zig",
             "build.zig",
             "build.zig.zon",

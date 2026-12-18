@@ -66,8 +66,10 @@ expired credential, replay, oversized input và abuse burst.
 - [x] Storage interface có bounded connection pool, transaction, acquire
   timeout/cancellation và migration contract; query timeout/retry policy vẫn do
   concrete driver/application cung cấp.
-- [ ] Ít nhất một adapter database thực tế; có migration/versioning và backup
-  recovery procedure.
+- [x] PostgreSQL `libpq` adapter thực tế, migration/versioning và curl API
+  example đã có; live credentialed smoke local đã chạy pass.
+- [ ] Backup/recovery procedure, secret rotation và production database restore
+  drill.
 - [ ] Idempotency policy cho mutation endpoint và xử lý duplicate request.
 - [ ] Error taxonomy không làm lộ stack trace, SQL, secret hoặc internal path.
 - [x] Framework configuration có startup validation và safe defaults cho các

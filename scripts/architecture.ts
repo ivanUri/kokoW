@@ -124,7 +124,7 @@ if (!isFile(matrixPath)) {
   const walk = (directory: string): void => {
     if (!isDirectory(directory)) return;
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if ([".git", ".zig-cache", "zig-out", "node_modules"].includes(entry.name)) continue;
+      if ([".git", ".zig-cache", "zig-out", "zig-pkg", "node_modules"].includes(entry.name)) continue;
       const child = join(directory, entry.name);
       if (entry.isDirectory()) walk(child);
       else if ([".zig", ".ts", ".js"].includes(extname(entry.name))) sourceFiles.push(child);

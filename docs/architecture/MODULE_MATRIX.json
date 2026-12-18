@@ -186,8 +186,8 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Integrations remain optional leaves and cannot become core dependencies"],
-      "actual_evidence": ["src/integrations/adapter.zig", "src/integrations/database.zig", "src/integrations/root.zig", "docs/DATABASE.md", "docs/architecture/adr/0013-vendor-neutral-database-engine.md"],
-      "blockers": ["Concrete PostgreSQL/MySQL/SQLite/Mongo drivers, retry budgets, backup and recovery tooling remain optional application integrations"]
+      "actual_evidence": ["src/integrations/adapter.zig", "src/integrations/database.zig", "src/integrations/postgres.zig", "src/integrations/root.zig", "examples/database-api", "docs/DATABASE.md", "docs/architecture/adr/0013-vendor-neutral-database-engine.md", "docs/architecture/adr/0014-postgres-libpq-adapter.md"],
+      "blockers": ["MySQL/SQLite/Mongo drivers, retry budgets, backup and recovery tooling remain application integrations"]
     },
     {
       "module_id": "testing",
@@ -270,7 +270,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Examples consume public KokoW APIs and keep business logic outside framework modules"],
-      "actual_evidence": ["examples/minimal", "examples/taskboard", "examples/contracts"],
+      "actual_evidence": ["examples/minimal", "examples/taskboard", "examples/contracts", "examples/database-api"],
       "blockers": []
     },
     {

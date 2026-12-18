@@ -43,6 +43,9 @@
 - Added the vendor-neutral database engine: driver callbacks, bounded pool
   leases, query/result ownership, transactions, migrations and typed-service /
   lifecycle installation through `Database.install(&builder)`.
+- Added the optional PostgreSQL `libpq` driver and `examples/database-api` with
+  migration-backed CRUD endpoints for `curl`; local credentialed migration and
+  CRUD smoke passed.
 
 ## Next safe batch
 
@@ -61,8 +64,8 @@
   application-owned.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
-- Query percent-decoding, dynamic route registration, concrete vendor database
-  drivers, TLS, backup/recovery and storage-specific retry policy remain
+- Query percent-decoding, dynamic route registration, non-PostgreSQL vendor
+  database drivers, TLS, backup/recovery and storage-specific retry policy remain
   deferred by design. The compiled route index is ordered by route specificity;
   it is not a mutable dynamic trie.
 
