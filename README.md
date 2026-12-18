@@ -9,6 +9,10 @@ small runtime primitives with build-time contracts from [Koko IDL](https://githu
 This is the initial development foundation (0.1.0-dev), not a production server.
 The default build has no third-party runtime dependencies.
 
+See [docs/QUICKSTART.md](docs/QUICKSTART.md) for the high-level application
+facade and [docs/CLI.md](docs/CLI.md) for `kokow new`, `dev`, `build`, `test`
+and `generate`.
+
 ## Quick start
 
 Install Zig **0.17.1**, the toolchain used by the Koko ecosystem.
@@ -33,15 +37,11 @@ provider are still outside the verified framework scope.
 
 ## Actual web application example
 
-[Taskboard](examples/taskboard/) is an independent Zig package that consumes
-KokoW. The native executable serves an embedded TypeScript-built UI and real
-CRUD JSON endpoints. Node.js 24 is required for the demo build and tooling,
-not for running the compiled executable.
-
-```sh
-cd examples/taskboard
-zig build run -- 8081
-```
+`examples/koko-api` is the active PostgreSQL-backed API example. It includes
+bounded native benchmark routes and the contract-first proof under
+`examples/koko-api/contracts`. The previous Taskboard tree is currently a
+pre-existing uncommitted deletion and is not claimed as verified in this
+working tree.
 
 Open http://127.0.0.1:8081. The demo is loopback-only and resets on restart.
 
@@ -87,13 +87,13 @@ zig build -Dwith-idl=true idl-check
 ```
 
 The opt-in gate uses an immutable pinned compiler revision, validates
-`examples/contracts/echo.idl`, generates Zig declarations, compiles a native
+`examples/koko-api/contracts/echo.idl`, generates Zig declarations, compiles a native
 implementation against the generated function signature, and tests the generated
 input/output types through real HTTP message dispatch. The framework's default
 runtime does not depend on the compiler.
 
 HTTP mapping is deliberately separate from WebIDL. Version-1 mapping metadata
-in `examples/contracts/echo.http.json` specifies the route, status and JSON
+in `examples/koko-api/contracts/echo.http.json` specifies the route, status and JSON
 projection; `idl-check` generates typed native route adapters around the
 generated Koko IDL service signatures. The same mapping generates deterministic
 OpenAPI and TypeScript client artifacts under `packages/client-ts`; frontend

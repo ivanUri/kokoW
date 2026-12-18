@@ -23,6 +23,17 @@ pub fn build(b: *std.Build) !void {
     run.addPassthruArgs();
     b.step("run", "Run the loopback demonstration server").dependOn(&run.step);
 
+    const cli = b.addExecutable(.{
+        .name = "kokow",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/cli/src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    b.installArtifact(cli);
+    b.step("cli", "Build the KokoW developer CLI").dependOn(&cli.step);
+
     const tests = b.addTest(.{ .root_module = mod });
     const run_tests = b.addRunArtifact(tests);
     const integration_tests = b.addTest(.{
@@ -58,12 +69,12 @@ pub fn build(b: *std.Build) !void {
         const compiler = idl.artifact("koko-idl");
         const validate = b.addRunArtifact(compiler);
         validate.addArg("check");
-        validate.addFileArg(b.path("examples/contracts/echo.idl"));
+        validate.addFileArg(b.path("examples/koko-api/contracts/echo.idl"));
 
         const generate = b.addRunArtifact(compiler);
         generate.step.dependOn(&validate.step);
         generate.addArg("generate");
-        generate.addFileArg(b.path("examples/contracts/echo.idl"));
+        generate.addFileArg(b.path("examples/koko-api/contracts/echo.idl"));
         const generated_file = generate.addOutputFileArg("echo.generated.zig");
         const generated = b.createModule(.{
             .root_source_file = generated_file,
@@ -77,7 +88,7 @@ pub fn build(b: *std.Build) !void {
         });
         const mapping_generate = b.addSystemCommand(&.{ "node", "tools/codegen/http-mapping.ts" });
         mapping_generate.addArg("--input");
-        mapping_generate.addFileArg(b.path("examples/contracts/echo.http.json"));
+        mapping_generate.addFileArg(b.path("examples/koko-api/contracts/echo.http.json"));
         mapping_generate.addArg("--output");
         const generated_mapping_file = mapping_generate.addOutputFileArg("echo.http.generated.zig");
         mapping_generate.step.dependOn(&validate.step);
@@ -92,7 +103,7 @@ pub fn build(b: *std.Build) !void {
         });
         const contract_test = b.addTest(.{
             .root_module = b.createModule(.{
-                .root_source_file = b.path("examples/contracts/echo_test.zig"),
+                .root_source_file = b.path("examples/koko-api/contracts/echo_test.zig"),
                 .target = b.graph.host,
                 .optimize = .Debug,
                 .imports = &.{
@@ -133,7 +144,8 @@ pub fn build(b: *std.Build) !void {
             "examples/server.zig",
             "examples/koko-api/build.zig",
             "examples/koko-api/src",
-            "examples/contracts/echo_test.zig",
+            "examples/koko-api/contracts/echo_test.zig",
+            "tools/cli/src",
             "build.zig",
             "build.zig.zon",
         }),
