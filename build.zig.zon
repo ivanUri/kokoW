@@ -1,0 +1,14 @@
+.{
+    .name = .kokow,
+    .version = "0.1.0-dev",
+    .fingerprint = 0x2303e122962e4d9c,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .koko_idl = .{
+            .url = "git+https://github.com/ivanUri/koko-idl#1a238faf5827dce34d6dbd7dffa839b1c3ff459f",
+            .hash = "koko_idl-0.1.0-En5AspfYGACxE2STKC5ipd7KqubUTjt_e2nJVpsLFV4o",
+            .lazy = true,
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "examples", "docs", "scripts", "README.md", "AGENTS.md" },
+}

@@ -1,0 +1,11 @@
+// Koko IDL supplies data shapes and operation signatures.
+// HTTP method/path are framework metadata, not standard WebIDL semantics.
+dictionary EchoInput {
+    required DOMString message;
+};
+dictionary EchoOutput {
+    required DOMString message;
+};
+interface EchoService {
+    EchoOutput echo(EchoInput input);
+};

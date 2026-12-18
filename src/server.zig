@@ -1,0 +1,196 @@
+//! Initial HTTP/1 transport adapter. One request per connection, bounded
+//! headers/body, sequential serving. The dispatch engine does not depend on it.
+const std = @import("std");
+const http = @import("http.zig");
+const App = @import("app.zig").App;
+
+pub const header_buffer_bytes = 16 * 1024;
+pub const max_headers = 64;
+pub const max_response_headers = 32;
+
+pub const Options = struct {
+    max_body_bytes: usize = 1024 * 1024,
+    /// A bounded accept count is useful for embedders and smoke tests.
+    max_connections: ?usize = null,
+};
+
+fn reservedHeader(name: []const u8) bool {
+    for ([_][]const u8{ "content-length", "transfer-encoding", "connection", "content-type", "trailer", "upgrade" }) |reserved| {
+        if (std.ascii.eqlIgnoreCase(name, reserved)) return true;
+    }
+    return false;
+}
+
+fn writeResponse(req: *std.http.Server.Request, response: http.Response) !void {
+    var headers: [max_response_headers + 1]http.Header = undefined;
+    const code = @backingInt(response.status);
+    if (response.headers.len > max_response_headers or !http.isHeaderValue(response.content_type) or
+        code < 200 or code > 599) return writeError(req, .internal_server_error, "Internal server error");
+    headers[0] = .{ .name = "content-type", .value = response.content_type };
+    for (response.headers, 0..) |header, i| {
+        if (!http.isToken(header.name) or !http.isHeaderValue(header.value) or reservedHeader(header.name))
+            return writeError(req, .internal_server_error, "Internal server error");
+        headers[i + 1] = header;
+    }
+    const no_body = code == 204 or code == 205 or code == 304;
+    try req.respond(if (no_body) "" else response.body, .{
+        .status = response.status,
+        .version = req.head.version,
+        .keep_alive = false,
+        .extra_headers = headers[0 .. response.headers.len + 1],
+        // 204/304 must not emit a fabricated Content-Length.
+        .transfer_encoding = if (code == 204 or code == 304) .none else null,
+    });
+}
+
+fn writeError(req: *std.http.Server.Request, status: http.Status, message: []const u8) !void {
+    // Reject the request without acknowledging Expect or consuming a body.
+    req.head.expect = null;
+    try req.respond(message, .{
+        .status = status,
+        .version = req.head.version,
+        .keep_alive = false,
+        .extra_headers = &.{.{ .name = "content-type", .value = "text/plain; charset=utf-8" }},
+    });
+}
+
+/// Handles a single HTTP/1 message. Also supports in-memory wire-level tests.
+/// No reuse of the connection is permitted, including after an error.
+pub fn handleOne(app: App, allocator: std.mem.Allocator, input: *std.Io.Reader, output: *std.Io.Writer, options: Options) !void {
+    var transport = std.http.Server.init(input, output);
+    var req = try transport.receiveHead();
+
+    var arena = std.heap.ArenaAllocator.init(allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    if (req.head.method == .CONNECT or req.head.method == .TRACE)
+        return writeError(&req, .not_implemented, "Unsupported method");
+    const declared = req.head.content_length orelse 0;
+    if (declared > options.max_body_bytes) return writeError(&req, .payload_too_large, "Request body too large");
+    if (req.head.transfer_encoding != .none) {
+        if (req.head.content_length != null) return writeError(&req, .bad_request, "Ambiguous framing");
+        return writeError(&req, .not_implemented, "Transfer encoding unsupported");
+    }
+    if (req.head.transfer_compression != .identity) return writeError(&req, .unsupported_media_type, "Content encoding unsupported");
+    if (req.head.expect) |expect| {
+        if (declared == 0 or !std.ascii.eqlIgnoreCase(expect, "100-continue"))
+            return writeError(&req, .expectation_failed, "Unsupported expectation");
+        // Normalize the accepted token for std.http's exact comparison.
+        req.head.expect = "100-continue";
+    }
+    if (declared > 0 and !req.head.method.requestHasBody())
+        return writeError(&req, .bad_request, "Body unsupported for method");
+
+    // Copy every borrowed header and target before readerExpectContinue
+    // invalidates the head buffer. Never pass pointers into the transport
+    // buffer to application handlers after starting a body read.
+    const target = try a.dupe(u8, req.head.target);
+    var headers: std.ArrayList(http.Header) = .empty;
+    var host_count: usize = 0;
+    var cursor = req.iterateHeaders();
+    while (cursor.next()) |header| {
+        if (headers.items.len == max_headers) return writeError(&req, .request_header_fields_too_large, "Too many headers");
+        if (!http.isToken(header.name) or !http.isHeaderValue(header.value))
+            return writeError(&req, .bad_request, "Invalid header");
+        if (std.ascii.eqlIgnoreCase(header.name, "host")) {
+            host_count += 1;
+            if (host_count > 1 or header.value.len == 0) return writeError(&req, .bad_request, "Invalid host");
+        }
+        if (std.ascii.eqlIgnoreCase(header.name, "transfer-encoding")) {
+            return writeError(&req, if (req.head.content_length != null) .bad_request else .not_implemented, "Transfer encoding unsupported");
+        }
+        if (std.ascii.eqlIgnoreCase(header.name, "upgrade")) return writeError(&req, .not_implemented, "Upgrade unsupported");
+        try headers.append(a, .{
+            .name = try a.dupe(u8, header.name),
+            .value = try a.dupe(u8, header.value),
+        });
+    }
+    if (req.head.version == .@"HTTP/1.1" and host_count != 1)
+        return writeError(&req, .bad_request, "Host required");
+
+    var request = http.Request.init(req.head.method, target, headers.items, "") catch
+        return writeError(&req, .bad_request, "Invalid request target");
+
+    if (declared > 0) {
+        const body = try a.alloc(u8, @intCast(declared));
+        var buffer: [4096]u8 = undefined;
+        const reader = try req.readerExpectContinue(&buffer);
+        reader.readSliceAll(body) catch return writeError(&req, .bad_request, "Incomplete request body");
+        request.body = body;
+    }
+    return writeResponse(&req, app.handle(a, request));
+}
+
+/// Simple blocking loopback-ready server. The caller chooses the bind address.
+/// P0 intentionally has no concurrency, timeouts, TLS or keep-alive.
+pub fn serve(io: std.Io, allocator: std.mem.Allocator, address: std.Io.net.IpAddress, app: App, options: Options) !void {
+    var listener = try address.listen(io, .{ .reuse_address = true });
+    defer listener.deinit(io);
+    var accepted: usize = 0;
+    while (options.max_connections == null or accepted < options.max_connections.?) {
+        const connection = try listener.accept(io);
+        accepted += 1;
+        {
+            defer connection.close(io);
+            var read_buffer: [header_buffer_bytes]u8 = undefined;
+            var write_buffer: [4096]u8 = undefined;
+            var reader = connection.reader(io, &read_buffer);
+            var writer = connection.writer(io, &write_buffer);
+            // A bad or disconnected client must not terminate the listener.
+            handleOne(app, allocator, &reader.interface, &writer.interface, options) catch |err| {
+                std.log.debug("HTTP connection ended: {s}", .{@errorName(err)});
+            };
+        }
+    }
+}
+
+fn echo(ctx: *@import("app.zig").Context) !http.Response {
+    return .{
+        .body = ctx.request.body,
+        .headers = &.{.{ .name = "x-echo", .value = "yes" }},
+    };
+}
+fn hello(_: *@import("app.zig").Context) !http.Response {
+    return http.Response.text("hello");
+}
+fn invalid(_: *@import("app.zig").Context) !http.Response {
+    return .{ .body = "unsafe", .headers = &.{.{ .name = "x-invalid", .value = "injected\r\nX-Bad: yes" }} };
+}
+
+fn testWire(raw: []const u8, options: Options, expected: []const []const u8, absent: ?[]const u8) !void {
+    const app = try App.init(&.{
+        .{ .method = .GET, .pattern = "/", .handler = hello },
+        .{ .method = .POST, .pattern = "/echo", .handler = echo },
+        .{ .method = .GET, .pattern = "/invalid", .handler = invalid },
+    }, &.{});
+    var reader = std.Io.Reader.fixed(raw);
+    var writer = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer writer.deinit();
+    try handleOne(app, std.testing.allocator, &reader, &writer.writer, options);
+    const wire = writer.written();
+    for (expected) |part| {
+        if (std.mem.find(u8, wire, part) == null) {
+            std.debug.print("Expected {s} in HTTP response:\n{s}\n", .{ part, wire });
+            return error.TestUnexpectedResult;
+        }
+    }
+    if (absent) |part| try std.testing.expect(std.mem.find(u8, wire, part) == null);
+}
+
+test "HTTP wire GET HEAD and 404" {
+    try testWire("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{ "200 OK", "connection: close", "content-length: 5", "\r\n\r\nhello" }, null);
+    try testWire("HEAD / HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{ "200 OK", "content-length: 5" }, "\r\n\r\nhello");
+    try testWire("GET /missing HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{"404 Not Found"}, null);
+}
+test "HTTP wire accepts bounded body and rejects oversized or truncated body" {
+    try testWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\n\r\nABC", .{}, &.{ "200 OK", "x-echo: yes", "\r\n\r\nABC" }, null);
+    try testWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\n\r\nABC", .{ .max_body_bytes = 2 }, &.{"413"}, "ABC");
+    try testWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 5\r\n\r\nABC", .{}, &.{"400"}, "ABC");
+}
+test "HTTP wire rejects ambiguity, invalid host and unsafe response headers" {
+    try testWire("POST /echo HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", .{}, &.{"400"}, null);
+    try testWire("GET / HTTP/1.1\r\n\r\n", .{}, &.{"400"}, null);
+    try testWire("GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n", .{}, &.{"400"}, null);
+    try testWire("GET /invalid HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{"500"}, "X-Bad");
+}
