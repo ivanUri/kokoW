@@ -1,0 +1,24 @@
+{
+  "mapping_version": 1,
+  "idl": { "interface": "LookupService" },
+  "operations": [
+    {
+      "operation_id": "lookup",
+      "idl_operation": "lookup",
+      "method": "GET",
+      "path": "/users/:id",
+      "request_type": "LookupInput",
+      "response_type": "LookupOutput",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "path_params": ["id"],
+      "query_params": ["include"],
+      "native_input_fields": { "id": "id", "include": "include" },
+      "response_fields": [
+        { "name": "value", "required": true, "schema_type": "string" }
+      ]
+    }
+  ]
+}

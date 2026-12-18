@@ -86,7 +86,8 @@ pub fn build(b: *std.Build) !void {
             .target = b.graph.host,
             .optimize = .Debug,
         });
-        const mapping_generate = b.addSystemCommand(&.{ "node", "tools/codegen/http-mapping.ts" });
+        const mapping_generate = b.addSystemCommand(&.{ "node" });
+        mapping_generate.addFileArg(b.path("tools/codegen/http-mapping.ts"));
         mapping_generate.addArg("--input");
         mapping_generate.addFileArg(b.path("examples/koko-api/contracts/echo.http.json"));
         mapping_generate.addArg("--output");
@@ -146,6 +147,7 @@ pub fn build(b: *std.Build) !void {
             "examples/koko-api/src",
             "examples/koko-api/contracts/echo_test.zig",
             "tools/cli/src",
+            "tools/cli/src/templates",
             "build.zig",
             "build.zig.zon",
         }),

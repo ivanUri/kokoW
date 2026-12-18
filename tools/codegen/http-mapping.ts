@@ -16,6 +16,8 @@ type Operation = {
   request_fields: Field[];
   path_params?: string[];
   query_params?: string[];
+  /** Maps transport values into fields on the native request type. */
+  native_input_fields?: Record<string, string>;
 };
 type Mapping = {
   mapping_version: number;
@@ -69,6 +71,12 @@ function readMapping(path: string): Mapping {
       fail(`${operation.method} operation cannot declare a JSON request body: ${operation.operation_id}`);
     for (const name of [...declaredPathParams, ...(operation.query_params ?? [])])
       if (!identifier.test(name)) fail(`invalid transport parameter: ${name}`);
+    const transportParams = [...declaredPathParams, ...(operation.query_params ?? [])];
+    for (const name of transportParams) {
+      const nativeField = operation.native_input_fields?.[name];
+      if (!nativeField || !identifier.test(nativeField))
+        fail(`native_input_fields must map transport parameter ${name} to a native field`);
+    }
     const fieldNames = new Set<string>();
     for (const field of operation.request_fields) {
       if (!identifier.test(field.name)) fail(`invalid request field name: ${field.name}`);
@@ -96,9 +104,21 @@ function renderNames(names: string[]): string {
   return `&.{${names.map(name => zigString(name)).join(", ")}}`;
 }
 
+function renderTransportInput(operation: Operation): { declarations: string; assignments: string } {
+  const pathParams = operation.path_params ?? [];
+  const queryParams = operation.query_params ?? [];
+  const nativeFields = operation.native_input_fields ?? {};
+  const assignments = [...pathParams.map(name => ({ name, source: `ctx.param(${zigString(name)})`, required: true })),
+    ...queryParams.map(name => ({ name, source: `ctx.query(${zigString(name)})`, required: false }))]
+    .map(value => `                .${nativeFields[value.name]} = ${value.source} orelse ${value.required ? `return w.Response.text("missing route parameter").withStatus(.bad_request)` : `""`},`)
+    .join("\n");
+  return { declarations: assignments.length === 0 ? "" : assignments, assignments };
+}
+
 function renderAdapter(operation: Operation, index: number, interfaceName: string): string {
   const noBody = operation.method === "GET" || operation.method === "HEAD" || operation.request_fields.length === 0;
-  const input = noBody ? `            const input: contract.${operation.request_type} = .{};
+  const transport = renderTransportInput(operation);
+  const input = noBody ? `            const input: contract.${operation.request_type} = .{${transport.assignments.length === 0 ? "" : `\n${transport.assignments}\n            `}};
             const result: contract.${operation.response_type} = native(input);` : `            const parsed = w.contract.http.parseJson(
                 ctx.allocator,
                 contract.${operation.request_type},
@@ -106,7 +126,9 @@ function renderAdapter(operation: Operation, index: number, interfaceName: strin
                 mapping.operations[${index}].request_fields,
             ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
             defer parsed.deinit();
-            const result: contract.${operation.response_type} = native(parsed.value);`;
+            ${transport.assignments.length === 0 ? "const" : "var"} input = parsed.value;
+${transport.assignments.length === 0 ? "" : transport.assignments}
+            const result: contract.${operation.response_type} = native(input);`;
   const response = operation.success_status === "no_content" ? "            return .{ .status = .no_content };" : `            return (try w.Response.json(ctx.allocator, result)).withStatus(.${operation.success_status});`;
   return `pub fn endpoint_${operation.operation_id}(comptime native: contract.${interfaceName}.${operation.idl_operation}) type {
     return struct {

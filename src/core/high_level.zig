@@ -103,19 +103,32 @@ pub const Application = struct {
 
     /// Build, start, serve and shut down the canonical runtime with localhost
     /// defaults. Advanced users can call `build` and `w.server` directly.
-    pub fn run(self: *Application, init: std.process.Init) !void {
+    pub fn run(self: *Application, process_init: std.process.Init) !void {
+        return self.runWithShutdown(process_init, null);
+    }
+
+    /// Runs the application with an optional externally-owned shutdown
+    /// controller. A signal/service adapter can call `request()` from another
+    /// thread; the canonical server then stops accepting and drains queued
+    /// connections before this function returns.
+    pub fn runWithShutdown(
+        self: *Application,
+        process_init: std.process.Init,
+        shutdown: ?*runtime_server.ShutdownController,
+    ) !void {
         var runtime = try self.build();
         defer runtime.deinit() catch {};
         try runtime.start();
         defer runtime.shutdown() catch {};
 
         const address = try std.Io.net.IpAddress.parse(self.options.host, self.options.port);
-        try runtime_server.serve(
-            init.io,
-            init.gpa,
+        try runtime_server.serveWithShutdown(
+            process_init.io,
+            process_init.gpa,
             address,
             .{ .context = @ptrCast(@constCast(&runtime.app)), .dispatch = dispatch },
             runtime_server.Options.fromConfig(runtime.config),
+            shutdown,
         );
     }
 

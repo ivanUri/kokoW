@@ -56,7 +56,9 @@ pub const Operation = struct {
         for (self.path_params) |name| {
             if (!isTypeName(name)) return error.InvalidPathParameter;
             var found = false;
-            for (declared_path_params[0..declared_count]) |declared| if (std.mem.eql(u8, name, declared)) found = true;
+            for (declared_path_params[0..declared_count]) |declared| {
+                if (std.mem.eql(u8, name, declared)) found = true;
+            }
             if (!found) return error.PathParameterMismatch;
         }
         for (self.query_params) |name| if (!isTypeName(name)) return error.InvalidQueryParameter;

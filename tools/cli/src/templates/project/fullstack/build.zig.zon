@@ -1,0 +1,1 @@
+.{ .name = .fullstack, .version = "0.1.0", .fingerprint = 0x996a16b36f708192, .minimum_zig_version = "0.17.1", .dependencies = .{ .kokow = .{__KOKOW_DEPENDENCY__} }, .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated", "frontend" } }

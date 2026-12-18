@@ -1,0 +1,21 @@
+{
+  "mapping_version": 1,
+  "idl": { "interface": "HealthService" },
+  "operations": [
+    {
+      "operation_id": "health",
+      "idl_operation": "health",
+      "method": "GET",
+      "path": "/health",
+      "request_type": "HealthInput",
+      "response_type": "HealthOutput",
+      "success_status": "ok",
+      "error_status": "internal_server_error",
+      "encoding": "json",
+      "request_fields": [],
+      "response_fields": [
+        { "name": "status", "required": true, "schema_type": "string" }
+      ]
+    }
+  ]
+}

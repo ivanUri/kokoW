@@ -15,5 +15,5 @@
             .lazy = true,
         },
     },
-    .paths = .{ "build.zig", "build.zig.zon", "src", "tools", "packages", "examples/server.zig", "examples/contracts", "examples/koko-api", "tests", "benchmarks", "docs", "scripts", "README.md", "AGENTS.md", "package.json" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "tools", "packages", "examples/server.zig", "examples/koko-api", "tests", "benchmarks", "docs", "scripts", "README.md", "AGENTS.md", "package.json" },
 }

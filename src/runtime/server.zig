@@ -66,8 +66,10 @@ pub const ShutdownController = struct {
         self.requested.store(true, .release);
         self.gate.lockUncancelable(self.io);
         if (self.listener) |listener| {
-            listener.socket.close(self.io);
-            self.listener_closed = true;
+            if (!self.listener_closed) {
+                listener.socket.close(self.io);
+                self.listener_closed = true;
+            }
         }
         self.gate.unlock(self.io);
     }

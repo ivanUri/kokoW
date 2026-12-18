@@ -1,9 +1,10 @@
 .{
     .name = .api,
     .version = "0.1.0",
+    .fingerprint = 0xad05d80f5e6f7081,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
-        .kokow = .{ .path = "__KOKOW_PATH__" },
+        .kokow = .{ __KOKOW_DEPENDENCY__ },
     },
-    .paths = .{ "build.zig", "build.zig.zon", "src" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated" },
 }
