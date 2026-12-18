@@ -84,7 +84,7 @@
       "acceptance_criteria": "Accepted connections run through a bounded worker pool with explicit queue backpressure",
       "evidence": ["src/runtime/server.zig", "src/runtime/concurrent.zig", "src/runtime/socket.zig"],
       "platform": "Darwin arm64, Zig 0.17.1",
-      "blocker": "No benchmark/load gate yet; graceful listener cancellation remains deferred",
+      "blocker": "No fixed performance SLA; graceful listener cancellation remains deferred",
       "commit": null
     },
     {
@@ -140,21 +140,49 @@
       "acceptance_criteria": "Pinned compiler generates declarations used by a real native handler",
       "evidence": ["build.zig", "examples/contracts/echo.idl", "examples/contracts/echo_test.zig"],
       "platform": "macOS arm64, Zig 0.17.1",
-      "blocker": "HTTP mapping metadata is still handwritten",
+      "blocker": "HTTP mapping remains intentionally outside Koko IDL semantics",
+      "commit": null
+    },
+    {
+      "id": "A2-RUNTIME-005",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Optional post-upgrade Koko WebSocket protocol adapter",
+      "dependencies": ["A2-RUNTIME-001", "A2-RUNTIME-002"],
+      "public_api": "src/runtime/websocket.zig, zig build -Dwith-websocket=true websocket-check",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Pinned RFC 6455 nonblocking protocol state is available behind an opt-in adapter with explicit event lifetime, masking and backpressure tests",
+      "evidence": ["build.zig.zon", "build.zig", "src/runtime/websocket.zig", "docs/architecture/adr/0006-optional-websocket-transport.md"],
+      "platform": "Windows x64, Zig 0.17.1, Koko WebSocket de8e34c",
+      "blocker": "HTTP upgrade I/O, TLS, socket readiness and application authentication remain caller-owned",
       "commit": null
     },
     {
       "id": "A3-IDL-002",
-      "architecture_status": "DEFERRED",
-      "scope": "Generated HTTP bindings, OpenAPI and TypeScript SDK",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Versioned multi-operation HTTP mapping, field validation and generated native endpoint adapters",
       "dependencies": ["A3-IDL-001"],
-      "public_api": "future versioned HTTP mapping adapter",
-      "implementation_status": "DEFERRED",
-      "test_status": "MISSING",
-      "acceptance_criteria": "Generated artifacts are reproducible and drift-checked",
-      "evidence": ["docs/ROADMAP.md"],
-      "platform": null,
-      "blocker": "KokoW HTTP mapping contract is not yet versioned",
+      "public_api": "src.contract.http, tools/codegen/http-mapping.ts, generated route(native)",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Versioned mapping metadata preserves operation order, applies field rules, emits structured errors and generates typed native routes exercised through real HTTP",
+      "evidence": ["src/contract/http.zig", "examples/contracts/echo.http.json", "tools/codegen/http-mapping.ts", "tools/codegen/check.ts", "examples/contracts/echo_test.zig", "tests/contract/http_mapping.zig", "docs/architecture/adr/0002-versioned-http-mapping.md", "docs/architecture/adr/0003-contract-field-validation.md", "docs/architecture/adr/0004-multi-operation-http-mapping.md"],
+      "platform": "Windows x64, Zig 0.17.1, Node 22.23.5",
+      "blocker": null,
+      "commit": null
+    },
+    {
+      "id": "A3-IDL-003",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Deterministic OpenAPI and TypeScript client artifacts",
+      "dependencies": ["A3-IDL-002"],
+      "public_api": "openapi-client generator and @kokow/client-ts artifacts",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Generated OpenAPI and TypeScript clients are reproducible, drift-checked and compatible with mapped endpoints",
+      "evidence": ["tools/codegen/openapi-client.ts", "tools/codegen/client-check.ts", "tools/codegen/check.ts", "packages/client-ts/openapi.json", "packages/client-ts/generated/echo.ts", "packages/client-ts/index.ts", "packages/client-ts/README.md", "docs/architecture/adr/0005-openapi-typescript-artifacts.md"],
+      "platform": "Windows x64, Node 22.23.5",
+      "blocker": "Frontend integration remains a separate optional package",
       "commit": null
     },
     {
@@ -197,6 +225,20 @@
       "evidence": ["examples/minimal/", "zig build", "GET http://127.0.0.1:8082/"],
       "platform": "macOS arm64, Zig 0.17.1",
       "blocker": null,
+      "commit": null
+    },
+    {
+      "id": "A5-QUALITY-001",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Repository taxonomy tests and reproducible HTTP benchmark baseline",
+      "dependencies": ["A2-RUNTIME-003", "A2-RUNTIME-004"],
+      "public_api": "zig build test, zig build taxonomy-test, benchmarks/http.ts",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Unit, wire, security and bounded-fuzz suites run in the build; benchmark output records workload and host context",
+      "evidence": ["tests/unit/contracts.zig", "tests/conformance/http1.zig", "tests/security/boundaries.zig", "tests/fuzz/http_targets.zig", "benchmarks/http.ts", "docs/PROGRESS.md"],
+      "platform": "Windows x64, Zig 0.17.1, Node 22.23.5",
+      "blocker": "No fixed performance SLA or native fuzzing engine is claimed",
       "commit": null
     }
   ]

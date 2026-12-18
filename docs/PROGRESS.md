@@ -13,9 +13,9 @@ inventing a percentage for all possible framework capabilities.
 | BASE-06 | Loopback end-to-end | VERIFIED | scripts/smoke.ts |
 | BASE-07 | Generated Koko IDL typed route | VERIFIED | examples/contracts/echo_test.zig |
 | BASE-08 | Native platform CI | CONFIGURED | .github/workflows/ci.yml |
-| P0-09 | Deadlines, cancellation and concurrent transport | IMPLEMENTED | src/runtime/socket.zig, src/runtime/concurrent.zig and src/runtime/server.zig tests; load gate remains |
+| P0-09 | Deadlines, cancellation and concurrent transport | IMPLEMENTED | src/runtime/socket.zig, src/runtime/concurrent.zig and src/runtime/server.zig tests; no fixed load SLA |
 | P0-10 | Streaming, chunked framing and keep-alive | IMPLEMENTED | src/http/http1/root.zig and tests/integration/http_server.zig; trailers/HTTP/2 remain out of scope |
-| P0-11 | Fault, fuzz, security and load gates | MISSING | next batch |
+| P0-11 | Fault, fuzz, security and load gates | IMPLEMENTED | `zig build test`, `tests/{unit,conformance,security,fuzz}`, `benchmarks/http.ts`; benchmark baseline recorded below |
 
 A test state may be promoted to VERIFIED only with a recorded command, toolchain,
 platform and actual test result; CI configuration is not a passing CI run.
@@ -31,6 +31,38 @@ through `runtime.Dispatcher`.
 | Command | Result |
 |---|---|
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
+## OpenAPI and TypeScript artifact batch - 2026-12-18
+
+Platform: Windows x64, Zig 0.17.1, Node 22.23.5.
+
+The stable multi-operation mapping now produces committed OpenAPI 3.1 and
+TypeScript client artifacts under `packages/client-ts`. The generated client
+uses the platform fetch API and preserves the `/echo` and `/mirror` operation
+paths and methods without entering the Zig runtime.
+
+| Command | Result |
+|---|---|
+| `node tools/codegen/openapi-client.ts ...` | PASS: OpenAPI and TypeScript artifacts generated |
+| `node tools/codegen/check.ts` | PASS: deterministic output and committed-artifact drift check |
+| `node tools/codegen/client-check.ts` | PASS: both generated operations exercised with fake fetch |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: cached debug taxonomy test suite |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: cached ReleaseSafe taxonomy test suite |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: 2 generated operations, 1/1 contract test |
+
+## Optional WebSocket adapter batch - 2026-12-18
+
+Koko WebSocket is pinned at commit `de8e34c` and integrated only as an opt-in
+post-upgrade protocol adapter. KokoW/application code still owns HTTP upgrade
+I/O, sockets, TLS, deadlines, cancellation and authentication.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build -Dwith-websocket=true websocket-check --summary all` | PASS: 2/2 adapter tests |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 | `zig build test --summary all` | PASS: 48 framework + 3 integration tests |
 | `zig build fmt` | PASS |
 | `zig build -Doptimize=ReleaseSafe test --summary all` | PASS |
@@ -40,9 +72,9 @@ through `runtime.Dispatcher`.
 | Windows cross-build | PASS; native hosted runner remains CI evidence |
 
 Canonical evidence is tracked in `docs/architecture/STRUCTURE.md`,
-`MODULE_MATRIX.json`, `MIGRATION_REPORT.md` and ADR-0001. Deferred work remains
-explicit: generated HTTP mappings, TLS/auth providers, fuzz/load benchmarks,
-HTTP/2 and concrete external integrations.
+`MODULE_MATRIX.json`, `MIGRATION_REPORT.md` and the ADR records. Deferred work
+remains explicit: TLS/auth providers, HTTP/2, WebSocket, frontend integration
+and concrete external integrations.
 
 
 ## Local verification — 2026-12-18
@@ -309,3 +341,74 @@ verified. On Linux x86_64, `zig fmt --check src/runtime/socket.zig`,
 `zig test src/runtime/socket.zig -fno-llvm -fno-lld` passed (5/5 socket tests).
 Positive timed network I/O on the Windows Threaded backend is still a
 platform capability limitation; this change does not claim to implement it.
+
+## Quality-gate batch — 2026-12-18
+
+Platform: Windows x64, Zig 0.17.1, Node 22.23.5.
+
+| Command | Result |
+|---|---|
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 56/56 tests |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 60/60 tests |
+| `zig build taxonomy-test --summary all` | PASS: 5 taxonomy suites |
+| `zig build` | PASS: native demo |
+| `node scripts/smoke.ts` | PASS: 7/7 localhost HTTP checks |
+| `node benchmarks/http.ts --iterations 100 --concurrency 8 --warmup 20` | PASS: 2349.977 req/s; p50 2.436 ms; p95 2.952 ms; p99 3.364 ms |
+
+The benchmark is a repeatable baseline on this host, not a production
+performance guarantee or an enforced threshold. The deterministic fuzz suite
+uses a fixed seed and bounded 256-byte inputs so it remains available in the
+normal test command; a native fuzzing engine is still optional.
+
+## Versioned HTTP mapping batch — 2026-12-18
+
+Platform: Windows x64, Zig 0.17.1, Node 22.23.5.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 66/66 tests |
+| `node tools/codegen/check.ts` | PASS: deterministic output / no mapping drift |
+| `node tools/codegen/http-mapping.ts --input examples/contracts/echo.http.json --output <artifact>` | PASS: deterministic generated Zig adapter |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: generated IDL + generated HTTP adapter + 1/1 real HTTP contract test |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `node scripts/progress.ts --json` | PASS: mapping feature and module evidence validated |
+
+The Echo endpoint no longer owns a handwritten HTTP adapter in its contract
+test; `mapping.route(native)` supplies the typed route generated from the
+version-1 mapping document. The default `zig build` path still does not invoke
+Node or Koko IDL.
+
+## Contract field-validation batch â€” 2026-12-18
+
+Mapping version 1 now declares required, optional and JSON-default request
+fields. The generated Echo adapter normalizes defaults before typed parsing and
+returns structured JSON errors for missing, unknown, invalid and malformed
+input.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 67/67 tests |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: generated Echo route, 1/1 contract test |
+| `node tools/codegen/check.ts` | PASS: deterministic generator output |
+
+The mapping layer owns HTTP validation and error codes; Koko IDL remains the
+owner of WebIDL parsing and generated type semantics.
+
+## Multi-operation mapping batch — 2026-12-18
+
+The version-1 generator now preserves mapping order, emits one typed adapter per
+operation and exposes `routes(.{ ... })` with compile-time handler signatures.
+The Echo contract exercises both `/echo` and `/mirror`; single-operation
+mappings retain the `route(native)` compatibility function.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 67/67 tests |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: 2 generated operations, 1/1 contract test |
+| `node tools/codegen/check.ts` | PASS: deterministic multi-operation output |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |

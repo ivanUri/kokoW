@@ -61,7 +61,7 @@ repository-level test suites. Neither is a substitute for the other.
 | `routing` | route registration, matching, params and route metadata | socket/transport details |
 | `middleware` | ordered request/response interception contracts | socket access and business persistence |
 | `services` | typed registry and service lifecycle contracts | global mutable application state |
-| `contract` | Koko IDL adapter boundary and generated contract consumption | a duplicate IDL compiler or HTTP server |
+| `contract` | Koko IDL adapter boundary, versioned HTTP mapping, field validation and generated contract consumption | a duplicate IDL compiler or HTTP server |
 | `security` | security policy interfaces and enforcement adapters | mandatory provider dependencies in core |
 | `web` | web-facing adapters and rendering integration points | transport internals |
 | `observability` | logging/metrics/tracing interfaces and optional sinks | request ownership or business decisions |
@@ -96,6 +96,9 @@ particular:
 - Runtime calls an explicit dispatch interface; it does not import an example.
 - Contract adapters map generated types to application handlers without owning
   the HTTP runtime.
+- KokoW HTTP mapping metadata is versioned separately from WebIDL; its
+  generator lives under `tools/codegen` and consumes templates under
+  `tools/templates`.
 - Optional integrations are leaf adapters from the perspective of core.
 - `src/root.zig` may re-export public symbols, but is not an implementation
   dependency escape hatch. A legacy path can survive temporarily only as an

@@ -9,6 +9,11 @@
             .hash = "koko_idl-0.1.0-En5AspfYGACxE2STKC5ipd7KqubUTjt_e2nJVpsLFV4o",
             .lazy = true,
         },
+        .koko_websocket = .{
+            .url = "git+https://github.com/ivanUri/koko-websocket#de8e34c0dd2d666ce7ac6f7a09fed74432c05ac0",
+            .hash = "koko_websocket-0.5.0-dev-SAKVnEekAQBqYcSaMawWkQlo4iUULJLV53odZp0uHaVD",
+            .lazy = true,
+        },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src", "tools", "packages", "examples/server.zig", "examples/contracts", "tests", "benchmarks", "docs", "scripts", "README.md", "AGENTS.md", "package.json" },
 }

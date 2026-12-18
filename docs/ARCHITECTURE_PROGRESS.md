@@ -8,9 +8,9 @@ the framework is production-complete.
 | Composition and ownership | IMPLEMENTED | `ApplicationBuilder`/`Runtime` tests, including allocation-failure cleanup | No signal-driven drain |
 | Modules and DI | IMPLEMENTED | Dependency-cycle and typed-registry tests | No request/transient scopes |
 | Routing and middleware | IMPLEMENTED | Group and route middleware tests | No wildcard/named-route registry |
-| Transport | IMPLEMENTED | Bounded worker pool, socket `operateTimeout`, cancellation-aware close, keep-alive and streaming tests | No benchmark/load gate; cancellation depends on backend `netShutdown` |
-| Koko IDL | VERIFIED baseline | `idl-check` historical contract test | HTTP mapping still explicit |
-| Security | DESIGNED | Threat model and existing bounds | No auth/TLS/rate limiting |
+| Transport | IMPLEMENTED | Bounded worker pool, socket `operateTimeout`, cancellation-aware close, keep-alive, streaming and benchmark harness | No enforced performance threshold; cancellation depends on backend `netShutdown` |
+| Koko IDL | VERIFIED baseline | `idl-check` validates IDL, native adapters, OpenAPI and TypeScript artifacts | Additional encodings and frontend integration remain separate |
+| Security | DESIGNED | Threat model, bounded hostile-input tests and explicit policy decision tests | No auth/TLS/rate limiting |
 | Taskboard proof | VERIFIED | 21/21 HTTP smoke checks | Browser E2E depends on Chromium |
 | Minimal proof | VERIFIED | `zig build` and loopback GET returned expected text | No optional-module coverage yet |
 
@@ -23,3 +23,9 @@ The request-scope contract is deliberately separate from the socket owner.
 carries cancellation/deadline values into `Context`; `runtime.socket.Socket`
 adds real per-operation deadlines and shutdown-based cancellation to the
 worker-owned connection.
+
+Repository-level quality gates are executable through `zig build test`: unit,
+HTTP/1 conformance, security-boundary and deterministic bounded-fuzz suites
+live under their architecture taxonomy. `benchmarks/http.ts` provides a
+repeatable loopback baseline and emits raw JSON with workload, platform and
+latency context; it intentionally does not establish a production SLA.

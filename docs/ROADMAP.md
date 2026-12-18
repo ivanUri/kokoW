@@ -19,7 +19,7 @@ Each phase is measured by tests and evidence, not source-file presence.
 - Versioned HTTP mapping metadata separate from WebIDL.
 - Generate typed endpoint adapters from pinned Koko IDL canonical evidence.
 - Required/default/optional validation and consistent structured error responses.
-- Deterministic OpenAPI and TypeScript SDK generation; contract drift CI.
+- [x] Deterministic OpenAPI and TypeScript SDK generation; contract drift CI.
 - Routing groups, middleware policies, application service registration.
 - Integrate Koko WebSocket via transport contract, test event lifetimes.
 - Exit: real application calls generated endpoints and generated clients;

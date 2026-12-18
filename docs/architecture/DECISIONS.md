@@ -33,3 +33,36 @@ module registration cannot be changed.
 Koko IDL continues to own WebIDL parsing, semantics and generated type
 primitives. KokoW will own versioned HTTP mapping metadata, route binding,
 status mapping and dispatch. KokoW will not embed or reimplement the compiler.
+
+## ADR-006 â€” Versioned generated HTTP adapter
+
+The KokoW-owned HTTP projection is a separate version-1 mapping document. A
+Node tooling adapter and versioned template generate typed native route
+adapters around Koko IDL output; the normal runtime remains compiler-free.
+See [ADR-0002](adr/0002-versioned-http-mapping.md).
+
+## ADR-007 â€” Contract field validation and structured errors
+
+Generated adapters own a versioned request-field policy for required,
+optional/default values and stable JSON error envelopes. This keeps Koko IDL
+semantics unchanged while making HTTP failures predictable. See
+[ADR-0003](adr/0003-contract-field-validation.md).
+
+## ADR-008 â€” Deterministic multi-operation mappings
+
+Mapping operations remain in source order and generate a typed route tuple;
+each handler is checked against its generated Koko IDL service signature. See
+[ADR-0004](adr/0004-multi-operation-http-mapping.md).
+
+## ADR-009 - Deterministic OpenAPI and TypeScript artifacts
+
+OpenAPI 3.1 and a fetch-based TypeScript client are generated from the same
+versioned HTTP mapping, with drift and fake-fetch compatibility checks. The
+artifacts remain optional tooling outside the Zig runtime. See
+[ADR-0005](adr/0005-openapi-typescript-artifacts.md).
+
+## ADR-010 - Optional post-upgrade WebSocket transport
+
+Koko WebSocket is pinned and wrapped only in an opt-in runtime adapter; KokoW
+continues to own socket, TLS, deadline, cancellation and application policy.
+See [ADR-0006](adr/0006-optional-websocket-transport.md).

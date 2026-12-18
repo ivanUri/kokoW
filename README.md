@@ -88,9 +88,21 @@ implementation against the generated function signature, and tests the generated
 input/output types through real HTTP message dispatch. The framework's default
 runtime does not depend on the compiler.
 
-HTTP mapping is deliberately explicit in P0. WebIDL describes types and operation
-signatures; it does not specify REST routes or status codes. Automatic route
-generation, validation metadata, OpenAPI and frontend SDKs are future milestones.
+HTTP mapping is deliberately separate from WebIDL. Version-1 mapping metadata
+in `examples/contracts/echo.http.json` specifies the route, status and JSON
+projection; `idl-check` generates typed native route adapters around the
+generated Koko IDL service signatures. The same mapping generates deterministic
+OpenAPI and TypeScript client artifacts under `packages/client-ts`; frontend
+framework integration remains optional.
+
+The optional Koko WebSocket adapter is verified with:
+
+```sh
+zig build -Dwith-websocket=true websocket-check
+```
+
+It handles bounded post-upgrade protocol state; socket upgrade, TLS and
+application authentication remain caller-owned.
 
 ## Scope today
 
@@ -99,10 +111,10 @@ generation, validation metadata, OpenAPI and frontend SDKs are future milestones
 | Transport-independent dispatch | Concurrent serving, keep-alive, deadlines |
 | Static and parameterized routes, precedence, method matching | Trie optimization, groups, path decoding |
 | Middleware pipeline, route groups and error mapping | Authentication, rate limiting, observability |
-| Typed JSON inputs and outputs | Generated HTTP bindings and OpenAPI |
-| Bounded HTTP/1 head and content-length body | Chunked requests, HTTP/2, WebSocket, TLS |
+| Typed JSON inputs and outputs, generated HTTP bindings and OpenAPI/TypeScript client | Frontend framework integration |
+| Bounded HTTP/1 head and content-length body, optional WebSocket protocol adapter | Chunked requests, HTTP/2, native upgrade I/O, TLS |
 | HEAD fallback, 404/405 and Allow | Static assets, multipart, streaming |
-| Loopback demo, wire tests, CI | Production hardening and benchmark baseline |
+| Loopback demo, wire tests, CI and benchmark baseline | Production hardening and enforced performance SLA |
 
 The transport uses Zig's standard HTTP/1 implementation rather than introducing
 a novel wire parser. Path parameters and queries remain raw encoded bytes. Request

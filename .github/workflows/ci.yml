@@ -59,7 +59,13 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+      - run: node tools/codegen/check.ts
+      - run: node tools/codegen/client-check.ts
       - run: zig build -Dwith-idl=true idl-check --summary all
+      - run: zig build -Dwith-websocket=true websocket-check --summary all
   taskboard-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20

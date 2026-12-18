@@ -2,8 +2,8 @@
 
 Reference baseline: commit `8840411`.
 
-This batch is architecture-only. No new concurrency, authentication,
-WebSocket, database or P1/P2 feature was introduced. Existing runtime behavior
+This batch is architecture-only. No new concurrency, authentication, database
+or P1/P2 feature was introduced. Existing runtime behavior
 was moved behind canonical subsystem boundaries and kept through the public
 root facade.
 
@@ -62,7 +62,52 @@ is explicitly forbidden from importing socket/listener implementation.
 ## Remaining gaps
 
 The architecture is locked, but optional implementation remains intentionally
-deferred: generated HTTP mappings/OpenAPI/TypeScript SDK, concrete security
-providers/TLS, external integrations, fuzz targets, benchmarks and a full
-standalone conformance taxonomy. These are not permission to extend legacy
-paths; each future change requires an ADR and must use the canonical module.
+deferred: concrete security providers/TLS, external integrations, frontend
+framework integration and native WebSocket upgrade I/O. These are not
+permission to extend legacy paths; each future change requires an ADR and must
+use the canonical module.
+
+## Versioned HTTP mapping batch — 2026-12-18
+
+The contract boundary now owns version-1 HTTP mapping validation in
+`src/contract/http.zig`. Mapping documents remain separate from WebIDL and are
+generated through `tools/codegen/http-mapping.ts` using the versioned template
+under `tools/templates`. The opt-in IDL build validates the source IDL, emits
+the generated Koko types, emits the HTTP adapter and exercises the generated
+route through the real HTTP server.
+
+This batch does not change transport ownership or Koko IDL semantics. The
+generator now supports deterministic multi-operation JSON adapters; OpenAPI,
+TypeScript clients and additional encodings remain separate roadmap items.
+
+## Contract field-validation batch — 2026-12-18
+
+Version-1 operations now declare request-field rules for required, optional and
+defaulted values. The generated JSON adapter normalizes those defaults before
+parsing the generated Koko IDL type and maps malformed, missing, unknown and
+invalid input to stable structured 400 responses. The Echo contract exercises
+all of these paths while preserving Koko IDL as the owner of WebIDL semantics.
+
+## Multi-operation mapping batch — 2026-12-18
+
+The generator now preserves source order across multiple HTTP operations and
+emits typed adapters plus a compile-time checked route tuple. The Echo proof
+binds both `echo` and `mirror`; the single-operation compatibility route is
+retained. OpenAPI and TypeScript generation consume this mapping as separate,
+deterministic tooling outputs.
+
+## OpenAPI and TypeScript artifact batch - 2026-12-18
+
+`tools/codegen/openapi-client.ts` now derives an OpenAPI 3.1 document and a
+fetch-based TypeScript client from the same version-1 mapping. The generated
+package remains outside the native runtime. `tools/codegen/check.ts` compares
+fresh output with committed artifacts, while `client-check.ts` verifies both
+mapped operations through a deterministic fetch double.
+
+## Optional WebSocket adapter batch - 2026-12-18
+
+Koko WebSocket is pinned at commit `de8e34c` and wrapped by
+`src/runtime/websocket.zig`. The adapter exposes bounded post-upgrade protocol
+state without taking ownership of sockets, TLS, deadlines or application
+authentication. `websocket-check` exercises masked client input, unmasked
+server output, borrowed event payload copying and output draining.

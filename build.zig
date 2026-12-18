@@ -34,9 +34,22 @@ pub fn build(b: *std.Build) !void {
         }),
     });
     const run_integration_tests = b.addRunArtifact(integration_tests);
-    const test_step = b.step("test", "Run framework and integration tests");
+    const test_step = b.step("test", "Run framework, taxonomy and integration tests");
     test_step.dependOn(&run_tests.step);
     test_step.dependOn(&run_integration_tests.step);
+
+    const taxonomy_step = b.step("taxonomy-test", "Run repository-level taxonomy tests");
+    const taxonomy_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/taxonomy.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "kokow", .module = mod }},
+        }),
+    });
+    const run_taxonomy_tests = b.addRunArtifact(taxonomy_tests);
+    taxonomy_step.dependOn(&run_taxonomy_tests.step);
+    test_step.dependOn(&run_taxonomy_tests.step);
 
     // Toolchain-only dependency. The default framework module imports no IDL
     // compiler. Generation runs on the host even for cross-compiled targets.
@@ -62,6 +75,21 @@ pub fn build(b: *std.Build) !void {
             .target = b.graph.host,
             .optimize = .Debug,
         });
+        const mapping_generate = b.addSystemCommand(&.{ "node", "tools/codegen/http-mapping.ts" });
+        mapping_generate.addArg("--input");
+        mapping_generate.addFileArg(b.path("examples/contracts/echo.http.json"));
+        mapping_generate.addArg("--output");
+        const generated_mapping_file = mapping_generate.addOutputFileArg("echo.http.generated.zig");
+        mapping_generate.step.dependOn(&validate.step);
+        const generated_mapping = b.createModule(.{
+            .root_source_file = generated_mapping_file,
+            .target = b.graph.host,
+            .optimize = .Debug,
+            .imports = &.{
+                .{ .name = "kokow", .module = host_framework },
+                .{ .name = "contract", .module = generated },
+            },
+        });
         const contract_test = b.addTest(.{
             .root_module = b.createModule(.{
                 .root_source_file = b.path("examples/contracts/echo_test.zig"),
@@ -70,6 +98,7 @@ pub fn build(b: *std.Build) !void {
                 .imports = &.{
                     .{ .name = "kokow", .module = host_framework },
                     .{ .name = "contract", .module = generated },
+                    .{ .name = "mapping", .module = generated_mapping },
                 },
             }),
         });
@@ -77,8 +106,35 @@ pub fn build(b: *std.Build) !void {
         b.step("idl-check", "Generate an IDL contract and exercise its native HTTP route").dependOn(&run_contract.step);
     }
 
+    if (b.option(bool, "with-websocket", "Enable the pinned Koko WebSocket transport adapter") orelse false) {
+        const websocket = try b.dependencyLazy("koko_websocket", .{ .target = target, .optimize = optimize });
+        const adapter = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/runtime/websocket.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{.{ .name = "websocket", .module = websocket.module("websocket") }},
+            }),
+        });
+        const run_adapter = b.addRunArtifact(adapter);
+        b.step("websocket-check", "Exercise the optional Koko WebSocket adapter").dependOn(&run_adapter.step);
+    }
+
     const fmt = b.addFmt(.{
-        .paths = b.pathList(&.{ "src", "tests/integration/http_server.zig", "examples/server.zig", "examples/contracts/echo_test.zig", "build.zig", "build.zig.zon" }),
+        .paths = b.pathList(&.{
+            "src",
+            "tests/integration/http_server.zig",
+            "tests/taxonomy.zig",
+            "tests/unit/contracts.zig",
+            "tests/contract/http_mapping.zig",
+            "tests/conformance/http1.zig",
+            "tests/security/boundaries.zig",
+            "tests/fuzz/http_targets.zig",
+            "examples/server.zig",
+            "examples/contracts/echo_test.zig",
+            "build.zig",
+            "build.zig.zon",
+        }),
         .check = true,
     });
     b.step("fmt", "Check Zig formatting").dependOn(&fmt.step);

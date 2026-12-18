@@ -78,8 +78,8 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Runtime server and connection ownership live below src/runtime", "Dispatch uses an explicit interface and does not import application modules"],
-      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig"],
-      "blockers": []
+      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md"],
+      "blockers": ["Native HTTP upgrade, TLS and socket readiness remain application-owned"]
     },
     {
       "module_id": "http",
@@ -132,14 +132,14 @@
     {
       "module_id": "contract",
       "path": "src/contract",
-      "responsibility": "Koko IDL adapter boundary and generated contract consumption",
+      "responsibility": "Koko IDL adapter boundary, versioned HTTP mapping and generated contract consumption",
       "public_api": ["IDL adapter contracts", "HTTP mapping extension point"],
       "allowed_dependencies": ["core", "http"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["KokoW maps generated types without duplicating the IDL compiler", "Generated contract compatibility is tested independently"],
-      "actual_evidence": ["src/contract/idl.zig", "build.zig", "examples/contracts/echo.idl", "examples/contracts/echo_test.zig"],
-      "blockers": ["HTTP mapping generation remains deferred"]
+      "actual_evidence": ["src/contract/idl.zig", "src/contract/http.zig", "build.zig", "examples/contracts/echo.idl", "examples/contracts/echo.http.json", "examples/contracts/echo_test.zig", "tests/contract/http_mapping.zig", "docs/architecture/adr/0003-contract-field-validation.md", "docs/architecture/adr/0004-multi-operation-http-mapping.md"],
+      "blockers": []
     },
     {
       "module_id": "security",
@@ -219,11 +219,11 @@
       "responsibility": "KokoW HTTP mapping/codegen adapters around Koko IDL",
       "public_api": ["Codegen adapter contract"],
       "allowed_dependencies": ["contract", "tools-templates"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["No duplicate IDL compiler is introduced", "Generated outputs are reproducible and drift-checked"],
-      "actual_evidence": [],
-      "blockers": ["Directory exists but contains no KokoW codegen adapter"]
+      "actual_evidence": ["tools/codegen/http-mapping.ts", "tools/codegen/openapi-client.ts", "tools/codegen/check.ts", "tools/codegen/client-check.ts", "tools/codegen/README.md", "zig build -Dwith-idl=true idl-check"],
+      "blockers": []
     },
     {
       "module_id": "tools-templates",
@@ -231,11 +231,11 @@
       "responsibility": "versioned generation templates",
       "public_api": ["Template assets"],
       "allowed_dependencies": [],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Templates are versioned independently from runtime implementation"],
-      "actual_evidence": [],
-      "blockers": ["Directory exists but contains no versioned templates"]
+      "actual_evidence": ["tools/templates/http_adapter.zig.tmpl", "tools/templates/README.md"],
+      "blockers": []
     },
     {
       "module_id": "packages-client-ts",
@@ -243,11 +243,11 @@
       "responsibility": "optional generated TypeScript client package",
       "public_api": ["Generated client package"],
       "allowed_dependencies": ["contract"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Client artifacts are generated and compatibility-tested without entering Zig runtime"],
-      "actual_evidence": [],
-      "blockers": ["Directory exists but contains no generated client package"]
+      "actual_evidence": ["packages/client-ts/package.json", "packages/client-ts/index.ts", "packages/client-ts/openapi.json", "packages/client-ts/generated/echo.ts", "tools/codegen/client-check.ts", "packages/client-ts/README.md"],
+      "blockers": []
     },
     {
       "module_id": "packages-frontend-integration",
@@ -279,11 +279,11 @@
       "responsibility": "unit tests for local subsystem invariants",
       "public_api": ["unit test suites"],
       "allowed_dependencies": ["core", "http", "routing", "middleware", "services", "contract", "testing"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Subsystem ownership/error tests live under tests/unit or an ADR documents their location"],
-      "actual_evidence": ["colocated Zig tests"],
-      "blockers": ["Directory exists but contains no migrated unit suites"]
+      "actual_evidence": ["tests/unit/contracts.zig", "zig build test --summary all"],
+      "blockers": []
     },
     {
       "module_id": "tests-integration",
@@ -303,11 +303,11 @@
       "responsibility": "HTTP and wire protocol conformance suites",
       "public_api": ["conformance test suites"],
       "allowed_dependencies": ["http", "runtime", "testing"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Protocol framing, validation, keep-alive and streaming have independent conformance coverage"],
-      "actual_evidence": ["src/http/http1/root.zig tests"],
-      "blockers": ["Directory exists but contains no migrated conformance suites"]
+      "actual_evidence": ["tests/conformance/http1.zig", "zig build test --summary all"],
+      "blockers": []
     },
     {
       "module_id": "tests-contract",
@@ -315,11 +315,11 @@
       "responsibility": "Koko IDL contract compatibility tests",
       "public_api": ["contract test suites"],
       "allowed_dependencies": ["contract", "http", "testing"],
-      "implementation_status": "missing",
-      "test_status": "partial",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Generated contract APIs and KokoW HTTP mapping remain compatible"],
-      "actual_evidence": ["examples/contracts/echo_test.zig"],
-      "blockers": ["Directory exists but contains no migrated contract suites"]
+      "actual_evidence": ["tests/contract/http_mapping.zig", "examples/contracts/echo_test.zig", "zig build -Dwith-idl=true idl-check"],
+      "blockers": []
     },
     {
       "module_id": "tests-security",
@@ -327,11 +327,11 @@
       "responsibility": "hostile input and security policy tests",
       "public_api": ["security test suites"],
       "allowed_dependencies": ["security", "http", "runtime", "testing"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Security boundary failures are deterministic and regression-tested"],
-      "actual_evidence": [],
-      "blockers": ["Directory exists but contains no migrated security suites"]
+      "actual_evidence": ["tests/security/boundaries.zig", "zig build test --summary all"],
+      "blockers": []
     },
     {
       "module_id": "tests-fuzz",
@@ -339,11 +339,11 @@
       "responsibility": "parser and boundary fuzz targets",
       "public_api": ["fuzz targets"],
       "allowed_dependencies": ["http", "routing", "runtime", "testing"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Fuzz targets have bounded inputs and reproducible seeds"],
-      "actual_evidence": [],
-      "blockers": ["Directory exists but contains no fuzz targets"]
+      "actual_evidence": ["tests/fuzz/http_targets.zig", "zig build taxonomy-test --summary all"],
+      "blockers": []
     },
     {
       "module_id": "tests-e2e",
@@ -363,11 +363,11 @@
       "responsibility": "repeatable performance and load measurements",
       "public_api": ["benchmark commands and result schema"],
       "allowed_dependencies": ["runtime", "http", "examples"],
-      "implementation_status": "missing",
-      "test_status": "missing",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Performance claims include repeatable commands, platform and raw result context"],
-      "actual_evidence": [],
-      "blockers": ["Directory exists but contains no benchmark harness"]
+      "actual_evidence": ["benchmarks/http.ts", "benchmarks/README.md"],
+      "blockers": []
     },
     {
       "module_id": "scripts",

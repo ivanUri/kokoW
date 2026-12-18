@@ -14,20 +14,32 @@
   tests for dispatch, keep-alive and streaming.
 - Added `scripts/architecture.ts`, CI enforcement, ADR-0001 and a before/after
   migration report.
+- Added version-1 KokoW HTTP mapping metadata, a versioned adapter template and
+  a deterministic generator around Koko IDL.
+- The Echo contract now uses the generated typed HTTP route in `idl-check`.
+- Added mapping-owned required/default/optional field rules and structured JSON
+  error responses for malformed, missing, unknown and invalid fields.
+- Added deterministic multi-operation mappings with compile-time typed handler
+  tuples and preserved the single-operation compatibility API.
+- Added deterministic OpenAPI 3.1 and TypeScript client generation from the
+  same mapping, committed client artifacts, drift checking and a fake-fetch
+  compatibility check.
+- Added an opt-in Koko WebSocket post-upgrade adapter with explicit event
+  lifetime, masking, output backpressure and close-timeout tests.
 
-## Next safe batch (feature development remains paused)
+## Next safe batch
 
 1. Add an ADR before any boundary or dependency change.
 2. Migrate more tests into the taxonomy only when that does not change runtime
    behavior.
-3. Define versioned KokoW HTTP mapping metadata and connect one generated
-   endpoint; do not modify Koko IDL semantics.
-4. Add allocator-failure, hostile-input, fuzz and benchmark gates in a later
-   explicitly authorized batch.
+3. Add security-provider ADRs before implementing TLS, authentication or rate
+   limiting; keep native upgrade I/O separate from the WebSocket codec.
 
 ## Known blockers
 
 - No TLS, authentication, sessions, rate limiting or storage adapter is
   implemented.
+- Native WebSocket HTTP upgrade/socket integration remains application-owned;
+  only the bounded post-upgrade protocol adapter is implemented.
 - Browser E2E requires a compatible Chromium executable.
 - Cross-platform CI results are not inferred from local macOS tests.

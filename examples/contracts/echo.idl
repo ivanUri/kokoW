@@ -2,10 +2,15 @@
 // HTTP method/path are framework metadata, not standard WebIDL semantics.
 dictionary EchoInput {
     required DOMString message;
+    DOMString greeting = "hello";
+    DOMString? nickname;
 };
 dictionary EchoOutput {
     required DOMString message;
+    required DOMString greeting;
+    DOMString? nickname;
 };
 interface EchoService {
     EchoOutput echo(EchoInput input);
+    EchoOutput mirror(EchoInput input);
 };

@@ -26,7 +26,7 @@ Builder → module graph + typed services + route groups + lifecycle
 
 Optional build path: pinned Koko IDL -> validation -> generated declarations ->
 typed HTTP adapter -> application handler. Compiler code never enters the default
-runtime. A future Koko WebSocket integration belongs at the transport boundary;
+runtime. The optional Koko WebSocket adapter belongs at the transport boundary;
 KokoB is an optional application storage dependency, not a core requirement.
 
 ## Modules

@@ -1,0 +1,8 @@
+{
+  "name": "@kokow/client-ts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  }
+}

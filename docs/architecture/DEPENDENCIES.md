@@ -23,7 +23,7 @@ The module graph calls back into the builder only during configuration; after
 | Zig standard library | HTTP values, I/O, JSON | yes | active |
 | Koko IDL compiler | build-time contract generation | no | verified example |
 | Koko Core | none | no | intentionally not imported |
-| Koko WebSocket | future transport adapter | no | deferred |
+| Koko WebSocket | optional post-upgrade transport adapter | no | pinned and verified |
 | KokoB / storage | application integration | no | deferred |
 | Node.js / TypeScript | Taskboard build and tooling only | no | optional example tooling |
 
