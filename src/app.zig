@@ -2,6 +2,7 @@
 const std = @import("std");
 const http = @import("http.zig");
 const router = @import("router.zig");
+const service_registry = @import("core/services.zig");
 
 pub const Context = struct {
     allocator: std.mem.Allocator,
@@ -9,9 +10,15 @@ pub const Context = struct {
     params: router.Params = .{},
     /// Named route only, for application logging/metrics.
     operation_id: ?[]const u8 = null,
+    services: ?*const service_registry.Registry = null,
 
     pub fn param(self: *const Context, name: []const u8) ?[]const u8 {
         return self.params.get(name);
+    }
+
+    pub fn service(self: *const Context, comptime T: type) ?*T {
+        const registry = self.services orelse return null;
+        return registry.resolve(T);
     }
 };
 
@@ -24,25 +31,63 @@ pub const Route = struct {
     handler: Handler,
     /// Stable application operation name for future generated contracts.
     operation_id: ?[]const u8 = null,
+    /// Applied after global middleware and only after this route matches.
+    middleware: []const Middleware = &.{},
 };
+
+/// A compile-time route group. Prefixes and middleware are composed before
+/// startup, so request dispatch does not allocate or rebuild route patterns.
+pub const Group = struct {
+    prefix: []const u8,
+    middleware: []const Middleware = &.{},
+
+    pub fn route(comptime self: Group, method: http.Method, comptime suffix: []const u8, handler: Handler, operation_id: ?[]const u8) Route {
+        return .{
+            .method = method,
+            .pattern = self.prefix ++ suffix,
+            .handler = handler,
+            .operation_id = operation_id,
+            .middleware = self.middleware,
+        };
+    }
+
+    pub fn nested(comptime self: Group, comptime suffix: []const u8, comptime middleware: []const Middleware) Group {
+        return .{
+            .prefix = self.prefix ++ suffix,
+            .middleware = self.middleware ++ middleware,
+        };
+    }
+};
+
+pub fn group(comptime prefix: []const u8, comptime middleware: []const Middleware) Group {
+    return .{ .prefix = prefix, .middleware = middleware };
+}
 
 pub const Next = struct {
     middleware: []const Middleware,
+    route_middleware: []const Middleware = &.{},
     handler: Handler,
 
     /// Each middleware calls run at most once or returns its own response.
     pub fn run(self: Next, ctx: *Context) anyerror!http.Response {
-        if (self.middleware.len == 0) return self.handler(ctx);
-        return self.middleware[0](ctx, .{
+        if (self.middleware.len != 0) return self.middleware[0](ctx, .{
             .middleware = self.middleware[1..],
+            .route_middleware = self.route_middleware,
             .handler = self.handler,
         });
+        if (self.route_middleware.len != 0) return self.route_middleware[0](ctx, .{
+            .middleware = &.{},
+            .route_middleware = self.route_middleware[1..],
+            .handler = self.handler,
+        });
+        return self.handler(ctx);
     }
 };
 
 pub const App = struct {
     routes: []const Route,
     middleware: []const Middleware,
+    services: ?*const service_registry.Registry = null,
 
     /// The caller owns and must keep both tables immutable for the lifetime of App.
     pub fn init(routes: []const Route, middleware: []const Middleware) !App {
@@ -60,6 +105,12 @@ pub const App = struct {
             }
         }
         return .{ .routes = routes, .middleware = middleware };
+    }
+
+    pub fn withServices(self: App, services: *const service_registry.Registry) App {
+        var result = self;
+        result.services = services;
+        return result;
     }
 
     const Match = struct {
@@ -109,8 +160,13 @@ pub const App = struct {
             .request = request,
             .params = found.params,
             .operation_id = found.route.operation_id,
+            .services = self.services,
         };
-        const next: Next = .{ .middleware = self.middleware, .handler = found.route.handler };
+        const next: Next = .{
+            .middleware = self.middleware,
+            .route_middleware = found.route.middleware,
+            .handler = found.route.handler,
+        };
         return next.run(&context) catch http.Response.text("Internal server error").withStatus(.internal_server_error);
     }
 };
@@ -179,4 +235,22 @@ test "middleware short circuit and error mapping" {
     const failed = direct.handle(arena.allocator(), request);
     try std.testing.expectEqual(http.Status.internal_server_error, failed.status);
     try std.testing.expectEqualStrings("Internal server error", failed.body);
+}
+
+test "route groups compose prefixes and scoped middleware" {
+    const route_only = struct {
+        fn apply(ctx: *Context, next: Next) !http.Response {
+            var response = try next.run(ctx);
+            response.headers = &.{.{ .name = "x-route", .value = "yes" }};
+            return response;
+        }
+    }.apply;
+    const api = comptime group("/api", &.{});
+    const v1 = comptime api.nested("/v1", &.{route_only});
+    const routes = [_]Route{v1.route(.GET, "/health", literal, "apiHealth")};
+    const app = try App.init(&routes, &.{});
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const response = app.handle(arena.allocator(), try http.Request.init(.GET, "/api/v1/health", &.{}, ""));
+    try std.testing.expectEqualStrings("yes", response.headers[0].value);
 }

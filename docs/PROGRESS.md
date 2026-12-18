@@ -98,3 +98,30 @@ The last test used a temporary Chromium 158.0.1 binary from the
 It is not a project dependency; CI uses Playwright's managed Chromium.
 No Python is needed by the current demo, repository scripts or workflows.
 The earlier Python commands above are retained only as historical evidence.
+
+## Architecture foundation batch — 2026-12-18
+
+The current batch adds a real composition layer rather than empty target
+directories. `ApplicationBuilder` owns the frozen runtime tables; modules are
+validated as a dependency graph; services are typed, non-owning pointers; and
+startup/shutdown hooks have explicit state transitions. `App.init` remains
+compatible for small applications.
+
+Taskboard now registers its task module through the builder, injects its store
+through `Context.service`, and composes `/api` routes with route groups. A
+minimal Zig-only application demonstrates that optional layers are not
+required.
+
+| Command | Result |
+|---|---|
+| zig build test --summary all | PASS: 13/13 |
+| zig build test --summary all (Taskboard) | PASS: 3/3 |
+| zig build (Taskboard) | PASS: native executable and TypeScript asset |
+| node smoke.ts (Taskboard) | PASS: 21/21 plus restart reset |
+| zig build (examples/minimal) | PASS: native executable |
+| GET http://127.0.0.1:8082/ (examples/minimal) | PASS: expected response |
+
+Architecture and feature status are tracked independently in
+`docs/FEATURE_MATRIX.json`. Remaining runtime gaps are sequential transport,
+deadlines, cancellation, concurrency, security adapters, generated HTTP
+bindings and benchmark evidence.

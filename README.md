@@ -70,6 +70,12 @@ pub fn main(init: std.process.Init) !void {
 KokoW exports a Zig package module named `kokow`; applications can add it to
 their build graph without starting a server.
 
+For applications that need composition, `ApplicationBuilder` adds module
+registration, typed non-owning services, lifecycle hooks and compile-time route
+groups while keeping the direct `App.init` API available for small programs.
+See [the architecture overview](docs/architecture/OVERVIEW.md) and the
+[minimal example](examples/minimal/).
+
 ## Koko IDL contract example
 
 ```sh
@@ -92,7 +98,7 @@ generation, validation metadata, OpenAPI and frontend SDKs are future milestones
 |---|---|
 | Transport-independent dispatch | Concurrent serving, keep-alive, deadlines |
 | Static and parameterized routes, precedence, method matching | Trie optimization, groups, path decoding |
-| Middleware pipeline and error mapping | Authentication, rate limiting, observability |
+| Middleware pipeline, route groups and error mapping | Authentication, rate limiting, observability |
 | Typed JSON inputs and outputs | Generated HTTP bindings and OpenAPI |
 | Bounded HTTP/1 head and content-length body | Chunked requests, HTTP/2, WebSocket, TLS |
 | HEAD fallback, 404/405 and Allow | Static assets, multipart, streaming |

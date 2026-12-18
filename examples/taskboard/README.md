@@ -17,6 +17,11 @@ zig build run -- 8081
 Open http://127.0.0.1:8081. Create tasks, mark completed, filter and delete them.
 Reloading the page reads the current backend state, not browser storage.
 
+The application is composed through `ApplicationBuilder`: the task module is
+registered by `src/main.zig`, its `Store` is provided as a typed non-owning
+service, and `/api` plus `/api/tasks` are compile-time route groups. The
+business rules remain in the task module/model, not in KokoW.
+
 | Method | Path | Description |
 |---|---|---|
 | GET | / | App UI |
@@ -54,5 +59,5 @@ No mock API or browser persistence is used. State lives in memory and resets
 when the server exits; at most 128 tasks and 200 UTF-8 bytes per title, with a
 4 KiB HTTP body cap. The server binds only to localhost; it has no accounts,
 database, TLS, or concurrent serving. The example is not production-ready.
-Task endpoint signatures are handwritten; generated Koko IDL HTTP bindings
-are a future framework milestone.
+Task endpoint signatures are still handwritten; generated Koko IDL HTTP
+bindings are a future framework milestone.

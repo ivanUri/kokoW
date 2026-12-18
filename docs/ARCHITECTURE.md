@@ -17,6 +17,13 @@ KokoW HTTP adapter
 Operating system
 ```
 
+The composition path now has an explicit builder boundary:
+
+```text
+Builder → module graph + typed services + route groups + lifecycle
+        → validate/freeze → Runtime owner → App dispatch
+```
+
 Optional build path: pinned Koko IDL -> validation -> generated declarations ->
 typed HTTP adapter -> application handler. Compiler code never enters the default
 runtime. A future Koko WebSocket integration belongs at the transport boundary;
@@ -26,19 +33,34 @@ KokoB is an optional application storage dependency, not a core requirement.
 
 - http.zig: native request/response value types, raw target validation, JSON.
 - router.zig: path grammar, parameter extraction, ambiguity checks.
-- app.zig: route resolution, middleware, generic error mapping.
+- app.zig: route resolution, global and route-scoped middleware, route groups,
+  generic error mapping and typed service access through Context.
+- core/config.zig: bounded application composition settings.
+- core/builder.zig: startup composition and Runtime ownership.
+- core/module.zig: dependency validation and ordered module configuration.
+- core/services.zig: typed, non-owning service registry.
+- core/lifecycle.zig: deterministic startup and reverse shutdown hooks.
 - server.zig: bounded HTTP/1 transport adapter using standard library primitives.
 - root.zig: stable entry point exposing the initial library API.
 
 ## Ownership and routing
 
-App borrows immutable route and middleware tables for its lifetime. Routing
+`App.init` borrows immutable route and middleware tables for its lifetime.
+`ApplicationBuilder.build` transfers ownership of allocated tables to `Runtime`
+and freezes module/service/lifecycle registration. A service is a pointer owned
+by the application; KokoW does not construct or destroy it. Multiple runtimes
+can coexist in one process because the framework has no global mutable service
+or application state.
+
+Routing
 prefers the matching path with the most literal segments for the requested method;
 ambiguous equal-score overlapping routes of the same method are rejected during
 initialization. An explicit HEAD route takes precedence over GET fallback. An
 unmatched path produces 404; a recognized path with another method produces 405
 and an Allow header. Middleware wraps matched handlers only, in declaration
-order. Each middleware invokes Next at most once or returns its own response.
+order. Route groups compose literal prefixes and route middleware at comptime;
+global middleware runs before route-scoped middleware. Each middleware invokes
+Next at most once or returns its own response.
 
 No raw target normalization or percent decoding occurs, and route patterns cannot
 contain percent escapes, query strings or empty segments. A slash encoded inside
