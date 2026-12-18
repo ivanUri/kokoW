@@ -118,9 +118,10 @@ ngưỡng đã thống nhất.
 - [ ] Multipart upload, static assets, compression và file streaming nếu cần.
 - [ ] WebSocket heartbeat, reconnect, authentication và application event
   lifecycle.
-- [x] Named routes, trailing wildcard routes, automatic `OPTIONS/Allow` và
-  validated CORS policy đã có; path decoding và dynamic route registry vẫn là
-  phần application/product-specific.
+- [x] Named routes, trailing wildcard routes, automatic `OPTIONS/Allow`,
+  validated CORS policy, safe unreserved path normalization, bounded query
+  parsing và compiled route ordering đã có; dynamic route registry vẫn là phần
+  application/product-specific.
 - [ ] Pagination, filtering, sorting và API version/deprecation policy.
 - [ ] Audit log, data retention và privacy/deletion policy.
 - [ ] CLI, package/release versioning và compatibility policy.

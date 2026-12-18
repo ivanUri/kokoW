@@ -70,7 +70,7 @@
       "acceptance_criteria": "Prefixes and scoped middleware compose without request allocation",
       "evidence": ["src/routing/router.zig:Group", "src/core/application.zig:test application dispatches static and parameter routes through middleware"],
       "platform": "macOS arm64, Zig 0.17.1",
-      "blocker": "Path decoding and optimized trie registry remain deferred",
+      "blocker": null,
       "commit": null
     },
     {
@@ -84,7 +84,21 @@
       "acceptance_criteria": "Trailing wildcards capture bounded path suffixes, named routes reverse-generate safe paths, OPTIONS emits Allow, and CORS validates origin/method/header preflight policy",
       "evidence": ["src/routing/matcher.zig", "src/routing/router.zig", "src/http/cors.zig", "src/core/application.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0011-route-completeness-and-cors.md"],
       "platform": "Windows x64, Zig 0.17.1",
-      "blocker": "Path decoding, dynamic route registration and product-specific CORS policy remain application-owned",
+      "blocker": "Dynamic route registration and product-specific CORS policy remain application-owned",
+      "commit": null
+    },
+    {
+      "id": "A2-ROUTE-003",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Safe path normalization, bounded query parsing and compiled route ordering",
+      "dependencies": ["A2-ROUTE-001", "A2-ROUTE-002", "A1-CORE-001"],
+      "public_api": "routing.decodePath, routing.parseQuery, routing.RouteIndex",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Only RFC3986 unreserved path bytes are decoded, reserved delimiters preserve route boundaries, query pairs have a fixed bound, and immutable Runtime instances dispatch through a compiled specificity order",
+      "evidence": ["src/routing/path.zig", "src/routing/index.zig", "src/core/application.zig", "src/core/builder.zig", "docs/architecture/adr/0012-safe-path-normalization-and-compiled-route-index.md"],
+      "platform": "Windows x64, Zig 0.17.1",
+      "blocker": "Query percent-decoding, dynamic route registration and product-specific CORS policy remain application-owned",
       "commit": null
     },
     {

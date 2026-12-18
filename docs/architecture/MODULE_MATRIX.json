@@ -97,13 +97,13 @@
       "module_id": "routing",
       "path": "src/routing",
       "responsibility": "route registration, matching, path parameters and route metadata",
-      "public_api": ["Router", "Route", "Matcher", "Params"],
+      "public_api": ["Router", "Route", "Matcher", "Params", "QueryParams", "RouteIndex"],
       "allowed_dependencies": ["core", "http", "middleware"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Routing has no socket/listener dependency", "Matcher and params are independently testable"],
-      "actual_evidence": ["src/routing/routing.zig", "src/routing/router.zig", "src/routing/matcher.zig", "src/routing/params.zig", "src/http/cors.zig", "src/core/application.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0011-route-completeness-and-cors.md"],
-      "blockers": ["Path decoding, optimized trie registry, dynamic route registration and product-specific CORS policy remain deferred"]
+      "actual_evidence": ["src/routing/routing.zig", "src/routing/router.zig", "src/routing/matcher.zig", "src/routing/params.zig", "src/routing/path.zig", "src/routing/index.zig", "src/http/cors.zig", "src/core/application.zig", "src/core/builder.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0011-route-completeness-and-cors.md", "docs/architecture/adr/0012-safe-path-normalization-and-compiled-route-index.md"],
+      "blockers": ["Query percent-decoding, dynamic route registration and product-specific CORS policy remain application-owned"]
     },
     {
       "module_id": "middleware",

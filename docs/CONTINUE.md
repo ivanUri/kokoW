@@ -38,6 +38,8 @@
   timeout metrics and safe liveness/readiness response helpers.
 - Added named routes, trailing wildcard matching, reverse URL generation,
   automatic `OPTIONS/Allow` and validated CORS preflight handling.
+- Added safe RFC3986-unreserved path normalization, bounded query parsing and
+  an immutable compiled route index owned by `Runtime`.
 
 ## Next safe batch
 
@@ -56,8 +58,9 @@
   application-owned.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
-- Path decoding, optimized trie routing, dynamic route registration, TLS and
-  storage remain deferred by design.
+- Query percent-decoding, dynamic route registration, TLS and storage remain
+  deferred by design. The compiled route index is ordered by route specificity;
+  it is not a mutable dynamic trie.
 
 The production completion sequence is tracked in
 `docs/PRODUCTION_CHECKLIST.md`; the next framework batch should add portable

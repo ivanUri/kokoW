@@ -5,6 +5,7 @@ const config = @import("config.zig");
 const http = @import("../http/root.zig");
 const lifecycle = @import("lifecycle.zig");
 const module = @import("module.zig");
+const routing = @import("../routing/routing.zig");
 const services = @import("../services/registry.zig");
 
 pub const State = enum {
@@ -131,6 +132,10 @@ pub const Builder = struct {
         // freeing it here as well as through `errdefer` would double-free when
         // ArrayList.toOwnedSlice reports an allocation failure.
         const middleware = try self.middleware.toOwnedSlice(self.allocator);
+        errdefer self.allocator.free(middleware);
+        const route_index = try self.allocator.create(routing.RouteIndex);
+        errdefer self.allocator.destroy(route_index);
+        route_index.* = try routing.RouteIndex.init(self.allocator, routes);
         const runtime_app = app.App.init(routes, middleware) catch unreachable;
 
         registered_services.* = self.services;
@@ -143,9 +148,10 @@ pub const Builder = struct {
 
         return .{
             .allocator = self.allocator,
-            .app = runtime_app.withServices(registered_services),
+            .app = runtime_app.withServices(registered_services).withIndex(route_index),
             .routes = routes,
             .middleware = middleware,
+            .route_index = route_index,
             .modules = modules,
             .services = registered_services,
             .lifecycle = runtime_lifecycle,
@@ -159,6 +165,7 @@ pub const Runtime = struct {
     app: app.App,
     routes: []const app.Route,
     middleware: []const app.Middleware,
+    route_index: *routing.RouteIndex,
     modules: module.Registry,
     services: ?*services.Registry,
     lifecycle: lifecycle.Lifecycle,
@@ -187,6 +194,8 @@ pub const Runtime = struct {
             self.allocator.destroy(registry);
             self.services = null;
         }
+        self.route_index.deinit();
+        self.allocator.destroy(self.route_index);
         self.modules.deinit();
         self.allocator.free(self.routes);
         self.allocator.free(self.middleware);
@@ -198,6 +207,7 @@ pub const Runtime = struct {
         self.app.routes = &.{};
         self.app.middleware = &.{};
         self.app.services = null;
+        self.app.index = null;
         self.deinitialized = true;
     }
 };
@@ -211,6 +221,7 @@ test "builder freezes routes, services and lifecycle into a runtime" {
     var owned = runtime;
     defer owned.deinit() catch unreachable;
     try std.testing.expectEqual(@as(?*u32, &value), owned.services.?.resolve(u32));
+    try std.testing.expect(owned.app.index != null);
     try std.testing.expectError(error.BuilderFrozen, builder.addRoute(.{
         .method = .GET,
         .pattern = "/",
@@ -221,6 +232,24 @@ test "builder freezes routes, services and lifecycle into a runtime" {
     try std.testing.expectEqual(@as(usize, 0), owned.app.middleware.len);
     try std.testing.expect(owned.app.services == null);
     try owned.deinit();
+}
+
+test "runtime dispatch uses the compiled route index" {
+    const handler = struct {
+        fn run(ctx: *app.Context) !http.Response {
+            return http.Response.text(ctx.param("id") orelse "static");
+        }
+    }.run;
+    var builder = try Builder.init(std.testing.allocator, .{});
+    defer builder.deinit();
+    try builder.addRoute(.{ .method = .GET, .pattern = "/users/:id", .handler = handler });
+    try builder.addRoute(.{ .method = .GET, .pattern = "/users/me", .handler = handler });
+    var runtime = try builder.build();
+    defer runtime.deinit() catch unreachable;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const response = runtime.app.handle(arena.allocator(), try http.Request.init(.GET, "/users/me", &.{}, ""));
+    try std.testing.expectEqualStrings("static", response.body);
 }
 
 test "new subsystem entry points compile without changing runtime ownership" {

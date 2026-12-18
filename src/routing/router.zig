@@ -3,6 +3,7 @@ const http = @import("../http/root.zig");
 const middleware = @import("../middleware/chain.zig");
 const matcher = @import("matcher.zig");
 const params = @import("params.zig");
+const path = @import("path.zig");
 
 pub const Param = params.Param;
 pub const Params = params.Params;
@@ -12,6 +13,9 @@ pub const overlaps = matcher.overlaps;
 pub const match = matcher.match;
 pub const specificity = matcher.specificity;
 pub const ambiguityScore = matcher.ambiguityScore;
+pub const decodePath = path.decodePath;
+pub const parseQuery = path.parseQuery;
+pub const QueryParams = path.QueryParams;
 
 pub const Route = struct {
     method: http.Method,

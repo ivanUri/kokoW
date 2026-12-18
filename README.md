@@ -114,7 +114,7 @@ deployment gates that still require implementation.
 | Implemented foundation | Explicitly deferred |
 |---|---|
 | Transport-independent dispatch, concurrent serving, keep-alive and deadlines | TLS, distributed rate limiting and observability exporters/alerting |
-| Static/parameterized/wildcard routes, named reverse generation, precedence and method matching | Trie optimization, path decoding and dynamic route registry |
+| Static/parameterized/wildcard routes, safe path normalization, bounded query parsing, compiled route ordering, named reverse generation, precedence and method matching | Dynamic route registry and richer query decoding |
 | Middleware pipeline, route groups, error mapping, fail-closed auth and bounded rate-limit gates | Concrete credential provider, sessions and CSRF |
 | Typed JSON inputs and outputs, generated HTTP bindings and OpenAPI/TypeScript client | Frontend framework integration |
 | Bounded HTTP/1 head/body, chunked body, streaming response and optional WebSocket protocol adapter | HTTP/2, native upgrade I/O, TLS |
@@ -122,8 +122,10 @@ deployment gates that still require implementation.
 | Loopback demo, wire tests, request/trace instrumentation, health probes, CI and benchmark baseline | Production hardening and enforced performance SLA |
 
 The transport uses Zig's standard HTTP/1 implementation rather than introducing
-a novel wire parser. Path parameters and queries remain raw encoded bytes. Request
-and response lifetimes are bounded by the dispatch arena; see
+a novel wire parser. Path parameters decode only RFC3986 unreserved bytes;
+reserved delimiters such as `%2F` remain encoded, and query parsing is bounded
+without imposing product-specific percent-decoding. Request and response
+lifetimes are bounded by the dispatch arena; see
 [Architecture](docs/ARCHITECTURE.md) and [Roadmap](docs/ROADMAP.md).
 
 ## Verification

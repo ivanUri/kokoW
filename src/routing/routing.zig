@@ -6,6 +6,8 @@
 pub const matcher = @import("matcher.zig");
 pub const params = @import("params.zig");
 pub const router = @import("router.zig");
+pub const path = @import("path.zig");
+pub const index = @import("index.zig");
 
 pub const Param = router.Param;
 pub const Params = router.Params;
@@ -15,3 +17,9 @@ pub const group = router.group;
 pub const validate = router.validate;
 pub const overlaps = router.overlaps;
 pub const match = router.match;
+pub const specificity = router.specificity;
+pub const ambiguityScore = router.ambiguityScore;
+pub const decodePath = path.decodePath;
+pub const parseQuery = path.parseQuery;
+pub const QueryParams = path.QueryParams;
+pub const RouteIndex = index.Index;

@@ -7,7 +7,7 @@ the framework is production-complete.
 |---|---|---|---|
 | Composition and ownership | IMPLEMENTED | `ApplicationBuilder`/`Runtime` tests, including allocation-failure cleanup | OS signal wiring and hard active-task shutdown deadline |
 | Modules and DI | IMPLEMENTED | Dependency-cycle and typed-registry tests | No request/transient scopes |
-| Routing and middleware | IMPLEMENTED | Named/wildcard matching, reverse URL generation, automatic OPTIONS/Allow and CORS integration tests | No path decoding, optimized trie or dynamic route registry |
+| Routing and middleware | IMPLEMENTED | Named/wildcard matching, safe unreserved path normalization, bounded query parsing, compiled specificity ordering, reverse URL generation, automatic OPTIONS/Allow and CORS integration tests | Query percent-decoding, dynamic route registry and product-specific CORS policy remain application-owned |
 | Transport | IMPLEMENTED | Bounded worker pool, socket `operateTimeout`, cancellation-aware close, keep-alive, streaming and benchmark harness | No enforced performance threshold; cancellation depends on backend `netShutdown` |
 | Koko IDL | VERIFIED baseline | `idl-check` validates IDL, native adapters, OpenAPI and TypeScript artifacts | Additional encodings and frontend integration remain separate |
 | Security | IMPLEMENTED boundary | Threat model, bounded hostile-input tests, fail-closed auth/authorization and bounded rate-limit gates | Concrete credential provider, TLS, distributed coordination and telemetry remain deferred |

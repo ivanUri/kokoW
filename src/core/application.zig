@@ -5,7 +5,7 @@
 //! the lifetime of App; runtime ownership transfer remains in Builder.
 const std = @import("std");
 const http = @import("../http/root.zig");
-const routing = @import("../routing/router.zig");
+const routing = @import("../routing/routing.zig");
 const middleware = @import("../middleware/chain.zig");
 const context = @import("../middleware/context.zig");
 const services = @import("../services/registry.zig");
@@ -47,6 +47,7 @@ pub const App = struct {
     middleware: []const Middleware,
     services: ?*const services.Registry = null,
     cors: ?cors.Policy = null,
+    index: ?*const routing.RouteIndex = null,
 
     /// Validates all borrowed route metadata before returning an immutable App.
     pub fn init(routes: []const Route, middleware_table: []const Middleware) !App {
@@ -76,6 +77,12 @@ pub const App = struct {
         return result;
     }
 
+    pub fn withIndex(self: App, index: *const routing.RouteIndex) App {
+        var result = self;
+        result.index = index;
+        return result;
+    }
+
     pub fn withCors(self: App, policy: cors.Policy) !App {
         try policy.validate();
         var result = self;
@@ -90,6 +97,19 @@ pub const App = struct {
     };
 
     fn resolve(self: App, method: http.Method, path: []const u8) ?Match {
+        if (self.index) |index| {
+            for (index.order) |route_index| {
+                const route = self.routes[route_index];
+                if (route.method != method) continue;
+                const matched = routing.match(route.pattern, path) orelse continue;
+                return .{
+                    .route = route,
+                    .params = matched,
+                    .score = routing.specificity(route.pattern) catch unreachable,
+                };
+            }
+            return null;
+        }
         var best: ?Match = null;
         for (self.routes) |route| {
             if (route.method != method) continue;
@@ -239,29 +259,35 @@ pub const App = struct {
         request_deadline: ?*const deadline.Deadline,
         io: ?std.Io,
     ) http.Response {
-        if (request.method == .OPTIONS) {
-            const response = self.optionsResponse(allocator, request.path) catch
+        const decoded_path_buffer = allocator.alloc(u8, request.path.len) catch
+            return http.Response.text("Internal server error").withStatus(.internal_server_error);
+        const decoded_path = routing.decodePath(request.path, decoded_path_buffer) catch
+            return http.Response.text("Invalid path").withStatus(.bad_request);
+        var routed_request = request;
+        routed_request.path = decoded_path;
+        if (routed_request.method == .OPTIONS) {
+            const response = self.optionsResponse(allocator, routed_request.path) catch
                 return http.Response.text("Internal server error").withStatus(.internal_server_error);
             const preflight = response orelse return http.Response.text("Not found").withStatus(.not_found);
-            return self.applyCors(allocator, request, preflight, true) catch
+            return self.applyCors(allocator, routed_request, preflight, true) catch
                 http.Response.text("Internal server error").withStatus(.internal_server_error);
         }
-        const selected = self.resolve(request.method, request.path) orelse
-            (if (request.method == .HEAD) self.resolve(.GET, request.path) else null);
+        const selected = self.resolve(routed_request.method, routed_request.path) orelse
+            (if (routed_request.method == .HEAD) self.resolve(.GET, routed_request.path) else null);
         const found = selected orelse {
-            const response = self.unmatched(allocator, request.path) catch
+            const response = self.unmatched(allocator, routed_request.path) catch
                 return http.Response.text("Internal server error").withStatus(.internal_server_error);
-            return self.applyCors(allocator, request, response, false) catch
+            return self.applyCors(allocator, routed_request, response, false) catch
                 http.Response.text("Internal server error").withStatus(.internal_server_error);
         };
         var ctx: Context = .{
             .allocator = allocator,
-            .request = request,
+            .request = routed_request,
             .params = found.params,
             .operation_id = found.route.operation_id,
-            .request_id = request.request_id,
-            .trace_id = request.trace_id,
-            .span_id = request.span_id,
+            .request_id = routed_request.request_id,
+            .trace_id = routed_request.trace_id,
+            .span_id = routed_request.span_id,
             .services = self.services,
             .cancellation = token,
             .deadline = request_deadline,
@@ -272,7 +298,7 @@ pub const App = struct {
             .route_middleware = found.route.middleware,
             .handler = found.route.handler,
         }).run(&ctx) catch http.Response.text("Internal server error").withStatus(.internal_server_error);
-        return self.applyCors(allocator, request, response, false) catch
+        return self.applyCors(allocator, routed_request, response, false) catch
             http.Response.text("Internal server error").withStatus(.internal_server_error);
     }
 };
@@ -327,4 +353,23 @@ test "application keeps parameter routes ahead of wildcard fallbacks" {
     defer arena.deinit();
     const response = app.handle(arena.allocator(), try http.Request.init(.GET, "/files/readme.txt", &.{}, ""));
     try std.testing.expectEqual(http.Status.ok, response.status);
+}
+
+test "application decodes unreserved path bytes without changing wildcard boundaries" {
+    const handler = struct {
+        fn run(ctx: *Context) !http.Response {
+            return http.Response.text(ctx.param("value") orelse "missing");
+        }
+    }.run;
+    const app = try App.init(&.{
+        .{ .method = .GET, .pattern = "/users/:value", .handler = handler },
+        .{ .method = .GET, .pattern = "/assets/*value", .handler = handler },
+    }, &.{});
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const decoded = app.handle(arena.allocator(), try http.Request.init(.GET, "/users/%41lice", &.{}, ""));
+    try std.testing.expectEqualStrings("Alice", decoded.body);
+    const reserved = app.handle(arena.allocator(), try http.Request.init(.GET, "/assets/css%2Fapp.css", &.{}, ""));
+    try std.testing.expectEqualStrings("css%2Fapp.css", reserved.body);
 }

@@ -149,6 +149,24 @@ static/parameter/wildcard precedence, safe reverse URL generation, automatic
 | `zig build -Dwith-idl=true idl-check` | PASS: 1/1 contract test |
 | `zig build -Dwith-websocket=true websocket-check` | PASS |
 
+## Safe path normalization and compiled route index batch - 2026-12-19
+
+Routing now decodes only RFC3986 unreserved path bytes, preserves encoded
+reserved delimiters such as `%2F`, exposes a fixed-capacity query parser, and
+builds an immutable specificity-ordered route index owned by `Runtime`.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 90/90 tests |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 90/90 tests |
+| `zig build` | PASS |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `node tools/codegen/check.ts` | PASS |
+| `node tools/codegen/client-check.ts` | PASS |
+| `zig build -Dwith-idl=true idl-check` | PASS: 1/1 contract test |
+| `zig build -Dwith-websocket=true websocket-check` | PASS |
+
 ## Trace propagation and runtime metrics batch - 2026-12-19
 
 The operational core now validates W3C `traceparent`, propagates trace/span

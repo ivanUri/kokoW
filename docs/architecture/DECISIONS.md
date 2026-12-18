@@ -105,5 +105,6 @@ Routes now support named reverse generation, trailing wildcard capture and
 deterministic static/parameter/wildcard precedence. The application emits
 automatic `OPTIONS/Allow` responses and may attach an explicit validated CORS
 policy; preflight origin, method and requested-header checks are enforced.
-Path decoding, dynamic registration and product-specific origin trust remain
-outside the router. See [ADR-0011](adr/0011-route-completeness-and-cors.md).
+Dynamic registration and product-specific origin trust remain outside the
+router. Safe path normalization and compiled route ordering are specified in
+[ADR-0012](adr/0012-safe-path-normalization-and-compiled-route-index.md).
