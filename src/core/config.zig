@@ -3,21 +3,40 @@ const std = @import("std");
 
 pub const Config = struct {
     max_routes: usize = 512,
-    max_middleware: usize = 64,
+    max_middleware: usize = 32,
     max_modules: usize = 64,
     max_services: usize = 128,
+    max_headers: usize = 64,
+    max_response_headers: usize = 32,
     max_body_bytes: usize = 1024 * 1024,
+    max_connections: ?usize = null,
+    read_timeout_ms: ?u64 = null,
+    write_timeout_ms: ?u64 = null,
+    shutdown_timeout_ms: ?u64 = null,
 
     pub fn validate(self: Config) !void {
         if (self.max_routes == 0) return error.InvalidRouteLimit;
         if (self.max_middleware == 0) return error.InvalidMiddlewareLimit;
         if (self.max_modules == 0) return error.InvalidModuleLimit;
         if (self.max_services == 0) return error.InvalidServiceLimit;
+        if (self.max_headers == 0 or self.max_headers > 64) return error.InvalidHeaderLimit;
+        if (self.max_response_headers == 0 or self.max_response_headers > 32) return error.InvalidResponseHeaderLimit;
         if (self.max_body_bytes == 0) return error.InvalidBodyLimit;
+        if (self.max_connections) |limit| if (limit == 0) return error.InvalidConnectionLimit;
+        if (self.read_timeout_ms) |timeout| if (timeout == 0) return error.InvalidReadTimeout;
+        if (self.write_timeout_ms) |timeout| if (timeout == 0) return error.InvalidWriteTimeout;
+        if (self.shutdown_timeout_ms) |timeout| if (timeout == 0) return error.InvalidShutdownTimeout;
     }
 };
 
 test "default configuration is valid" {
     const settings = Config{};
     try settings.validate();
+}
+
+test "configuration rejects unsafe or unsupported zero limits" {
+    try std.testing.expectError(error.InvalidHeaderLimit, (Config{ .max_headers = 65 }).validate());
+    try std.testing.expectError(error.InvalidResponseHeaderLimit, (Config{ .max_response_headers = 33 }).validate());
+    try std.testing.expectError(error.InvalidConnectionLimit, (Config{ .max_connections = 0 }).validate());
+    try std.testing.expectError(error.InvalidReadTimeout, (Config{ .read_timeout_ms = 0 }).validate());
 }

@@ -10,23 +10,27 @@
 - Added a minimal Zig-only example.
 - Added architecture references, decisions, dependency boundaries and threat
   model.
+- Hardened builder ownership, lifecycle rollback, module validation and typed
+  service identity; allocation-failure cleanup is covered.
+- Added a real request-scope contract with cancellation, deadlines and server
+  integration, without claiming concurrent serving or interruptible socket I/O.
 
 ## Next safe batch
 
-1. Add a transport interface without changing `App` semantics.
-2. Introduce explicit deadline/cancellation contracts and tests before adding
-   concurrent serving.
-3. Add wildcard/OPTIONS route semantics only with conflict tests.
-4. Define versioned KokoW HTTP mapping metadata and connect one generated
+1. Implement bounded concurrent serving behind the request-scope contract;
+   add socket-level timeout behavior and load/failure evidence.
+2. Add wildcard/OPTIONS route semantics only with conflict tests.
+3. Define versioned KokoW HTTP mapping metadata and connect one generated
    endpoint; do not modify Koko IDL semantics.
-5. Add allocator-failure and hostile-input fixtures.
-6. Add a benchmark harness and report actual p50/p95/p99, allocations and
+4. Add allocator-failure and hostile-input fixtures beyond the current core
+   allocation-failure test.
+5. Add a benchmark harness and report actual p50/p95/p99, allocations and
    binary size before making performance claims.
 
 ## Known blockers
 
 - Current `std.http.Server` adapter is sequential and one request per
-  connection.
+  connection; `RequestScope` does not interrupt blocking reads/writes.
 - No TLS, authentication, sessions, rate limiting or storage adapter is
   implemented.
 - Browser E2E requires a compatible Chromium executable.

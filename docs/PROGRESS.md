@@ -123,5 +123,34 @@ required.
 
 Architecture and feature status are tracked independently in
 `docs/FEATURE_MATRIX.json`. Remaining runtime gaps are sequential transport,
-deadlines, cancellation, concurrency, security adapters, generated HTTP
-bindings and benchmark evidence.
+socket-level deadlines, interruptible cancellation, concurrency, security
+adapters, generated HTTP bindings and benchmark evidence.
+
+## Architecture hardening and request-scope batch — 2026-12-18
+
+This batch hardens the composition foundation and makes the first runtime
+contract executable. Builder transfers validate before ownership moves and
+release partially transferred allocations on failure. Lifecycle shutdown is
+retryable after cleanup errors; module graphs validate before configuration;
+service type identity is independent of diagnostic type names. The HTTP
+adapter now creates `RequestScope` and passes cancellation/deadline contracts
+into `Context`.
+
+This does not promote the P0 concurrency requirement: the server remains a
+blocking, one-request-per-connection adapter and no socket read/write timeout
+or load result is claimed.
+
+| Command | Result |
+|---|---|
+| `zig build test --summary all` | PASS: 29/29 |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 29/29 |
+| `zig build fmt` | PASS |
+| `zig build && node scripts/smoke.ts` | PASS: 7/7 |
+| Taskboard `zig build test` and ReleaseSafe | PASS: 3/3 each |
+| Taskboard `node smoke.ts` | PASS: 21/21 plus restart reset |
+| `zig build` in `examples/minimal` | PASS |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: 1/1 test, 6/6 build steps |
+| `node scripts/progress.ts --json` | PASS: 12 feature records; dependency/evidence checks enabled |
+
+Platform: Darwin arm64, Zig 0.17.1, Node 22.19.0. Cross-platform CI and
+browser E2E remain unverified in this batch.

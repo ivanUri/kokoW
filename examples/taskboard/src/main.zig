@@ -35,10 +35,7 @@ fn buildApplication(allocator: std.mem.Allocator, state: *model.Store) !w.Runtim
     try builder.addRoute(.{ .method = .GET, .pattern = "/health", .handler = health, .operation_id = "health" });
     try builder.use(headers);
     try builder.addModule(tasks.definition);
-    const runtime = builder.build() catch |err| {
-        builder.deinit();
-        return err;
-    };
+    const runtime = try builder.build();
     builder.deinit();
     return runtime;
 }
@@ -50,17 +47,17 @@ pub fn main(init: std.process.Init) !void {
     const address = try std.Io.net.IpAddress.parse("127.0.0.1", port);
     var state: model.Store = .{};
     var runtime = try buildApplication(init.gpa, &state);
-    defer runtime.deinit();
+    defer runtime.deinit() catch unreachable;
     try runtime.start();
     defer runtime.shutdown() catch {};
     std.log.info("Taskboard powered by KokoW at http://127.0.0.1:{d}", .{port});
-    try w.server.serve(init.io, init.gpa, address, runtime.app, .{ .max_body_bytes = 4096 });
+    try w.server.serve(init.io, init.gpa, address, runtime.app, w.server.Options.fromConfig(runtime.config));
 }
 
 test "taskboard module dispatch creates, updates, lists and deletes tasks" {
     var state: model.Store = .{};
     var runtime = try buildApplication(std.testing.allocator, &state);
-    defer runtime.deinit();
+    defer runtime.deinit() catch unreachable;
     try runtime.start();
     defer runtime.shutdown() catch unreachable;
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);

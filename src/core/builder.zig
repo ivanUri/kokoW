@@ -6,6 +6,14 @@ const lifecycle = @import("lifecycle.zig");
 const module = @import("module.zig");
 const services = @import("services.zig");
 
+pub const State = enum {
+    configuring,
+    building,
+    built,
+    failed,
+    deinitialized,
+};
+
 pub const Builder = struct {
     allocator: std.mem.Allocator,
     config: config.Config,
@@ -14,7 +22,7 @@ pub const Builder = struct {
     modules: module.Registry,
     services: services.Registry,
     lifecycle: lifecycle.Lifecycle,
-    built: bool = false,
+    state: State = .configuring,
 
     pub fn init(allocator: std.mem.Allocator, settings: config.Config) !Builder {
         try settings.validate();
@@ -28,28 +36,48 @@ pub const Builder = struct {
     }
 
     pub fn deinit(self: *Builder) void {
+        if (self.state == .deinitialized) return;
         self.routes.deinit(self.allocator);
         self.middleware.deinit(self.allocator);
         self.modules.deinit();
         self.services.deinit();
-        self.lifecycle.deinit();
-        self.* = undefined;
+        self.lifecycle.deinit() catch unreachable;
+        self.state = .deinitialized;
+    }
+
+    fn ensureRegistration(self: *const Builder) !void {
+        return switch (self.state) {
+            .configuring, .building => {},
+            .built => error.BuilderFrozen,
+            .failed => error.BuilderFailed,
+            .deinitialized => error.BuilderDeinitialized,
+        };
+    }
+
+    fn ensureConfiguring(self: *const Builder) !void {
+        if (self.state != .configuring) return switch (self.state) {
+            .building => error.BuilderBuilding,
+            .built => error.BuilderFrozen,
+            .failed => error.BuilderFailed,
+            .deinitialized => error.BuilderDeinitialized,
+            .configuring => unreachable,
+        };
     }
 
     pub fn addRoute(self: *Builder, route: app.Route) !void {
-        if (self.built) return error.BuilderFrozen;
+        try self.ensureRegistration();
         if (self.routes.items.len >= self.config.max_routes) return error.TooManyRoutes;
         try self.routes.append(self.allocator, route);
     }
 
     pub fn use(self: *Builder, middleware: app.Middleware) !void {
-        if (self.built) return error.BuilderFrozen;
+        try self.ensureRegistration();
         if (self.middleware.items.len >= self.config.max_middleware) return error.TooManyMiddleware;
         try self.middleware.append(self.allocator, middleware);
     }
 
     pub fn provide(self: *Builder, comptime T: type, value: *T) !void {
-        if (self.built) return error.BuilderFrozen;
+        try self.ensureRegistration();
         if (self.services.entries.items.len >= self.config.max_services) return error.TooManyServices;
         try self.services.provide(T, value);
     }
@@ -59,38 +87,57 @@ pub const Builder = struct {
     }
 
     pub fn addModule(self: *Builder, definition: module.Definition) !void {
-        if (self.built) return error.BuilderFrozen;
+        try self.ensureRegistration();
         if (self.modules.modules.items.len >= self.config.max_modules) return error.TooManyModules;
         try self.modules.add(definition);
     }
 
     pub fn addLifecycleHook(self: *Builder, hook: lifecycle.Hook) !void {
-        if (self.built) return error.BuilderFrozen;
+        try self.ensureRegistration();
         try self.lifecycle.add(hook);
     }
 
     pub fn build(self: *Builder) !Runtime {
-        if (self.built) return error.BuilderFrozen;
-        try self.modules.configure(@ptrCast(self));
+        try self.ensureConfiguring();
+        self.state = .building;
+        errdefer {
+            if (self.state == .building) self.state = .failed;
+        }
+
+        // Validate the complete graph before any module callback can mutate
+        // the builder or allocate application resources.
+        const order = try self.modules.validate(self.allocator);
+        defer self.allocator.free(order);
+        try self.modules.configureOrdered(order, @ptrCast(self));
+
+        // Validate borrowed tables before transferring their backing storage.
+        _ = try app.App.init(self.routes.items, self.middleware.items);
         self.services.freeze();
         try self.lifecycle.markReady();
 
-        const routes = try self.routes.toOwnedSlice(self.allocator);
-        const middleware = try self.middleware.toOwnedSlice(self.allocator);
-        errdefer {
-            self.allocator.free(routes);
-            self.allocator.free(middleware);
-        }
-        const runtime_app = try app.App.init(routes, middleware);
-        self.built = true;
-
-        const modules = self.modules;
-        self.modules = module.Registry.init(self.allocator);
+        // Allocate every destination before moving an owned registry. If any
+        // later allocation fails, the builder still owns all registries.
         const registered_services = try self.allocator.create(services.Registry);
+        errdefer self.allocator.destroy(registered_services);
+
+        // Transfer slices transactionally. The route slice is freed if the
+        // middleware transfer fails; the builder's empty ArrayList is safe to
+        // deinit on the failed path.
+        const routes = try self.routes.toOwnedSlice(self.allocator);
+        errdefer self.allocator.free(routes);
+        const middleware = self.middleware.toOwnedSlice(self.allocator) catch |err| {
+            self.allocator.free(routes);
+            return err;
+        };
+        const runtime_app = app.App.init(routes, middleware) catch unreachable;
+
         registered_services.* = self.services;
         self.services = services.Registry.init(self.allocator);
+        const modules = self.modules;
+        self.modules = module.Registry.init(self.allocator);
         const runtime_lifecycle = self.lifecycle;
         self.lifecycle = lifecycle.Lifecycle.init(self.allocator);
+        self.state = .built;
 
         return .{
             .allocator = self.allocator,
@@ -111,26 +158,40 @@ pub const Runtime = struct {
     routes: []const app.Route,
     middleware: []const app.Middleware,
     modules: module.Registry,
-    services: *services.Registry,
+    services: ?*services.Registry,
     lifecycle: lifecycle.Lifecycle,
     config: config.Config,
+    deinitialized: bool = false,
 
     pub fn start(self: *Runtime) !void {
+        if (self.deinitialized) return error.RuntimeDeinitialized;
         try self.lifecycle.start();
     }
 
     pub fn shutdown(self: *Runtime) !void {
+        if (self.deinitialized) return error.RuntimeDeinitialized;
         try self.lifecycle.shutdown();
     }
 
-    pub fn deinit(self: *Runtime) void {
-        self.lifecycle.deinit();
-        self.services.deinit();
-        self.allocator.destroy(self.services);
+    /// Runtime owns its tables and registry. It refuses to release them while
+    /// lifecycle resources are active; callers must shutdown first. Repeated
+    /// deinit on the same handle is harmless. Runtime values are move-only by
+    /// convention because Zig has no language-level move semantics.
+    pub fn deinit(self: *Runtime) !void {
+        if (self.deinitialized) return;
+        try self.lifecycle.deinit();
+        if (self.services) |registry| {
+            registry.deinit();
+            self.allocator.destroy(registry);
+            self.services = null;
+        }
         self.modules.deinit();
         self.allocator.free(self.routes);
         self.allocator.free(self.middleware);
-        self.* = undefined;
+        self.routes = &.{};
+        self.middleware = &.{};
+        self.app.services = null;
+        self.deinitialized = true;
     }
 };
 
@@ -141,11 +202,48 @@ test "builder freezes routes, services and lifecycle into a runtime" {
     try builder.provide(u32, &value);
     const runtime = try builder.build();
     var owned = runtime;
-    defer owned.deinit();
-    try std.testing.expectEqual(@as(?*u32, &value), owned.services.resolve(u32));
+    defer owned.deinit() catch unreachable;
+    try std.testing.expectEqual(@as(?*u32, &value), owned.services.?.resolve(u32));
     try std.testing.expectError(error.BuilderFrozen, builder.addRoute(.{
         .method = .GET,
         .pattern = "/",
         .handler = undefined,
     }));
+    try owned.deinit();
+    try owned.deinit();
+}
+
+test "builder is failure-safe for every allocator failure" {
+    const buildOnce = struct {
+        fn run(allocator: std.mem.Allocator) !void {
+            var value: u32 = 7;
+            var builder = try Builder.init(allocator, .{});
+            defer builder.deinit();
+            try builder.provide(u32, &value);
+            try builder.addRoute(.{ .method = .GET, .pattern = "/", .handler = undefined });
+            var runtime = try builder.build();
+            try runtime.shutdown();
+            try runtime.deinit();
+        }
+    }.run;
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, buildOnce, .{});
+}
+
+test "module configuration failure leaves the builder failed and deinitializable" {
+    const failing = struct {
+        fn configure(_: *anyopaque) !void {
+            return error.ModuleConfigurationFailed;
+        }
+    }.configure;
+    var builder = try Builder.init(std.testing.allocator, .{});
+    try builder.addModule(.{ .name = "broken", .configure = failing });
+    try std.testing.expectError(error.ModuleConfigurationFailed, builder.build());
+    try std.testing.expectEqual(State.failed, builder.state);
+    try std.testing.expectError(error.BuilderFailed, builder.addRoute(.{
+        .method = .GET,
+        .pattern = "/",
+        .handler = undefined,
+    }));
+    builder.deinit();
+    builder.deinit();
 }

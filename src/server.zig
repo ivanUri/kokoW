@@ -3,6 +3,8 @@
 const std = @import("std");
 const http = @import("http.zig");
 const App = @import("app.zig").App;
+const core_config = @import("core/config.zig");
+const transport = @import("runtime/transport.zig");
 
 pub const header_buffer_bytes = 16 * 1024;
 pub const max_headers = 64;
@@ -10,8 +12,31 @@ pub const max_response_headers = 32;
 
 pub const Options = struct {
     max_body_bytes: usize = 1024 * 1024,
-    /// A bounded accept count is useful for embedders and smoke tests.
+    max_headers: usize = max_headers,
+    max_response_headers: usize = max_response_headers,
+    request_timeout_ms: ?u64 = null,
+    write_timeout_ms: ?u64 = null,
+    /// A bounded accept count is useful for embedders and smoke tests. It is
+    /// a total accept budget for this sequential adapter, not active capacity.
     max_connections: ?usize = null,
+
+    pub fn fromConfig(config: core_config.Config) Options {
+        return .{
+            .max_body_bytes = config.max_body_bytes,
+            .max_headers = config.max_headers,
+            .max_response_headers = config.max_response_headers,
+            .request_timeout_ms = config.read_timeout_ms,
+            .write_timeout_ms = config.write_timeout_ms,
+            .max_connections = config.max_connections,
+        };
+    }
+
+    pub fn validate(self: Options) !void {
+        if (self.max_body_bytes == 0) return error.InvalidBodyLimit;
+        if (self.max_headers == 0 or self.max_headers > max_headers) return error.InvalidHeaderLimit;
+        if (self.max_response_headers == 0 or self.max_response_headers > max_response_headers) return error.InvalidResponseHeaderLimit;
+        if (self.max_connections) |limit| if (limit == 0) return error.InvalidConnectionLimit;
+    }
 };
 
 fn reservedHeader(name: []const u8) bool {
@@ -21,10 +46,10 @@ fn reservedHeader(name: []const u8) bool {
     return false;
 }
 
-fn writeResponse(req: *std.http.Server.Request, response: http.Response) !void {
+fn writeResponse(req: *std.http.Server.Request, response: http.Response, options: Options) !void {
     var headers: [max_response_headers + 1]http.Header = undefined;
     const code = @backingInt(response.status);
-    if (response.headers.len > max_response_headers or !http.isHeaderValue(response.content_type) or
+    if (response.headers.len > options.max_response_headers or !http.isHeaderValue(response.content_type) or
         code < 200 or code > 599) return writeError(req, .internal_server_error, "Internal server error");
     headers[0] = .{ .name = "content-type", .value = response.content_type };
     for (response.headers, 0..) |header, i| {
@@ -57,8 +82,26 @@ fn writeError(req: *std.http.Server.Request, status: http.Status, message: []con
 /// Handles a single HTTP/1 message. Also supports in-memory wire-level tests.
 /// No reuse of the connection is permitted, including after an error.
 pub fn handleOne(app: App, allocator: std.mem.Allocator, input: *std.Io.Reader, output: *std.Io.Writer, options: Options) !void {
-    var transport = std.http.Server.init(input, output);
-    var req = try transport.receiveHead();
+    return handleOneWithIo(null, app, allocator, input, output, options);
+}
+
+/// Handles one request while carrying the actual runtime I/O into the request
+/// scope. The nullable I/O keeps the in-memory adapter and its wire tests
+/// transport-independent.
+pub fn handleOneWithIo(
+    io: ?std.Io,
+    app: App,
+    allocator: std.mem.Allocator,
+    input: *std.Io.Reader,
+    output: *std.Io.Writer,
+    options: Options,
+) !void {
+    try options.validate();
+    var scope = transport.RequestScope.init(allocator, io, options.request_timeout_ms, options.write_timeout_ms);
+    defer scope.close();
+    try scope.begin();
+    var http_server = std.http.Server.init(input, output);
+    var req = try http_server.receiveHead();
 
     var arena = std.heap.ArenaAllocator.init(allocator);
     defer arena.deinit();
@@ -90,7 +133,7 @@ pub fn handleOne(app: App, allocator: std.mem.Allocator, input: *std.Io.Reader, 
     var host_count: usize = 0;
     var cursor = req.iterateHeaders();
     while (cursor.next()) |header| {
-        if (headers.items.len == max_headers) return writeError(&req, .request_header_fields_too_large, "Too many headers");
+        if (headers.items.len == options.max_headers) return writeError(&req, .request_header_fields_too_large, "Too many headers");
         if (!http.isToken(header.name) or !http.isHeaderValue(header.value))
             return writeError(&req, .bad_request, "Invalid header");
         if (std.ascii.eqlIgnoreCase(header.name, "host")) {
@@ -119,12 +162,16 @@ pub fn handleOne(app: App, allocator: std.mem.Allocator, input: *std.Io.Reader, 
         reader.readSliceAll(body) catch return writeError(&req, .bad_request, "Incomplete request body");
         request.body = body;
     }
-    return writeResponse(&req, app.handle(a, request));
+    try scope.dispatch();
+    const response = app.handleWithRuntime(a, request, &scope.cancellation, &scope.deadline, io);
+    try scope.write();
+    return writeResponse(&req, response, options);
 }
 
 /// Simple blocking loopback-ready server. The caller chooses the bind address.
-/// P0 intentionally has no concurrency, timeouts, TLS or keep-alive.
+/// P0 intentionally has no concurrency, socket-level timeouts, TLS or keep-alive.
 pub fn serve(io: std.Io, allocator: std.mem.Allocator, address: std.Io.net.IpAddress, app: App, options: Options) !void {
+    try options.validate();
     var listener = try address.listen(io, .{ .reuse_address = true });
     defer listener.deinit(io);
     var accepted: usize = 0;
@@ -138,7 +185,7 @@ pub fn serve(io: std.Io, allocator: std.mem.Allocator, address: std.Io.net.IpAdd
             var reader = connection.reader(io, &read_buffer);
             var writer = connection.writer(io, &write_buffer);
             // A bad or disconnected client must not terminate the listener.
-            handleOne(app, allocator, &reader.interface, &writer.interface, options) catch |err| {
+            handleOneWithIo(io, app, allocator, &reader.interface, &writer.interface, options) catch |err| {
                 std.log.debug("HTTP connection ended: {s}", .{@errorName(err)});
             };
         }
@@ -193,4 +240,21 @@ test "HTTP wire rejects ambiguity, invalid host and unsafe response headers" {
     try testWire("GET / HTTP/1.1\r\n\r\n", .{}, &.{"400"}, null);
     try testWire("GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n", .{}, &.{"400"}, null);
     try testWire("GET /invalid HTTP/1.1\r\nHost: localhost\r\n\r\n", .{}, &.{"500"}, "X-Bad");
+}
+
+test "transport options map config limits and reject invalid values" {
+    const options = Options.fromConfig(.{
+        .max_body_bytes = 128,
+        .max_headers = 4,
+        .max_response_headers = 3,
+        .max_connections = 2,
+        .read_timeout_ms = 10,
+        .write_timeout_ms = 20,
+    });
+    try options.validate();
+    try std.testing.expectEqual(@as(usize, 128), options.max_body_bytes);
+    try std.testing.expectEqual(@as(?u64, 10), options.request_timeout_ms);
+    try std.testing.expectEqual(@as(?u64, 20), options.write_timeout_ms);
+    try std.testing.expectError(error.InvalidHeaderLimit, (Options{ .max_headers = max_headers + 1 }).validate());
+    try std.testing.expectError(error.InvalidConnectionLimit, (Options{ .max_connections = 0 }).validate());
 }

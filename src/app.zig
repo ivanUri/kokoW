@@ -3,6 +3,8 @@ const std = @import("std");
 const http = @import("http.zig");
 const router = @import("router.zig");
 const service_registry = @import("core/services.zig");
+const cancellation = @import("runtime/cancellation.zig");
+const deadline = @import("runtime/deadline.zig");
 
 pub const Context = struct {
     allocator: std.mem.Allocator,
@@ -11,6 +13,9 @@ pub const Context = struct {
     /// Named route only, for application logging/metrics.
     operation_id: ?[]const u8 = null,
     services: ?*const service_registry.Registry = null,
+    cancellation: ?*const cancellation.Token = null,
+    deadline: ?*const deadline.Deadline = null,
+    io: ?std.Io = null,
 
     pub fn param(self: *const Context, name: []const u8) ?[]const u8 {
         return self.params.get(name);
@@ -19,6 +24,11 @@ pub const Context = struct {
     pub fn service(self: *const Context, comptime T: type) ?*T {
         const registry = self.services orelse return null;
         return registry.resolve(T);
+    }
+
+    pub fn check(self: *const Context) !void {
+        if (self.cancellation) |token| try token.check();
+        if (self.deadline) |value| if (value.when != null) try value.check(self.io orelse return error.DeadlineUnavailable);
     }
 };
 
@@ -151,6 +161,28 @@ pub const App = struct {
     /// adapter supplies a per-request arena. Embedders must provide equivalent
     /// lifetime management. Errors are not disclosed to clients.
     pub fn handle(self: App, allocator: std.mem.Allocator, request: http.Request) http.Response {
+        return self.handleInternal(allocator, request, null, null, null);
+    }
+
+    pub fn handleWithRuntime(
+        self: App,
+        allocator: std.mem.Allocator,
+        request: http.Request,
+        token: *const cancellation.Token,
+        request_deadline: *const deadline.Deadline,
+        io: ?std.Io,
+    ) http.Response {
+        return self.handleInternal(allocator, request, token, request_deadline, io);
+    }
+
+    fn handleInternal(
+        self: App,
+        allocator: std.mem.Allocator,
+        request: http.Request,
+        token: ?*const cancellation.Token,
+        request_deadline: ?*const deadline.Deadline,
+        io: ?std.Io,
+    ) http.Response {
         const selected = self.resolve(request.method, request.path) orelse
             (if (request.method == .HEAD) self.resolve(.GET, request.path) else null);
         const found = selected orelse return self.unmatched(allocator, request.path) catch
@@ -161,6 +193,9 @@ pub const App = struct {
             .params = found.params,
             .operation_id = found.route.operation_id,
             .services = self.services,
+            .cancellation = token,
+            .deadline = request_deadline,
+            .io = io,
         };
         const next: Next = .{
             .middleware = self.middleware,
@@ -185,6 +220,13 @@ fn fail(_: *Context) !http.Response {
 
 fn deny(_: *Context, _: Next) !http.Response {
     return http.Response.text("Denied").withStatus(.forbidden);
+}
+
+fn runtimeAware(ctx: *Context) !http.Response {
+    try ctx.check();
+    if (ctx.io == null or ctx.cancellation == null or ctx.deadline == null)
+        return error.MissingRuntimeContext;
+    return http.Response.text("runtime");
 }
 
 fn wrap(ctx: *Context, next: Next) !http.Response {
@@ -222,6 +264,25 @@ test "ambiguous paths and duplicate operations rejected" {
         .{ .method = .GET, .pattern = "/a", .handler = literal, .operation_id = "fetch" },
         .{ .method = .POST, .pattern = "/b", .handler = literal, .operation_id = "fetch" },
     }, &.{}));
+}
+
+test "runtime context carries cancellation and deadline contracts" {
+    const app = try App.init(&.{.{ .method = .GET, .pattern = "/", .handler = runtimeAware }}, &.{});
+    var token = cancellation.Token{};
+    const request_deadline = deadline.Deadline.none();
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const request = try http.Request.init(.GET, "/", &.{}, "");
+    const live = app.handleWithRuntime(arena.allocator(), request, &token, &request_deadline, std.testing.io);
+    try std.testing.expectEqualStrings("runtime", live.body);
+    token.cancel();
+    try std.testing.expectEqual(http.Status.internal_server_error, app.handleWithRuntime(
+        arena.allocator(),
+        request,
+        &token,
+        &request_deadline,
+        std.testing.io,
+    ).status);
 }
 
 test "middleware short circuit and error mapping" {

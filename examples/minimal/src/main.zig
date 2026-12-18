@@ -14,8 +14,8 @@ pub fn main(init: std.process.Init) !void {
         return err;
     };
     builder.deinit();
-    defer runtime.deinit();
+    defer runtime.deinit() catch unreachable;
     try runtime.start();
     defer runtime.shutdown() catch {};
-    try w.server.serve(init.io, init.gpa, address, runtime.app, .{});
+    try w.server.serve(init.io, init.gpa, address, runtime.app, w.server.Options.fromConfig(runtime.config));
 }
