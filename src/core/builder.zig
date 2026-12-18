@@ -2,6 +2,7 @@
 const std = @import("std");
 const app = @import("../app.zig");
 const config = @import("config.zig");
+const http = @import("../http.zig");
 const lifecycle = @import("lifecycle.zig");
 const module = @import("module.zig");
 const services = @import("services.zig");
@@ -125,10 +126,11 @@ pub const Builder = struct {
         // deinit on the failed path.
         const routes = try self.routes.toOwnedSlice(self.allocator);
         errdefer self.allocator.free(routes);
-        const middleware = self.middleware.toOwnedSlice(self.allocator) catch |err| {
-            self.allocator.free(routes);
-            return err;
-        };
+        // Keep the route cleanup armed until the middleware transfer has
+        // completed. The error path must have exactly one owner for `routes`;
+        // freeing it here as well as through `errdefer` would double-free when
+        // ArrayList.toOwnedSlice reports an allocation failure.
+        const middleware = try self.middleware.toOwnedSlice(self.allocator);
         const runtime_app = app.App.init(routes, middleware) catch unreachable;
 
         registered_services.* = self.services;
@@ -190,6 +192,11 @@ pub const Runtime = struct {
         self.allocator.free(self.middleware);
         self.routes = &.{};
         self.middleware = &.{};
+        // App is a value that borrows the same tables. Clear its borrowed
+        // views as part of the owner transition so a deinitialized Runtime
+        // cannot expose freed route or middleware storage through `app`.
+        self.app.routes = &.{};
+        self.app.middleware = &.{};
         self.app.services = null;
         self.deinitialized = true;
     }
@@ -210,6 +217,9 @@ test "builder freezes routes, services and lifecycle into a runtime" {
         .handler = undefined,
     }));
     try owned.deinit();
+    try std.testing.expectEqual(@as(usize, 0), owned.app.routes.len);
+    try std.testing.expectEqual(@as(usize, 0), owned.app.middleware.len);
+    try std.testing.expect(owned.app.services == null);
     try owned.deinit();
 }
 
@@ -221,6 +231,11 @@ test "builder is failure-safe for every allocator failure" {
             defer builder.deinit();
             try builder.provide(u32, &value);
             try builder.addRoute(.{ .method = .GET, .pattern = "/", .handler = undefined });
+            try builder.use(struct {
+                fn run(_: *app.Context, _: app.Next) !http.Response {
+                    return http.Response.text("middleware");
+                }
+            }.run);
             var runtime = try builder.build();
             try runtime.shutdown();
             try runtime.deinit();

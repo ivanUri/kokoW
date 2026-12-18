@@ -154,3 +154,36 @@ or load result is claimed.
 
 Platform: Darwin arm64, Zig 0.17.1, Node 22.19.0. Cross-platform CI and
 browser E2E remain unverified in this batch.
+
+## Ownership and Windows CI hardening — 2026-12-18
+
+The builder's route ownership rollback now has one cleanup path when the
+middleware `ArrayList` transfer fails. The previous path freed the transferred
+route slice manually and then let its `errdefer` free it again. The allocation
+failure test now exercises both route and middleware transfers.
+
+The native CI matrix builds and tests the root package, builds the minimal
+example, and builds/tests Taskboard on Windows. Unix-only loopback smoke steps
+are explicitly limited to non-Windows runners because the shared harness uses
+POSIX signal names for child termination. Windows therefore receives compile
+and test coverage without depending on that process-control behavior.
+
+| Command | Result |
+|---|---|
+| `zig test src/root.zig --test-filter "builder is failure-safe"` | PASS: 2/2 |
+| `zig test src/core/lifecycle.zig` | PASS: 3/3 |
+| `zig build test --summary all` | BLOCKED: unrelated uncommitted `src/runtime/concurrent.zig:333` compile error |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | BLOCKED: same unrelated compile error |
+| `zig build -Dtarget=x86_64-windows-gnu` | PASS: cross-build |
+| `zig test src/root.zig -target x86_64-windows-gnu --test-no-exec` | BLOCKED: same unrelated compile error |
+| `zig build -Dtarget=x86_64-windows-gnu` in `examples/minimal` | PASS: cross-build |
+| `zig build test --summary all` in `examples/taskboard` | PASS: 3/3 |
+| `zig build -Dtarget=x86_64-windows-gnu` in `examples/taskboard` | PASS: cross-build |
+
+Platform: Darwin arm64, Zig 0.17.1. A native Windows runner result remains
+unverified locally; the workflow is the source of truth for that platform.
+The root verification blocker is an uncommitted concurrent-runtime change
+outside this batch's permitted write scope; it was preserved rather than
+silently modified.
+The loopback smoke harness, concurrent transport, socket deadlines and
+streaming remain outside this ownership/CI batch.
