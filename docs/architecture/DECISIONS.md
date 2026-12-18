@@ -80,3 +80,11 @@ and hard cancellation remain host/application responsibilities. See
 for failed identity/policy checks, and exposes an authorized principal to the
 handler. Credential formats and providers remain application-owned. See
 [ADR-0008](adr/0008-auth-authorization-gate.md).
+
+## ADR-013 - Bounded application-keyed rate-limit gate
+
+`security.rate_limit.Limiter` uses fixed-capacity storage and an application
+provided key/clock, while `security.rate_limit.enforce` fails closed when the
+policy is absent and returns stable 429/`Retry-After` responses. Distributed
+coordination, trusted proxy/IP extraction and metrics remain application-owned.
+See [ADR-0009](adr/0009-bounded-rate-limit-gate.md).

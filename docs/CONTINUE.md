@@ -30,6 +30,8 @@
   that stops listener admission and drains accepted worker tasks.
 - Added a fail-closed authentication/authorization gate with tested 401/403
   behavior and request principal propagation.
+- Added a bounded application-keyed rate-limit gate with fixed-capacity storage,
+  expired-slot reuse and stable 429/Retry-After behavior.
 
 ## Next safe batch
 
@@ -42,8 +44,9 @@
 
 ## Known blockers
 
-- No concrete credential provider, TLS, sessions, rate limiting or storage
-  adapter is implemented; the generic auth/authorization gate is now present.
+- No concrete credential provider, TLS, sessions, distributed rate-limit
+  coordination/telemetry or storage adapter is implemented; bounded auth and
+  local rate-limit gates are now present.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
 

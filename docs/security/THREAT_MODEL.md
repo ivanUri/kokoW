@@ -32,7 +32,8 @@ providers, sessions or a public deployment profile.
 | Authentication / authorization boundary | IMPLEMENTED | `security.auth` 401/403 and absent-policy fixtures |
 | Concrete identity, credential and session policy | DEFERRED | Bearer/API-key/session provider, password hashing and replay/session tests |
 | CSRF, session and cookie policy | DEFERRED | Security module design and regression tests |
-| Rate limiting | DEFERRED | Bounded policy implementation and load evidence |
+| Rate-limit admission boundary | IMPLEMENTED | Fixed-capacity per-key window and stable 429/Retry-After fixtures |
+| Distributed rate limiting and abuse telemetry | DEFERRED | Shared-store coordination, trusted key source and load evidence |
 | Request smuggling across keep-alive/chunking | BLOCKED | Implement and fuzz persistent/chunked transport first |
 | Path traversal in file/static modules | DEFERRED | Canonicalization and hostile path fixtures |
 

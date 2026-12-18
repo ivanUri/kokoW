@@ -27,7 +27,8 @@ Each phase is measured by tests and evidence, not source-file presence.
 
 ## P2 — broader application platform
 
-- Sessions, authentication adapters, authorization policies, rate limits.
+- Sessions, concrete authentication adapters, authorization policies and
+  distributed rate-limit coordination.
 - Static assets, multipart, streaming/SSR hooks, metrics, signal wiring and hard
   graceful-shutdown deadline.
 - Storage adapter interfaces; optional KokoB and external database modules.

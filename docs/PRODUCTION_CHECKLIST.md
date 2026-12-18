@@ -54,7 +54,9 @@ và test timeout/close được ghi nhận trên các target hỗ trợ.
 - [x] Framework limits cho body, headers, connections, workers, queue và
   request/write timeout.
 - [ ] URI, upload và per-user quota limits.
-- [ ] Rate limiting theo IP/user/route với response và telemetry ổn định.
+- [x] Bounded rate-limit gate theo application key (IP/user/route) với
+  response `429` và `Retry-After` ổn định; distributed coordination và
+  telemetry production vẫn do application cung cấp.
 
 Acceptance: có threat-model test cases cho unauthenticated, unauthorized,
 expired credential, replay, oversized input và abuse burst.

@@ -100,6 +100,19 @@ authorization, and exposes the authorized principal to the handler.
 | `zig build test --summary all` | PASS: 73/73 tests |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 
+## Bounded rate-limit gate batch - 2026-12-19
+
+`security.rate_limit.Limiter` now provides fixed-capacity, application-keyed
+windows with expired-slot reuse. `security.rate_limit.enforce` fails closed
+without a policy and returns stable `429`/`Retry-After` responses. Distributed
+coordination, key trust and telemetry remain application-owned.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 75/75 tests |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
 Canonical evidence is tracked in `docs/architecture/STRUCTURE.md`,
 `MODULE_MATRIX.json`, `MIGRATION_REPORT.md` and the ADR records. Deferred work
 remains explicit: TLS/auth providers, native WebSocket upgrade I/O, HTTP/2,

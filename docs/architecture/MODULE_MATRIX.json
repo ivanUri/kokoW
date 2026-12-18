@@ -150,8 +150,8 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Trust boundaries and policy failures are explicit", "Security tests cover hostile input and policy enforcement"],
-      "actual_evidence": ["src/security/policy.zig", "src/security/auth.zig", "src/security/root.zig", "src/middleware/context.zig", "docs/security/THREAT_MODEL.md", "docs/architecture/adr/0008-auth-authorization-gate.md"],
-      "blockers": ["Concrete credential providers, password hashing, sessions, TLS and rate limiting remain deferred"]
+      "actual_evidence": ["src/security/policy.zig", "src/security/auth.zig", "src/security/rate_limit.zig", "src/security/root.zig", "src/middleware/context.zig", "docs/security/THREAT_MODEL.md", "docs/architecture/adr/0008-auth-authorization-gate.md", "docs/architecture/adr/0009-bounded-rate-limit-gate.md"],
+      "blockers": ["Concrete credential providers, password hashing, sessions, TLS, distributed rate-limit coordination and telemetry remain deferred"]
     },
     {
       "module_id": "web",
