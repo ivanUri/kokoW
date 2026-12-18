@@ -169,3 +169,7 @@ boundaries, forbidden monoliths and cycles.
 The gate is deliberately strict. Legacy implementation files are removed or
 must be public re-exports only, and every required path must exist. The job
 exits nonzero if a future change adds implementation to the old shape.
+
+The contract subsystem merges transport-owned path/query fields with JSON
+before decoding the generated IDL input; it rejects body collisions and
+does not own IDL type semantics. See ADR-0018.

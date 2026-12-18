@@ -161,31 +161,38 @@ fn writeError(req: *std.http.Server.Request, status: http.Status, message: []con
     });
 }
 
-fn writeErrorAndClose(req: *std.http.Server.Request, status: http.Status, message: []const u8) !bool {
+fn writeErrorAndClose(req: *std.http.Server.Request, status: http.Status, message: []const u8, options: Options) !bool {
     try writeError(req, status, message);
+    // An invalid head/body may not have a safe normalized path to report.
+    // Count the actual wire response without emitting unvalidated metadata.
+    if (options.observability) |hooks| {
+        if (hooks.metrics) |metrics| metrics.observe(@intCast(@backingInt(status)), 0);
+    }
     return false;
 }
 
-fn writeResponse(req: *std.http.Server.Request, response: http.Response, options: Options, keep_alive: bool, request_id: []const u8) !void {
-    var headers: [max_response_headers + 2]http.Header = undefined;
+fn responseValid(response: http.Response, options: Options) bool {
     const code = @backingInt(response.status);
     if (response.headers.len > options.max_response_headers or !http.isHeaderValue(response.content_type) or
-        code < 200 or code > 599) return writeError(req, .internal_server_error, "Internal server error");
-
-    headers[0] = .{ .name = "content-type", .value = response.content_type };
-    for (response.headers, 0..) |header, i| {
-        if (!http.isToken(header.name) or !http.isHeaderValue(header.value) or reservedHeader(header.name))
-            return writeError(req, .internal_server_error, "Internal server error");
-        headers[i + 1] = header;
+        code < 200 or code > 599) return false;
+    for (response.headers) |header| {
+        if (!http.isToken(header.name) or !http.isHeaderValue(header.value) or reservedHeader(header.name)) return false;
     }
+    const no_body = code == 204 or code == 205 or code == 304;
+    return response.stream == null or (!no_body and response.body.len == 0);
+}
+
+fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_alive: bool, request_id: []const u8) !void {
+    var headers: [max_response_headers + 2]http.Header = undefined;
+    const code = @backingInt(response.status);
+    headers[0] = .{ .name = "content-type", .value = response.content_type };
+    for (response.headers, 0..) |header, i| headers[i + 1] = header;
     const header_count = if (request_id.len == 0) response.headers.len + 1 else blk: {
         headers[response.headers.len + 1] = .{ .name = "x-request-id", .value = request_id };
         break :blk response.headers.len + 2;
     };
 
     const no_body = code == 204 or code == 205 or code == 304;
-    if (response.stream != null and (no_body or response.body.len != 0))
-        return writeError(req, .internal_server_error, "Internal server error");
     if (response.stream) |stream| {
         var stream_buffer: [4096]u8 = undefined;
         var body = try req.respondStreaming(&stream_buffer, .{
@@ -278,23 +285,23 @@ fn handleRequest(
     const a = arena.allocator();
 
     if (req.head.method == .CONNECT or req.head.method == .TRACE)
-        return writeErrorAndClose(&req, .not_implemented, "Unsupported method");
+        return writeErrorAndClose(&req, .not_implemented, "Unsupported method", options);
     const declared = req.head.content_length orelse 0;
-    if (declared > options.max_body_bytes) return writeErrorAndClose(&req, .payload_too_large, "Request body too large");
+    if (declared > options.max_body_bytes) return writeErrorAndClose(&req, .payload_too_large, "Request body too large", options);
     if (req.head.transfer_encoding != .none and req.head.transfer_encoding != .chunked) {
-        if (req.head.content_length != null) return writeErrorAndClose(&req, .bad_request, "Ambiguous framing");
-        return writeErrorAndClose(&req, .not_implemented, "Transfer encoding unsupported");
+        if (req.head.content_length != null) return writeErrorAndClose(&req, .bad_request, "Ambiguous framing", options);
+        return writeErrorAndClose(&req, .not_implemented, "Transfer encoding unsupported", options);
     }
     if (req.head.transfer_encoding == .chunked and req.head.content_length != null)
-        return writeErrorAndClose(&req, .bad_request, "Ambiguous framing");
-    if (req.head.transfer_compression != .identity) return writeErrorAndClose(&req, .unsupported_media_type, "Content encoding unsupported");
+        return writeErrorAndClose(&req, .bad_request, "Ambiguous framing", options);
+    if (req.head.transfer_compression != .identity) return writeErrorAndClose(&req, .unsupported_media_type, "Content encoding unsupported", options);
     if (req.head.expect) |expect| {
         if ((declared == 0 and req.head.transfer_encoding == .none) or !std.ascii.eqlIgnoreCase(expect, "100-continue"))
-            return writeErrorAndClose(&req, .expectation_failed, "Unsupported expectation");
+            return writeErrorAndClose(&req, .expectation_failed, "Unsupported expectation", options);
         req.head.expect = "100-continue";
     }
     if (declared > 0 and !req.head.method.requestHasBody())
-        return writeErrorAndClose(&req, .bad_request, "Body unsupported for method");
+        return writeErrorAndClose(&req, .bad_request, "Body unsupported for method", options);
 
     // The head is backed by std.http's transport buffer. Copy target and
     // headers into the request arena before reading a body, because body reads
@@ -304,21 +311,21 @@ fn handleRequest(
     var host_count: usize = 0;
     var cursor = req.iterateHeaders();
     while (cursor.next()) |header| {
-        if (headers.items.len == options.max_headers) return writeErrorAndClose(&req, .request_header_fields_too_large, "Too many headers");
+        if (headers.items.len == options.max_headers) return writeErrorAndClose(&req, .request_header_fields_too_large, "Too many headers", options);
         if (!http.isToken(header.name) or !http.isHeaderValue(header.value))
-            return writeErrorAndClose(&req, .bad_request, "Invalid header");
+            return writeErrorAndClose(&req, .bad_request, "Invalid header", options);
         if (std.ascii.eqlIgnoreCase(header.name, "host")) {
             host_count += 1;
-            if (host_count > 1 or header.value.len == 0) return writeErrorAndClose(&req, .bad_request, "Invalid host");
+            if (host_count > 1 or header.value.len == 0) return writeErrorAndClose(&req, .bad_request, "Invalid host", options);
         }
-        if (std.ascii.eqlIgnoreCase(header.name, "upgrade")) return writeErrorAndClose(&req, .not_implemented, "Upgrade unsupported");
+        if (std.ascii.eqlIgnoreCase(header.name, "upgrade")) return writeErrorAndClose(&req, .not_implemented, "Upgrade unsupported", options);
         try headers.append(a, .{ .name = try a.dupe(u8, header.name), .value = try a.dupe(u8, header.value) });
     }
     if (req.head.version == .@"HTTP/1.1" and host_count != 1)
-        return writeErrorAndClose(&req, .bad_request, "Host required");
+        return writeErrorAndClose(&req, .bad_request, "Host required", options);
 
     var request = http.Request.init(req.head.method, target, headers.items, "") catch
-        return writeErrorAndClose(&req, .bad_request, "Invalid request target");
+        return writeErrorAndClose(&req, .bad_request, "Invalid request target", options);
     var request_id_buffer: [32]u8 = undefined;
     const request_id = if (options.observability) |hooks| hooks.nextRequestId(&request_id_buffer) else "";
     request.request_id = request_id;
@@ -330,7 +337,7 @@ fn handleRequest(
         const body = try a.alloc(u8, @intCast(declared));
         var buffer: [4096]u8 = undefined;
         const reader = try req.readerExpectContinue(&buffer);
-        reader.readSliceAll(body) catch return writeErrorAndClose(&req, .bad_request, "Incomplete request body");
+        reader.readSliceAll(body) catch return writeErrorAndClose(&req, .bad_request, "Incomplete request body", options);
         request.body = body;
     } else if (req.head.transfer_encoding == .chunked) {
         const body = try a.alloc(u8, options.max_body_bytes + 1);
@@ -338,16 +345,18 @@ fn handleRequest(
         const reader = try req.readerExpectContinue(&buffer);
         var total: usize = 0;
         while (total < body.len) {
-            const n = reader.readSliceShort(body[total..]) catch return writeErrorAndClose(&req, .bad_request, "Incomplete request body");
+            const n = reader.readSliceShort(body[total..]) catch return writeErrorAndClose(&req, .bad_request, "Incomplete request body", options);
             total += n;
             if (n == 0) break;
         }
-        if (total > options.max_body_bytes) return writeErrorAndClose(&req, .payload_too_large, "Request body too large");
+        if (total > options.max_body_bytes) return writeErrorAndClose(&req, .payload_too_large, "Request body too large", options);
         request.body = body[0..total];
     }
 
     try scope.dispatch();
-    const response = dispatcher.call(a, request, &scope.cancellation, &scope.deadline, io);
+    const candidate = dispatcher.call(a, request, &scope.cancellation, &scope.deadline, io);
+    const rejected = !responseValid(candidate, options);
+    const response = if (rejected) http.Response.text("Internal server error").withStatus(.internal_server_error) else candidate;
     try scope.write();
     const response_plan = try loop.planResponse(.{
         .version = if (req.head.version == .@"HTTP/1.1") .http_1_1 else .http_1_0,
@@ -357,9 +366,9 @@ fn handleRequest(
         .status = @backingInt(response.status),
         .body_length = if (response.stream == null) response.body.len else null,
         .streaming = response.stream != null,
-        .force_close = force_close or !options.keep_alive,
+        .force_close = force_close or rejected or !options.keep_alive,
     });
-    try writeResponse(&req, response, options, response_plan.keep_alive, request_id);
+    try writeResponse(&req, response, response_plan.keep_alive, request_id);
     try loop.finish(response_plan);
     if (options.observability) |hooks| {
         const duration_ns: u64 = if (io) |actual_io| if (scope.started) |started| blk: {

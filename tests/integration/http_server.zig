@@ -176,3 +176,20 @@ test "streaming response uses HTTP/1 chunked framing" {
     try std.testing.expect(std.mem.find(u8, output.written(), "transfer-encoding: chunked") != null);
     try std.testing.expect(std.mem.find(u8, output.written(), "hello") != null);
 }
+
+test "rejected response closes keep-alive and metrics reflect wire status" {
+    const app = try wireApp();
+    var metrics = w.Metrics{};
+    var hooks = w.ObservabilityHooks{ .metrics = &metrics };
+    var input = std.Io.Reader.fixed("GET /invalid HTTP/1.1\r\nHost: localhost\r\n\r\nGET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try w.server.handleConnectionWithIo(null, app, std.testing.allocator, &input, &output.writer, .{ .observability = &hooks });
+    try std.testing.expect(std.mem.find(u8, output.written(), "500 Internal Server Error") != null);
+    try std.testing.expect(std.mem.find(u8, output.written(), "connection: close") != null);
+    try std.testing.expect(std.mem.find(u8, output.written(), "200 OK") == null);
+    try std.testing.expectEqual(@as(u64, 1), metrics.snapshot().status_5xx);
+    try std.testing.expectEqual(@as(u64, 0), metrics.snapshot().status_2xx);
+    try expectWire("GET / HTTP/1.1\r\n\r\n", .{ .observability = &hooks }, &.{"400"}, null);
+    try std.testing.expectEqual(@as(u64, 1), metrics.snapshot().status_4xx);
+}

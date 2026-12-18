@@ -632,3 +632,16 @@ mappings retain the `route(native)` compatibility function.
 | `zig build -Dwith-idl=true idl-check --summary all` | PASS: 2 generated operations, 1/1 contract test |
 | `node tools/codegen/check.ts` | PASS: deterministic multi-operation output |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
+## Contract and transport correctness follow-up
+
+Linux x86_64, Zig 0.17.1, Node 24.24.0. Fixed typed path/query/body
+merging, OpenAPI multi-method paths, bodyless client error handling,
+response rejection/metrics, and rate limit Retry-After. Restored ledger
+evidence for tracked minimal/taskboard source (not promoted to VERIFIED).
+
+- zig build test --summary all: PASS, 106/106.
+- zig build -Dwith-idl=true idl-check --summary all: PASS, 2/2 fixture tests (pinned IDL package cached from the exact git revision).
+- node tools/codegen/check.ts, node tools/codegen/client-check.ts,
+  node scripts/architecture.ts, node scripts/progress.ts: PASS.
+- Native Windows/macOS and complete remote CI remain to be verified.

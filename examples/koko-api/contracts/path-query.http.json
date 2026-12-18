@@ -1,6 +1,8 @@
 {
   "mapping_version": 1,
-  "idl": { "interface": "LookupService" },
+  "idl": {
+    "interface": "LookupService"
+  },
   "operations": [
     {
       "operation_id": "lookup",
@@ -13,11 +15,86 @@
       "error_status": "bad_request",
       "encoding": "json",
       "request_fields": [],
-      "path_params": ["id"],
-      "query_params": ["include"],
-      "native_input_fields": { "id": "id", "include": "include" },
+      "path_params": [
+        "id"
+      ],
+      "query_params": [
+        "include"
+      ],
+      "native_input_fields": {
+        "id": "id",
+        "include": "include"
+      },
       "response_fields": [
-        { "name": "value", "required": true, "schema_type": "string" }
+        {
+          "name": "value",
+          "required": true,
+          "schema_type": "string"
+        }
+      ]
+    },
+    {
+      "operation_id": "update",
+      "idl_operation": "update",
+      "method": "POST",
+      "path": "/users/:id",
+      "request_type": "UpdateInput",
+      "response_type": "LookupOutput",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [
+        {
+          "name": "message",
+          "required": true,
+          "schema_type": "string"
+        }
+      ],
+      "path_params": [
+        "id"
+      ],
+      "query_params": [
+        "include"
+      ],
+      "native_input_fields": {
+        "id": "id",
+        "include": "include"
+      },
+      "response_fields": [
+        {
+          "name": "value",
+          "required": true,
+          "schema_type": "string"
+        }
+      ]
+    },
+    {
+      "operation_id": "probe",
+      "idl_operation": "probe",
+      "method": "HEAD",
+      "path": "/users/:id",
+      "request_type": "LookupInput",
+      "response_type": "LookupOutput",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "path_params": [
+        "id"
+      ],
+      "query_params": [
+        "include"
+      ],
+      "native_input_fields": {
+        "id": "id",
+        "include": "include"
+      },
+      "response_fields": [
+        {
+          "name": "value",
+          "required": true,
+          "schema_type": "string"
+        }
       ]
     }
   ]

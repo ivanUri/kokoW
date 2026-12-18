@@ -77,6 +77,12 @@ pub const Operation = struct {
     }
 };
 
+pub const TransportField = struct {
+    name: []const u8,
+    value: ?[]const u8,
+    required: bool = false,
+};
+
 pub const RequestError = error{
     InvalidJson,
     InvalidJsonObject,
@@ -103,6 +109,19 @@ pub fn parseJson(
     body: []const u8,
     fields: []const Field,
 ) (RequestError || std.json.ParseError(std.json.Scanner))!std.json.Parsed(T) {
+    return parseJsonWithTransport(allocator, T, body, fields, &.{});
+}
+
+/// Merge transport-owned string values before typed decoding, without letting
+/// a JSON body supply or override a path/query field. The returned value owns
+/// its strings; absent optional parameters become null (distinct from empty).
+pub fn parseJsonWithTransport(
+    allocator: std.mem.Allocator,
+    comptime T: type,
+    body: []const u8,
+    fields: []const Field,
+    transport: []const TransportField,
+) (RequestError || std.json.ParseError(std.json.Scanner))!std.json.Parsed(T) {
     var arena = std.heap.ArenaAllocator.init(allocator);
     defer arena.deinit();
     const arena_allocator = arena.allocator();
@@ -112,6 +131,16 @@ pub fn parseJson(
         .object => |*object| object,
         else => return error.InvalidJsonObject,
     };
+    for (transport) |field| {
+        if (object.get(field.name) != null) return error.InvalidField;
+        if (field.value) |transport_value| {
+            try object.put(arena_allocator, field.name, .{ .string = transport_value });
+        } else if (field.required) {
+            return error.RequiredFieldMissing;
+        } else {
+            try object.put(arena_allocator, field.name, .null);
+        }
+    }
     for (fields) |field| {
         if (object.get(field.name) != null) continue;
         if (field.required) return error.RequiredFieldMissing;
@@ -184,14 +213,21 @@ test "HTTP mapping validates version, operation metadata and conflicts" {
     };
     try mapping.validate();
     try std.testing.expectError(error.UnsupportedMappingVersion, (Mapping{ .version = 2, .operations = mapping.operations }).validate());
-    try std.testing.expectError(error.DuplicateRoute, (Mapping{
+    try std.testing.expectError(error.DuplicateOperationId, (Mapping{
         .version = current_version,
         .operations = &.{ mapping.operations[0], mapping.operations[0] },
+    }).validate());
+    var second_route = mapping.operations[0];
+    second_route.operation_id = "other";
+    try std.testing.expectError(error.DuplicateRoute, (Mapping{
+        .version = current_version,
+        .operations = &.{ mapping.operations[0], second_route },
     }).validate());
     try std.testing.expectError(error.InvalidTypeName, (Mapping{
         .version = current_version,
         .operations = &.{.{
             .operation_id = "bad",
+            .idl_operation = "bad",
             .method = .POST,
             .path = "/bad",
             .request_type = "1Input",
@@ -256,4 +292,19 @@ test "HTTP mapping validates version, operation metadata and conflicts" {
         .success_status = .no_content,
     };
     try (Mapping{ .version = current_version, .operations = &.{ read, write } }).validate();
+}
+
+test "transport fields merge before typed decoding and reject body spoofing" {
+    const Input = struct { id: []const u8, include: ?[]const u8 = null, message: []const u8 };
+    const fields: []const TransportField = &.{
+        .{ .name = "id", .value = "42", .required = true },
+        .{ .name = "include", .value = null },
+    };
+    const parsed = try parseJsonWithTransport(std.testing.allocator, Input, "{\"message\":\"hello\"}", &.{}, fields);
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("42", parsed.value.id);
+    try std.testing.expectEqualStrings("hello", parsed.value.message);
+    try std.testing.expect(parsed.value.include == null);
+    try std.testing.expectError(error.InvalidField, parseJsonWithTransport(std.testing.allocator, Input, "{\"id\":\"spoof\",\"message\":\"hello\"}", &.{}, fields));
+    try std.testing.expectError(error.RequiredFieldMissing, parseJsonWithTransport(std.testing.allocator, Input, "{\"message\":\"hello\"}", &.{}, &.{.{ .name = "id", .value = null, .required = true }}));
 }

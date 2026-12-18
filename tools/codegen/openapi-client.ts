@@ -31,10 +31,19 @@ function readMapping(path: string): Mapping {
   const mapping = JSON.parse(readFileSync(path, "utf8")) as Mapping;
   if (mapping.mapping_version !== 1 || !mapping.idl?.interface || !identifiers.test(mapping.idl.interface)) fail("unsupported mapping version or interface");
   if (!Array.isArray(mapping.operations) || mapping.operations.length === 0) fail("operations must be non-empty");
+  const operations = new Set<string>();
+  const routes = new Set<string>();
   for (const operation of mapping.operations) {
     if (!identifiers.test(operation.operation_id) || !identifiers.test(operation.request_type) || !identifiers.test(operation.response_type)) fail(`invalid identifiers for ${operation.operation_id}`);
+    if (operations.has(operation.operation_id)) fail(`duplicate operation_id: ${operation.operation_id}`);
+    operations.add(operation.operation_id);
+    if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(operation.method)) fail(`unsupported method: ${operation.method}`);
+    if (!operation.path.startsWith("/") || operation.path.includes("%")) fail(`invalid path: ${operation.path}`);
+    const route = operation.method + " " + openapiPath(operation.path);
+    if (routes.has(route)) fail(`duplicate route: ${route}`);
+    routes.add(route);
     if (!statusCodes[operation.success_status] || !statusCodes[operation.error_status]) fail(`unsupported status for ${operation.operation_id}`);
-    const pathParams = [...operation.path.matchAll(/[:*]([A-Za-z_][A-Za-z0-9_]*)/g)].map(match => match[1]);
+    const pathParams = operation.path.split("/").filter(segment => /^[:*][A-Za-z_][A-Za-z0-9_]*$/.test(segment)).map(segment => segment.slice(1));
     const declaredPathParams = operation.path_params ?? [];
     if (new Set(pathParams).size !== declaredPathParams.length || pathParams.some(name => !declaredPathParams.includes(name))) fail(`path_params do not match ${operation.path}`);
     if ((operation.method === "GET" || operation.method === "HEAD") && operation.request_fields.length !== 0) fail(`${operation.method} operation cannot declare a JSON request body: ${operation.operation_id}`);
@@ -81,16 +90,21 @@ function schemas(mapping: Mapping): Record<string, Schema> {
   return result;
 }
 
+function openapiPath(path: string): string {
+  return path.split("/").map(segment => /^[:*][A-Za-z_][A-Za-z0-9_]*$/.test(segment) ? `{${segment.slice(1)}}` : segment).join("/");
+}
+
 function openapi(mapping: Mapping): string {
-  const paths: Record<string, unknown> = {};
+  const paths: Record<string, Record<string, unknown>> = Object.create(null);
   for (const operation of mapping.operations) {
     const hasBody = operation.method !== "GET" && operation.method !== "HEAD" && operation.request_fields.length !== 0;
     const parameters = [
       ...(operation.path_params ?? []).map(name => ({ name, in: "path", required: true, schema: { type: "string" } })),
       ...(operation.query_params ?? []).map(name => ({ name, in: "query", required: false, schema: { type: "string" } })),
     ];
-    paths[operation.path] = {
-      [operation.method.toLowerCase()]: {
+    const path = openapiPath(operation.path);
+    const entry = paths[path] ??= Object.create(null);
+    entry[operation.method.toLowerCase()] = {
         operationId: operation.operation_id,
         ...(parameters.length === 0 ? {} : { parameters }),
         ...(hasBody ? { requestBody: { required: operation.request_fields.some(field => field.required), content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.request_type}` } } } } } : {}),
@@ -98,7 +112,6 @@ function openapi(mapping: Mapping): string {
           [String(statusCodes[operation.success_status])]: operation.success_status === "no_content" || operation.method === "HEAD" ? { description: "Successful response" } : { description: "Successful response", content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.response_type}` } } } },
           [String(statusCodes[operation.error_status])]: { description: "Request error", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } },
         },
-      },
     };
   }
   return JSON.stringify({
@@ -135,10 +148,14 @@ function client(mapping: Mapping): string {
       ...(hasBody ? [`input: ${operation.request_type}`] : []),
       ...(queryParams.length === 0 ? [] : [`query: { ${queryParams.map(name => `${name}?: string`).join("; ")} } = {}`]),
     ].join(", ");
-    let path = operation.path;
-    for (const name of pathParams) path = path.replace(`:${name}`, `\${encodeURIComponent(${name})}`).replace(`*${name}`, `\${encodeURIComponent(${name})}`);
+    const pathExpressionBase = operation.path.split("/").map(segment => {
+      const name = segment.slice(1);
+      return (segment.startsWith(":") || segment.startsWith("*")) && pathParams.includes(name)
+        ? (segment.startsWith("*") ? `${name}.split("/").map(encodeURIComponent).join("/")` : `encodeURIComponent(${name})`)
+        : JSON.stringify(segment);
+    }).join(' + "/" + ');
     const query = queryParams.length === 0 ? "" : ` + (() => { const params = new URLSearchParams(); ${queryParams.map(name => `if (query.${name} !== undefined) params.set("${name}", query.${name});`).join(" ")} const encoded = params.toString(); return encoded ? "?" + encoded : ""; })()`;
-    const pathExpression = `\`${path}\`${query}`;
+    const pathExpression = `(${pathExpressionBase})${query}`;
     const input = hasBody ? ", input" : "";
     return `  async ${operation.operation_id}(${argumentsList}): Promise<${returnType}> {
     return this.request<${returnType}>(${pathExpression}, "${operation.method}"${input});
@@ -186,10 +203,19 @@ ${methods}
     };
     if (input !== undefined) init.body = JSON.stringify(input);
     const response = await this.fetchImpl(this.baseUrl + path, init);
-    if (method === "HEAD" || response.status === 204 || response.status === 205 || response.status === 304) return undefined as T;
-    const body = await response.json() as T | StructuredError;
-    if (!response.ok) throw new KokoWApiError(response.status, body as StructuredError);
-    return body as T;
+    if (!response.ok) {
+      let body: StructuredError = { error: { code: "http_error", message: "HTTP " + response.status } };
+      if (method !== "HEAD") {
+        try {
+          const candidate = await response.json() as Partial<StructuredError>;
+          if (typeof candidate?.error?.code === "string" && typeof candidate.error.message === "string")
+            body = candidate as StructuredError;
+        } catch { /* Error responses need not have a JSON body. */ }
+      }
+      throw new KokoWApiError(response.status, body);
+    }
+    if (method === "HEAD" || response.status === 204 || response.status === 205) return undefined as T;
+    return await response.json() as T;
   }
 }
 `;

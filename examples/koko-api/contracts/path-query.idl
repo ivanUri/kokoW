@@ -1,0 +1,17 @@
+dictionary LookupInput {
+    required DOMString id;
+    DOMString? include = null;
+};
+dictionary UpdateInput {
+    required DOMString id;
+    DOMString? include = null;
+    required DOMString message;
+};
+dictionary LookupOutput {
+    required DOMString value;
+};
+interface LookupService {
+    LookupOutput lookup(LookupInput input);
+    LookupOutput update(UpdateInput input);
+    LookupOutput probe(LookupInput input);
+};

@@ -42,39 +42,50 @@ pub const Limiter = struct {
     }
 
     pub fn check(self: *Limiter, key: []const u8, now_ms: u64) Decision {
-        if (key.len == 0) return .missing_key;
-        if (key.len > max_key_bytes) return .key_too_long;
+        return self.checkDetailed(key, now_ms).decision;
+    }
+
+    const Result = struct { decision: Decision, retry_ms: u64 = 0 };
+
+    fn checkDetailed(self: *Limiter, key: []const u8, now_ms: u64) Result {
+        if (key.len == 0) return .{ .decision = .missing_key };
+        if (key.len > max_key_bytes) return .{ .decision = .key_too_long };
 
         self.lock();
         defer self.unlock();
 
         var free: ?*Entry = null;
         var expired: ?*Entry = null;
+        var earliest_retry = self.window_ms;
         for (self.entries) |*entry| {
             if (!entry.used) {
                 if (free == null) free = entry;
                 continue;
             }
-            if (now_ms >= entry.window_start_ms and now_ms - entry.window_start_ms >= self.window_ms and expired == null)
-                expired = entry;
+            const elapsed = now_ms -| entry.window_start_ms;
+            if (elapsed >= self.window_ms) {
+                if (expired == null) expired = entry;
+            } else {
+                earliest_retry = @min(earliest_retry, self.window_ms - elapsed);
+            }
             if (entry.key_len == key.len and std.mem.eql(u8, entry.key[0..entry.key_len], key)) {
                 if (now_ms < entry.window_start_ms or now_ms - entry.window_start_ms >= self.window_ms) {
                     entry.window_start_ms = now_ms;
                     entry.requests = 0;
                 }
-                if (entry.requests >= self.max_requests) return .limited;
+                if (entry.requests >= self.max_requests) return .{ .decision = .limited, .retry_ms = self.window_ms - (now_ms - entry.window_start_ms) };
                 entry.requests += 1;
-                return .allowed;
+                return .{ .decision = .allowed };
             }
         }
 
-        const entry = free orelse expired orelse return .capacity_exhausted;
+        const entry = free orelse expired orelse return .{ .decision = .capacity_exhausted, .retry_ms = earliest_retry };
         @memcpy(entry.key[0..key.len], key);
         entry.key_len = key.len;
         entry.window_start_ms = now_ms;
         entry.requests = 1;
         entry.used = true;
-        return .allowed;
+        return .{ .decision = .allowed };
     }
 
     fn lock(self: *Limiter) void {
@@ -97,12 +108,20 @@ pub const Policy = struct {
 
 pub const enforce: chain.Middleware = enforceMiddleware;
 
-fn rejected(decision: Decision) http.Response {
-    return switch (decision) {
-        .limited, .capacity_exhausted => .{
-            .status = .too_many_requests,
-            .body = "Too many requests",
-            .headers = &.{.{ .name = "retry-after", .value = "1" }},
+fn rejected(ctx: *context.Context, result: Limiter.Result) !http.Response {
+    return switch (result.decision) {
+        .limited, .capacity_exhausted => blk: {
+            const seconds = @max(1, result.retry_ms / 1000 + @as(u64, @intFromBool(result.retry_ms % 1000 != 0)));
+            if (seconds == 1) break :blk .{
+                .status = .too_many_requests,
+                .body = "Too many requests",
+                .headers = &.{.{ .name = "retry-after", .value = "1" }},
+            };
+            const value = try std.fmt.allocPrint(ctx.allocator, "{d}", .{seconds});
+            errdefer ctx.allocator.free(value);
+            const headers = try ctx.allocator.alloc(http.Header, 1);
+            headers[0] = .{ .name = "retry-after", .value = value };
+            break :blk .{ .status = .too_many_requests, .body = "Too many requests", .headers = headers };
         },
         .missing_key, .key_too_long => http.Response.text("Invalid rate-limit key").withStatus(.bad_request),
         .allowed => unreachable,
@@ -112,8 +131,8 @@ fn rejected(decision: Decision) http.Response {
 fn enforceMiddleware(ctx: *context.Context, next: chain.Next) anyerror!http.Response {
     const policy = ctx.service(Policy) orelse
         return http.Response.text("Rate-limit policy unavailable").withStatus(.internal_server_error);
-    const decision = policy.limiter.check(policy.key(ctx), policy.now_ms());
-    if (decision != .allowed) return rejected(decision);
+    const result = policy.limiter.checkDetailed(policy.key(ctx), policy.now_ms());
+    if (result.decision != .allowed) return rejected(ctx, result);
     return next.run(ctx);
 }
 
@@ -163,4 +182,18 @@ test "rate-limit middleware fails closed and returns stable retry response" {
     const limited = try enforceMiddleware(&ctx, .{ .middleware = &.{}, .handler = handler });
     try std.testing.expectEqual(http.Status.too_many_requests, limited.status);
     try std.testing.expectEqualStrings("1", limited.headers[0].value);
+}
+
+test "retry-after rounds up remaining window rather than hardcoding one second" {
+    var entries: [1]Entry = undefined;
+    var limiter = try Limiter.init(&entries, 5000, 1);
+    try std.testing.expectEqual(Decision.allowed, limiter.check("alice", 100));
+    const r = limiter.checkDetailed("alice", 1600);
+    try std.testing.expectEqual(@as(u64, 3500), r.retry_ms);
+    try std.testing.expectEqual(@as(u64, 3500), limiter.checkDetailed("bob", 1600).retry_ms);
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var ctx: context.Context = .{ .allocator = arena.allocator(), .request = try http.Request.init(.GET, "/", &.{}, "") };
+    const response = try rejected(&ctx, r);
+    try std.testing.expectEqualStrings("4", response.headers[0].value);
 }

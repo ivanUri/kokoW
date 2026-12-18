@@ -41,11 +41,11 @@ export class EchoServiceClient {
   }
 
   async echo(input: EchoInput): Promise<EchoOutput> {
-    return this.request<EchoOutput>(`/echo`, "POST", input);
+    return this.request<EchoOutput>(("" + "/" + "echo"), "POST", input);
   }
 
   async mirror(input: EchoInput): Promise<EchoOutput> {
-    return this.request<EchoOutput>(`/mirror`, "POST", input);
+    return this.request<EchoOutput>(("" + "/" + "mirror"), "POST", input);
   }
 
   private async request<T>(path: string, method: string, input?: unknown): Promise<T> {
@@ -55,9 +55,18 @@ export class EchoServiceClient {
     };
     if (input !== undefined) init.body = JSON.stringify(input);
     const response = await this.fetchImpl(this.baseUrl + path, init);
-    if (method === "HEAD" || response.status === 204 || response.status === 205 || response.status === 304) return undefined as T;
-    const body = await response.json() as T | StructuredError;
-    if (!response.ok) throw new KokoWApiError(response.status, body as StructuredError);
-    return body as T;
+    if (!response.ok) {
+      let body: StructuredError = { error: { code: "http_error", message: "HTTP " + response.status } };
+      if (method !== "HEAD") {
+        try {
+          const candidate = await response.json() as Partial<StructuredError>;
+          if (typeof candidate?.error?.code === "string" && typeof candidate.error.message === "string")
+            body = candidate as StructuredError;
+        } catch { /* Error responses need not have a JSON body. */ }
+      }
+      throw new KokoWApiError(response.status, body);
+    }
+    if (method === "HEAD" || response.status === 204 || response.status === 205) return undefined as T;
+    return await response.json() as T;
   }
 }

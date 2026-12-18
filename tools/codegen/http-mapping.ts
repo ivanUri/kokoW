@@ -52,6 +52,7 @@ function readMapping(path: string): Mapping {
 
   const operations = value.operations.map(operation => normalizedOperation(operation, value.idl?.operation));
   const seen = new Set<string>();
+  const routes = new Set<string>();
   for (const operation of operations) {
     if (!identifier.test(operation.operation_id)) fail(`invalid operation_id: ${operation.operation_id}`);
     if (!identifier.test(operation.idl_operation)) fail(`invalid idl_operation: ${operation.idl_operation}`);
@@ -63,7 +64,7 @@ function readMapping(path: string): Mapping {
       fail(`unsupported status mapping for ${operation.operation_id}`);
     if (operation.encoding !== "json") fail(`unsupported encoding: ${operation.encoding}`);
     if (!Array.isArray(operation.request_fields)) fail(`request_fields must be an array for ${operation.operation_id}`);
-    const pathParams = [...operation.path.matchAll(/[:*]([A-Za-z_][A-Za-z0-9_]*)/g)].map(match => match[1]);
+    const pathParams = operation.path.split("/").filter(segment => /^[:*][A-Za-z_][A-Za-z0-9_]*$/.test(segment)).map(segment => segment.slice(1));
     const declaredPathParams = operation.path_params ?? [];
     if (new Set(pathParams).size !== declaredPathParams.length || pathParams.some(name => !declaredPathParams.includes(name)))
       fail(`path_params do not match ${operation.path}`);
@@ -72,10 +73,14 @@ function readMapping(path: string): Mapping {
     for (const name of [...declaredPathParams, ...(operation.query_params ?? [])])
       if (!identifier.test(name)) fail(`invalid transport parameter: ${name}`);
     const transportParams = [...declaredPathParams, ...(operation.query_params ?? [])];
+    if (new Set(transportParams).size !== transportParams.length) fail("duplicate transport parameter");
+    const nativeNames = new Set<string>();
     for (const name of transportParams) {
       const nativeField = operation.native_input_fields?.[name];
       if (!nativeField || !identifier.test(nativeField))
         fail(`native_input_fields must map transport parameter ${name} to a native field`);
+      if (nativeNames.has(nativeField)) fail(`duplicate native transport field: ${nativeField}`);
+      nativeNames.add(nativeField);
     }
     const fieldNames = new Set<string>();
     for (const field of operation.request_fields) {
@@ -86,10 +91,14 @@ function readMapping(path: string): Mapping {
         try { JSON.parse(field.default_json); } catch { fail(`default_json is not valid JSON: ${field.name}`); }
       }
       if (fieldNames.has(field.name)) fail(`duplicate request field: ${field.name}`);
+      if (nativeNames.has(field.name)) fail(`body field overlaps transport field: ${field.name}`);
       fieldNames.add(field.name);
     }
     if (seen.has(operation.operation_id)) fail(`duplicate operation_id: ${operation.operation_id}`);
     seen.add(operation.operation_id);
+    const route = operation.method + " " + operation.path;
+    if (routes.has(route)) fail(`duplicate route: ${route}`);
+    routes.add(route);
   }
   return { mapping_version: value.mapping_version, idl: value.idl, operations } as Mapping;
 }
@@ -104,37 +113,32 @@ function renderNames(names: string[]): string {
   return `&.{${names.map(name => zigString(name)).join(", ")}}`;
 }
 
-function renderTransportInput(operation: Operation): { declarations: string; assignments: string } {
-  const pathParams = operation.path_params ?? [];
-  const queryParams = operation.query_params ?? [];
+function renderTransportInput(operation: Operation): string {
   const nativeFields = operation.native_input_fields ?? {};
-  const assignments = [...pathParams.map(name => ({ name, source: `ctx.param(${zigString(name)})`, required: true })),
-    ...queryParams.map(name => ({ name, source: `ctx.query(${zigString(name)})`, required: false }))]
-    .map(value => `                .${nativeFields[value.name]} = ${value.source} orelse ${value.required ? `return w.Response.text("missing route parameter").withStatus(.bad_request)` : `""`},`)
+  return [...(operation.path_params ?? []).map(name => ({ name, source: `ctx.param(${zigString(name)})`, required: true })),
+    ...(operation.query_params ?? []).map(name => ({ name, source: `ctx.query(${zigString(name)})`, required: false }))]
+    .map(value => `                .{ .name = ${zigString(nativeFields[value.name])}, .value = ${value.source}, .required = ${value.required} },`)
     .join("\n");
-  return { declarations: assignments.length === 0 ? "" : assignments, assignments };
 }
 
 function renderAdapter(operation: Operation, index: number, interfaceName: string): string {
   const noBody = operation.method === "GET" || operation.method === "HEAD" || operation.request_fields.length === 0;
   const transport = renderTransportInput(operation);
-  const input = noBody ? `            const input: contract.${operation.request_type} = .{${transport.assignments.length === 0 ? "" : `\n${transport.assignments}\n            `}};
-            const result: contract.${operation.response_type} = native(input);` : `            const parsed = w.contract.http.parseJson(
+  const input = noBody && !transport ? `            const input: contract.${operation.request_type} = .{};
+            const result: contract.${operation.response_type} = native(input);` : `            const parsed = w.contract.http.${transport ? "parseJsonWithTransport" : "parseJson"}(
                 ctx.allocator,
                 contract.${operation.request_type},
-                ctx.request.body,
-                mapping.operations[${index}].request_fields,
+                ${noBody ? '"{}"' : 'ctx.request.body'},
+                mapping.operations[${index}].request_fields,${transport ? `\n                &.{\n${transport}\n                },` : ""}
             ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
             defer parsed.deinit();
-            ${transport.assignments.length === 0 ? "const" : "var"} input = parsed.value;
-${transport.assignments.length === 0 ? "" : transport.assignments}
-            const result: contract.${operation.response_type} = native(input);`;
+            const result: contract.${operation.response_type} = native(parsed.value);`;
   const response = operation.success_status === "no_content" ? "            return .{ .status = .no_content };" : `            return (try w.Response.json(ctx.allocator, result)).withStatus(.${operation.success_status});`;
   return `pub fn endpoint_${operation.operation_id}(comptime native: contract.${interfaceName}.${operation.idl_operation}) type {
     return struct {
         pub fn handle(ctx: *w.Context) !w.Response {
-${input}
-${response}
+${noBody && !transport && operation.success_status === "no_content" ? "            _ = ctx;\n" : ""}${input}
+${operation.success_status === "no_content" ? "            _ = result;\n" : ""}${response}
         }
     };
 }

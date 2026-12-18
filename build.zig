@@ -67,55 +67,58 @@ pub fn build(b: *std.Build) !void {
     if (b.option(bool, "with-idl", "Enable the pinned Koko IDL contract example") orelse false) {
         const idl = try b.dependencyLazy("koko_idl", .{ .target = b.graph.host, .optimize = .Debug });
         const compiler = idl.artifact("koko-idl");
-        const validate = b.addRunArtifact(compiler);
-        validate.addArg("check");
-        validate.addFileArg(b.path("examples/koko-api/contracts/echo.idl"));
+        const idl_check = b.step("idl-check", "Generate IDL contracts and exercise their native HTTP routes");
+        for ([_][]const u8{ "echo", "path-query" }) |fixture| {
+            const validate = b.addRunArtifact(compiler);
+            validate.addArg("check");
+            validate.addFileArg(b.path(b.fmt("examples/koko-api/contracts/{s}.idl", .{fixture})));
 
-        const generate = b.addRunArtifact(compiler);
-        generate.step.dependOn(&validate.step);
-        generate.addArg("generate");
-        generate.addFileArg(b.path("examples/koko-api/contracts/echo.idl"));
-        const generated_file = generate.addOutputFileArg("echo.generated.zig");
-        const generated = b.createModule(.{
-            .root_source_file = generated_file,
-            .target = b.graph.host,
-            .optimize = .Debug,
-        });
-        const host_framework = b.createModule(.{
-            .root_source_file = b.path("src/root.zig"),
-            .target = b.graph.host,
-            .optimize = .Debug,
-        });
-        const mapping_generate = b.addSystemCommand(&.{"node"});
-        mapping_generate.addFileArg(b.path("tools/codegen/http-mapping.ts"));
-        mapping_generate.addArg("--input");
-        mapping_generate.addFileArg(b.path("examples/koko-api/contracts/echo.http.json"));
-        mapping_generate.addArg("--output");
-        const generated_mapping_file = mapping_generate.addOutputFileArg("echo.http.generated.zig");
-        mapping_generate.step.dependOn(&validate.step);
-        const generated_mapping = b.createModule(.{
-            .root_source_file = generated_mapping_file,
-            .target = b.graph.host,
-            .optimize = .Debug,
-            .imports = &.{
-                .{ .name = "kokow", .module = host_framework },
-                .{ .name = "contract", .module = generated },
-            },
-        });
-        const contract_test = b.addTest(.{
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("examples/koko-api/contracts/echo_test.zig"),
+            const generate = b.addRunArtifact(compiler);
+            generate.step.dependOn(&validate.step);
+            generate.addArg("generate");
+            generate.addFileArg(b.path(b.fmt("examples/koko-api/contracts/{s}.idl", .{fixture})));
+            const generated_file = generate.addOutputFileArg(b.fmt("{s}.generated.zig", .{fixture}));
+            const generated = b.createModule(.{
+                .root_source_file = generated_file,
+                .target = b.graph.host,
+                .optimize = .Debug,
+            });
+            const host_framework = b.createModule(.{
+                .root_source_file = b.path("src/root.zig"),
+                .target = b.graph.host,
+                .optimize = .Debug,
+            });
+            const mapping_generate = b.addSystemCommand(&.{"node"});
+            mapping_generate.addFileArg(b.path("tools/codegen/http-mapping.ts"));
+            mapping_generate.addArg("--input");
+            mapping_generate.addFileArg(b.path(b.fmt("examples/koko-api/contracts/{s}.http.json", .{fixture})));
+            mapping_generate.addArg("--output");
+            const generated_mapping_file = mapping_generate.addOutputFileArg(b.fmt("{s}.http.generated.zig", .{fixture}));
+            mapping_generate.step.dependOn(&validate.step);
+            const generated_mapping = b.createModule(.{
+                .root_source_file = generated_mapping_file,
                 .target = b.graph.host,
                 .optimize = .Debug,
                 .imports = &.{
                     .{ .name = "kokow", .module = host_framework },
                     .{ .name = "contract", .module = generated },
-                    .{ .name = "mapping", .module = generated_mapping },
                 },
-            }),
-        });
-        const run_contract = b.addRunArtifact(contract_test);
-        b.step("idl-check", "Generate an IDL contract and exercise its native HTTP route").dependOn(&run_contract.step);
+            });
+            const contract_test = b.addTest(.{
+                .root_module = b.createModule(.{
+                    .root_source_file = b.path(b.fmt("examples/koko-api/contracts/{s}_test.zig", .{fixture})),
+                    .target = b.graph.host,
+                    .optimize = .Debug,
+                    .imports = &.{
+                        .{ .name = "kokow", .module = host_framework },
+                        .{ .name = "contract", .module = generated },
+                        .{ .name = "mapping", .module = generated_mapping },
+                    },
+                }),
+            });
+            const run_contract = b.addRunArtifact(contract_test);
+            idl_check.dependOn(&run_contract.step);
+        }
     }
 
     if (b.option(bool, "with-websocket", "Enable the pinned Koko WebSocket transport adapter") orelse false) {
@@ -146,6 +149,7 @@ pub fn build(b: *std.Build) !void {
             "examples/koko-api/build.zig",
             "examples/koko-api/src",
             "examples/koko-api/contracts/echo_test.zig",
+            "examples/koko-api/contracts/path-query_test.zig",
             "tools/cli/src",
             "tools/cli/src/templates",
             "build.zig",

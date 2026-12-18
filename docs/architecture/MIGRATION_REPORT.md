@@ -130,3 +130,9 @@ wakes a blocked accept, stops admission and lets the existing worker pool drain
 accepted tasks. The implementation is intentionally signal-source agnostic;
 portable OS signal wiring and hard cancellation of active handlers remain
 outside this batch.
+
+## Typed transport merge
+
+The contract gate now compiles and exercises an IDL fixture with GET,
+HEAD and POST on the same parameterized route. OpenAPI and TypeScript checks
+cover multi-method paths, URL encoding and unsuccessful HEAD responses.
