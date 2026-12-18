@@ -250,7 +250,7 @@
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "Versioned mapping metadata preserves operation order, applies field rules, emits structured errors and generates typed native routes exercised through real HTTP",
-      "evidence": ["src/contract/http.zig", "examples/koko-api/contracts/echo.http.json", "tools/codegen/http-mapping.ts", "tools/codegen/check.ts", "examples/koko-api/contracts/echo_test.zig", "tests/contract/http_mapping.zig", "docs/architecture/adr/0002-versioned-http-mapping.md", "docs/architecture/adr/0003-contract-field-validation.md", "docs/architecture/adr/0004-multi-operation-http-mapping.md"],
+      "evidence": ["src/contract/http.zig", "examples/koko-api/contracts/echo.http.json", "examples/koko-api/contracts/path-query.http.json", "tools/codegen/http-mapping.ts", "tools/codegen/check.ts", "examples/koko-api/contracts/echo_test.zig", "tests/contract/http_mapping.zig", "docs/architecture/adr/0002-versioned-http-mapping.md", "docs/architecture/adr/0003-contract-field-validation.md", "docs/architecture/adr/0004-multi-operation-http-mapping.md", "docs/architecture/adr/0017-contract-transport-binding.md"],
       "platform": "Windows x64, Zig 0.17.1, Node 22.23.5",
       "blocker": null,
       "commit": null

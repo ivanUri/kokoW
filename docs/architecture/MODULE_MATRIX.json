@@ -210,7 +210,7 @@
       "implementation_status": "implemented",
       "test_status": "partial",
       "acceptance_criteria": ["CLI remains optional and does not become a native runtime dependency"],
-      "actual_evidence": ["tools/cli/src/main.zig", "build.zig", "docs/CLI.md", "docs/architecture/adr/0016-native-cli-and-templates.md"],
+      "actual_evidence": ["tools/cli/src/main.zig", "build.zig", "tools/templates/project", "docs/CLI.md", "docs/PROGRESS.md", "docs/architecture/adr/0016-native-cli-and-templates.md"],
       "blockers": ["Native CLI executable still needs host verification on Linux and macOS"]
     },
     {
@@ -234,7 +234,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Templates are versioned independently from runtime implementation"],
-      "actual_evidence": ["tools/templates/http_adapter.zig.tmpl", "tools/templates/project", "tools/templates/README.md"],
+      "actual_evidence": ["tools/templates/http_adapter.zig.tmpl", "tools/templates/project", "tools/templates/README.md", "docs/PROGRESS.md"],
       "blockers": []
     },
     {

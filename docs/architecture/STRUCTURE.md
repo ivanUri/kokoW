@@ -99,6 +99,9 @@ particular:
 - KokoW HTTP mapping metadata is versioned separately from WebIDL; its
   generator lives under `tools/codegen` and consumes templates under
   `tools/templates`.
+- Generated transport adapters bind path/query values through the borrowed
+  middleware context; `native_input_fields` is the explicit mapping boundary,
+  so the framework does not invent a parallel request schema.
 - Optional integrations are leaf adapters from the perspective of core.
 - `src/integrations/database.zig` owns the vendor-neutral pool, lease,
   transaction, migration and lifecycle contract; vendor protocol code remains

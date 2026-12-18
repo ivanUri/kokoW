@@ -4,7 +4,7 @@ Install Zig 0.17.1, build the native CLI, then create an application:
 
 ```sh
 zig build -Doptimize=ReleaseFast
-zig-out/bin/kokow new my-app --template api
+zig-out/bin/kokow new my-app --template api --framework-path .
 cd my-app
 ../kokoW/zig-out/bin/kokow dev
 ```
@@ -12,6 +12,15 @@ cd my-app
 The generated app uses the high-level facade and binds to `127.0.0.1:8080` by
 default. The low-level API remains available when an application needs direct
 control over `ApplicationBuilder`, `Runtime`, transport options or allocators.
+
+Generate the starter contract artifacts with:
+
+```sh
+../kokoW/zig-out/bin/kokow generate
+```
+
+This writes `generated/health.generated.zig`, `generated/health.openapi.json`
+and `generated/health.ts`.
 
 ## First route
 
@@ -35,6 +44,10 @@ path, query and status metadata in the mapping document, then run:
 node tools/codegen/http-mapping.ts --input contracts/api.http.json --output generated/api.zig
 node tools/codegen/openapi-client.ts --input contracts/api.http.json --openapi frontend/openapi.json --client frontend/generated/api.ts
 ```
+
+Path and query values are declared in the HTTP mapping and are passed into the
+native request value through `native_input_fields`; they are also represented
+as OpenAPI parameters and typed client arguments.
 
 The IDL compiler is a lazy build-time dependency. It is not imported by the
 native production module.

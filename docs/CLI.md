@@ -17,13 +17,13 @@ kokow generate [zig build options]
 ```
 
 `new` refuses an existing destination and embeds versioned project templates.
-The default dependency path is `..`, which is suitable for creating an app
-next to a checked-out KokoW repository; use `--framework-path` elsewhere.
+The default dependency is the pinned KokoW repository revision. When local
+codegen is required, pass `--framework-path PATH`; the CLI writes a portable
+relative dependency path and uses that same path for the build-time generators.
 `dev` starts `zig build run`, watches Zig/IDL/JSON inputs and restarts the
 child after a change. Child processes inherit standard handles and are killed
 before restart. `build` and `test` forward extra options to Zig. `generate`
-invokes the project's `generate` build step so projects remain free to choose
-their pinned IDL compiler and output layout.
+invokes the project's generated native/OpenAPI/TypeScript build step.
 
 The CLI has no Python dependency and is not linked into native application
 runtime code.

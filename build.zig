@@ -86,7 +86,7 @@ pub fn build(b: *std.Build) !void {
             .target = b.graph.host,
             .optimize = .Debug,
         });
-        const mapping_generate = b.addSystemCommand(&.{ "node" });
+        const mapping_generate = b.addSystemCommand(&.{"node"});
         mapping_generate.addFileArg(b.path("tools/codegen/http-mapping.ts"));
         mapping_generate.addArg("--input");
         mapping_generate.addFileArg(b.path("examples/koko-api/contracts/echo.http.json"));

@@ -77,8 +77,8 @@ variables. See [the environment configuration guide](docs/ENVIRONMENT.md).
 For applications that need composition, `ApplicationBuilder` adds module
 registration, typed non-owning services, lifecycle hooks and compile-time route
 groups while keeping the direct `App.init` API available for small programs.
-See [the architecture overview](docs/architecture/OVERVIEW.md) and the
-[minimal example](examples/minimal/).
+See [the architecture overview](docs/architecture/OVERVIEW.md) and create a
+minimal app with `kokow new my-app --template minimal`.
 
 ## Koko IDL contract example
 

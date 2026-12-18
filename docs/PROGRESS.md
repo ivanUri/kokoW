@@ -11,7 +11,7 @@ inventing a percentage for all possible framework capabilities.
 | BASE-04 | Middleware & HTTP errors | VERIFIED | src/middleware/chain.zig and src/core/application.zig tests |
 | BASE-05 | Bounded HTTP/1 adapter | VERIFIED | src/runtime/server.zig and tests/integration/http_server.zig |
 | BASE-06 | Loopback end-to-end | VERIFIED | scripts/smoke.ts |
-| BASE-07 | Generated Koko IDL typed route | VERIFIED | examples/contracts/echo_test.zig |
+| BASE-07 | Generated Koko IDL typed route | VERIFIED | examples/koko-api/contracts/echo_test.zig |
 | BASE-08 | Native platform CI | CONFIGURED | .github/workflows/ci.yml |
 | P0-09 | Deadlines, cancellation and concurrent transport | IMPLEMENTED | src/runtime/socket.zig, src/runtime/concurrent.zig and src/runtime/server.zig tests; no fixed load SLA |
 | P0-10 | Streaming, chunked framing and keep-alive | IMPLEMENTED | src/http/http1/root.zig and tests/integration/http_server.zig; trailers/HTTP/2 remain out of scope |
@@ -37,10 +37,36 @@ worktree before this batch.
 | `node tools/codegen/check.ts` | PASS: deterministic Zig/OpenAPI/TypeScript output |
 | `node tools/codegen/client-check.ts` | PASS: generated client compatibility double |
 | `git diff --check` | PASS |
-| `zig build`, `zig build test`, `zig build fmt` | BLOCKED locally: Zig 0.17.1 is not installed in this shell; existing worktree deletions also reference removed contract/example files |
+| `zig build`, `zig build test`, `zig build fmt` | PASS on Windows x64 with Zig 0.17.1; pre-existing example deletions remain preserved |
 
-Native compile and host smoke verification must be run with Zig 0.17.1 on
-Windows, Linux and macOS before marking the CLI and facade `VERIFIED`.
+Linux and macOS native compile and host smoke verification remain required
+before marking the CLI and facade cross-platform `VERIFIED`; this workspace has
+Windows x64 evidence only.
+
+## Framework maturity core batch - 2026-12-19
+
+This batch closes the generated-project happy path and strengthens the public
+contract boundary. `kokow new` now embeds a health mapping, creates contract
+and generated-artifact directories, and wires a real `generate` build step.
+The generated native adapter binds declared path/query values into the native
+request value; GET/HEAD body rejection and 204 generation remain validated by
+the existing mapping checks. `Application.runWithShutdown` exposes the same
+canonical runtime with an application-owned drain controller.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS: Zig 0.17.1 |
+| `zig build test --summary all` | PASS: 100/100 tests on Windows x64 |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: 1/1 generated contract test |
+| `node tools/codegen/check.ts` | PASS: deterministic output plus path/query binding assertion |
+| `node tools/codegen/client-check.ts` | PASS |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `kokow new` + `generate/build/test` | PASS: minimal, api and fullstack templates with local framework path |
+
+The CLI template smoke used `--framework-path F:/koko-project/kokoW`, Zig
+0.17.1 and Node 22 on Windows x64. The default remote dependency is suitable
+for `new`/`dev`; standalone contract generation needs either a checked-out
+framework path or a future packaged codegen toolchain.
 
 ## Architecture-first migration — 2026-12-18
 
