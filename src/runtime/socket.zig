@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 
 /// Deadline-aware and cancellation-aware ownership for one
 /// `std.Io.net.Stream`.
@@ -10,14 +11,10 @@ const std = @import("std");
 /// Zig does not enforce move-only values, so keep this value at one stable
 /// address and use it through pointers after initialization.
 ///
-/// Reads and writes use the low-level `net_read`/`net_write` operations so
-/// `std.Io.operateTimeout` applies a real backend deadline when supported.
-/// An already-expired timeout is rejected before submitting I/O; if the
-/// backend cannot honor a future timeout, ConcurrencyUnavailable is preserved
-/// instead of silently switching to unbounded blocking I/O. Cancellation also
-/// calls `shutdown(.both)`, which wakes a read or write already blocked in the
-/// kernel; that backend-specific socket error is normalized to
-/// `error.Canceled`.
+/// Finite deadlines use the I/O backend on POSIX. The Zig 0.17.1 Windows
+/// threaded backend cannot batch TCP reads/writes with a timeout, so Windows
+/// uses a joined deadline guard that interrupts the connected socket.
+/// Cancellation wakes an operation through socket shutdown on both paths.
 pub const Socket = struct {
     pub const State = enum { open, closing, closed };
 
@@ -47,6 +44,7 @@ pub const Socket = struct {
     read_active: std.atomic.Value(bool) = .init(false),
     write_active: std.atomic.Value(bool) = .init(false),
     canceled: std.atomic.Value(bool) = .init(false),
+    timed_out: std.atomic.Value(bool) = .init(false),
 
     pub fn init(io: std.Io, stream: std.Io.net.Stream, options: Options) Socket {
         return .{ .io = io, .stream = stream, .options = options };
@@ -62,10 +60,11 @@ pub const Socket = struct {
             error.Canceled => return error.Canceled,
         };
         defer self.endOperation(.read);
+        if (self.timed_out.load(.acquire)) return error.Timeout;
 
         const timeout = prepareTimeout(self.io, self.options.read_timeout) catch |err|
             return self.normalizeReadError(err);
-        const result = self.io.operateTimeout(.{ .net_read = .{
+        const result = self.operateUntil(.{ .net_read = .{
             .socket_handle = self.stream.socket.handle,
             .data = data,
         } }, timeout) catch |err| {
@@ -76,6 +75,7 @@ pub const Socket = struct {
         };
         if (self.canceled.load(.acquire)) return error.Canceled;
         if (self.isClosing()) return error.Closed;
+        if (self.timed_out.load(.acquire)) return error.Timeout;
         return read_result.data_len;
     }
 
@@ -95,10 +95,11 @@ pub const Socket = struct {
             error.ConcurrentWrite => return error.ConcurrentWrite,
         };
         defer self.endOperation(.write);
+        if (self.timed_out.load(.acquire)) return error.Timeout;
 
         const timeout = prepareTimeout(self.io, self.options.write_timeout) catch |err|
             return self.normalizeWriteError(err);
-        const result = self.io.operateTimeout(.{ .net_write = .{
+        const result = self.operateUntil(.{ .net_write = .{
             .socket_handle = self.stream.socket.handle,
             .header = header,
             .data = data,
@@ -111,7 +112,49 @@ pub const Socket = struct {
         };
         if (self.canceled.load(.acquire)) return error.Canceled;
         if (self.isClosing()) return error.Closed;
+        if (self.timed_out.load(.acquire)) return error.Timeout;
         return written;
+    }
+
+    fn operateUntil(self: *Socket, operation: std.Io.Operation, timeout: std.Io.Timeout) std.Io.OperateTimeoutError!std.Io.Operation.Result {
+        if (builtin.os.tag == .windows and timeout != .none) return self.operateGuarded(operation, timeout);
+        // Keep ownership of pending backend operations until they are canceled
+        // and joined, even on timeout. Their buffers live on the caller's stack.
+        if (timeout == .none) return self.io.operate(operation);
+        var storage: [1]std.Io.Operation.Storage = undefined;
+        var batch: std.Io.Batch = .init(&storage);
+        defer batch.cancel(self.io);
+        batch.addAt(0, operation);
+        try batch.awaitConcurrent(self.io, timeout);
+        return batch.next().?.result;
+    }
+
+    const DeadlineGuard = struct {
+        socket: *Socket,
+        deadline: std.Io.Timeout,
+        done: std.Io.Event = .unset,
+
+        fn run(self: *DeadlineGuard) void {
+            self.done.waitTimeout(self.socket.io, self.deadline) catch {
+                // Expiry is terminal: the owner must not reuse a stream on
+                // which an operation may have accepted only part of a message.
+                if (!self.socket.timed_out.swap(true, .acq_rel))
+                    self.socket.stream.shutdown(self.socket.io, .both) catch {};
+            };
+        }
+    };
+
+    fn operateGuarded(self: *Socket, operation: std.Io.Operation, timeout: std.Io.Timeout) std.Io.OperateTimeoutError!std.Io.Operation.Result {
+        var guard: DeadlineGuard = .{ .socket = self, .deadline = timeout };
+        // One guard per active read/write, not per queued connection. The
+        // socket operation owns the handle until the guard has joined.
+        const worker = std.Thread.spawn(.{ .stack_size = 128 * 1024 }, DeadlineGuard.run, .{&guard}) catch
+            return error.ConcurrencyUnavailable;
+        const result = self.io.operate(operation);
+        guard.done.set(self.io);
+        worker.join();
+        if (self.timed_out.load(.acquire)) return error.Timeout;
+        return result;
     }
 
     pub fn writeBytes(self: *Socket, bytes: []const u8) WriteError!usize {
@@ -320,6 +363,7 @@ pub const Socket = struct {
     ) ReadError {
         if (self.canceled.load(.acquire)) return error.Canceled;
         if (self.isClosing()) return error.Closed;
+        if (self.timed_out.load(.acquire)) return error.Timeout;
         return err;
     }
 
@@ -329,6 +373,7 @@ pub const Socket = struct {
     ) WriteError {
         if (self.canceled.load(.acquire)) return error.Canceled;
         if (self.isClosing()) return error.Closed;
+        if (self.timed_out.load(.acquire)) return error.Timeout;
         return err;
     }
 };
@@ -462,4 +507,51 @@ test "socket wrapper rejects a second concurrent read" {
     try std.testing.expectError(error.ConcurrentRead, socket.read(&data));
     socket.cancel();
     thread.join();
+}
+
+test "finite socket deadline allows live data and expires a silent peer" {
+    const io = std.testing.io;
+    const pair = try makePair(io);
+    defer pair[1].close(io);
+    var socket = Socket.init(io, pair[0], .{
+        .read_timeout = .{ .duration = .{ .clock = .awake, .raw = .fromMilliseconds(300) } },
+        .write_timeout = .{ .duration = .{ .clock = .awake, .raw = .fromMilliseconds(1000) } },
+    });
+    defer socket.close();
+    try std.testing.expectEqual(@as(usize, 2), try socket.writeBytes("ok"));
+    var peer_buffer: [8]u8 = undefined;
+    var reader = pair[1].reader(io, &peer_buffer);
+    try std.testing.expectEqualStrings("ok", try reader.interface.take(2));
+    var writer = pair[1].writer(io, &peer_buffer);
+    try writer.interface.writeAll("r");
+    try writer.interface.flush();
+    var buffer: [1]u8 = undefined;
+    var data: [1][]u8 = .{&buffer};
+    try std.testing.expectEqual(@as(usize, 1), try socket.read(&data));
+    try std.testing.expectEqualStrings("r", &buffer);
+    try std.testing.expectError(error.Timeout, socket.read(&data));
+}
+
+test "joined socket deadline guard interrupts and retires a stalled stream" {
+    const io = std.testing.io;
+    const pair = try makePair(io);
+    defer pair[1].close(io);
+    var socket = Socket.init(io, pair[0], .{});
+    defer socket.close();
+
+    try socket.beginOperation(.read);
+    {
+        defer socket.endOperation(.read);
+        var buffer: [1]u8 = undefined;
+        var data: [1][]u8 = .{&buffer};
+        const deadline = try prepareTimeout(io, .{ .duration = .{
+            .clock = .awake,
+            .raw = .fromMilliseconds(50),
+        } });
+        try std.testing.expectError(error.Timeout, socket.operateGuarded(.{ .net_read = .{
+            .socket_handle = socket.stream.socket.handle,
+            .data = &data,
+        } }, deadline));
+    }
+    try std.testing.expectError(error.Timeout, socket.writeBytes("closed after deadline"));
 }

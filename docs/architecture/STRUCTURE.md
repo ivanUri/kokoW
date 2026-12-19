@@ -214,3 +214,6 @@ restore remain deployment tooling in the example/CI, not runtime dependencies.
 Scaffold source lives only under `tools/cli/src/templates/project` (see
 [ADR 0026](adr/0026-starter-project-layout.md)). HTTP generator templates remain
 under `tools/templates`.
+
+Finite socket timeouts remain runtime-owned. The Windows deadline guard is
+joined before the operation releases its socket; see [ADR 0027](adr/0027-windows-socket-deadlines.md).
