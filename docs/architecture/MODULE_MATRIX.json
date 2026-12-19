@@ -157,12 +157,12 @@
       "module_id": "web",
       "path": "src/web",
       "responsibility": "web-facing adapters and rendering integration points",
-      "public_api": ["Asset", "File", "Bundle", "assets.handler", "files.Download"],
+      "public_api": ["Asset", "File", "Bundle", "assets.handler", "files.Download", "api_docs.handler"],
       "allowed_dependencies": ["core", "http", "routing", "middleware", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Frontend integration is optional and does not enter the native runtime by default"],
-      "actual_evidence": ["src/web/assets.zig", "src/web/root.zig", "examples/taskboard/src/web/app.ts", "tests/integration/http_server.zig", "examples/taskboard/src/main.zig", "examples/taskboard/smoke.ts", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "tests/integration/http_server.zig"],
+      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "examples/taskboard/src/web/app.ts", "tests/integration/http_server.zig", "examples/taskboard/src/main.zig", "examples/taskboard/smoke.ts", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "tests/integration/http_server.zig"],
       "blockers": []
     },
     {
