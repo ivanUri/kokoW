@@ -157,7 +157,19 @@ fn localDependencyPath(io: std.Io, allocator: std.mem.Allocator, project_name: [
     const cwd_path = cwd_buffer[0..cwd_len];
     const project_path = try std.fs.path.resolveAlloc(allocator, &.{ cwd_path, project_name });
     defer allocator.free(project_path);
-    const framework_absolute = try std.fs.path.resolveAlloc(allocator, &.{ cwd_path, framework_path });
+    // URL-to-path helpers commonly leave a trailing separator. On Windows a
+    // drive-qualified path with that separator can be interpreted as a
+    // drive-relative path by the path resolver, which would leak an absolute
+    // dependency path into build.zig.zon. Trim only redundant terminal
+    // separators; the filesystem root itself must remain intact.
+    var trimmed_framework_path = framework_path;
+    while (trimmed_framework_path.len > 3 and
+        (trimmed_framework_path[trimmed_framework_path.len - 1] == '/' or
+            trimmed_framework_path[trimmed_framework_path.len - 1] == '\\'))
+    {
+        trimmed_framework_path = trimmed_framework_path[0 .. trimmed_framework_path.len - 1];
+    }
+    const framework_absolute = try std.fs.path.resolveAlloc(allocator, &.{ cwd_path, trimmed_framework_path });
     defer allocator.free(framework_absolute);
     const relative_path = try std.fs.path.relativeAlloc(allocator, cwd_path, null, project_path, framework_absolute);
     errdefer allocator.free(relative_path);

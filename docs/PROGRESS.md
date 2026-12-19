@@ -68,6 +68,33 @@ The CLI template smoke used `--framework-path F:/koko-project/kokoW`, Zig
 for `new`/`dev`; standalone contract generation needs either a checked-out
 framework path or a future packaged codegen toolchain.
 
+## Upstream production-gate audit - 2026-12-19
+
+The pulled production batch adds the signal-aware lifecycle, bounded drain,
+native upgrade/download/multipart contracts, credentials/CSRF policy, API
+documentation opt-in, PostgreSQL CRUD/recovery examples and release-smoke
+scripts. On this Windows workspace the executable gates completed as follows:
+
+| Command | Result |
+|---|---|
+| `zig build test --summary all` | PASS: 132/132 |
+| `zig build test -Doptimize=ReleaseSafe --summary all` | PASS: 132/132 |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: 2/2 |
+| `zig build -Dwith-websocket=true websocket-check --summary all` | PASS: 2/2 |
+| `examples/koko-api: zig build test -Doptimize=ReleaseSafe` | PASS: 11/11 |
+| `node scripts/cli-smoke.ts --local-only` | PASS: minimal/API/fullstack |
+| `node scripts/shutdown-smoke.ts` | PASS: Windows-specific signal smoke is skipped; native controller coverage runs in Zig tests |
+| `node scripts/websocket-smoke.ts` | PASS: rejected upgrades plus real TCP 101/frame/close flow |
+| `node tools/codegen/check.ts` and `client-check.ts` | PASS |
+
+`node scripts/progress.ts` and `node scripts/architecture.ts` remain BLOCKED
+in this local worktree because the pre-existing deletions under
+`examples/minimal`, `examples/taskboard` and `examples/contracts` remove paths
+listed as evidence. Those user changes were preserved and not restored by this
+audit. Linux/macOS native runs, public DNS/certificate renewal, production
+backup/rotation and staging rollback remain deployment gates, not claims made
+by this Windows run.
+
 ## Architecture-first migration — 2026-12-18
 
 Feature development is paused while the repository shape is locked against

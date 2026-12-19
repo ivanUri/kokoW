@@ -30,6 +30,25 @@ restore separately from application startup.
 Before release, run `zig build fmt`, `zig build test --summary all`, the IDL
 and codegen drift checks, and a native smoke test on the actual deployment OS.
 
+## Alert thresholds and response
+
+The framework exposes request, status-class, latency, active-connection,
+queue, rejection, timeout and health metrics. These are conservative starting
+thresholds for the supplied deployment profile, not a universal product SLA:
+
+| Signal | Starting threshold | First response |
+|---|---:|---|
+| Queue saturation | >= 80% for 5 minutes | inspect slow handlers/dependencies; scale or shed load |
+| 5xx error ratio | >= 2% for 5 minutes | inspect structured error code and dependency health; stop promotion |
+| Request p95 | > 2x the workload baseline for 5 minutes | compare payload/concurrency and CPU/database latency |
+| Dependency failure | readiness failing for 3 consecutive probes | keep liveness up, stop traffic promotion, inspect database/secret |
+| Timeout/rejection rate | any sustained increase above the tested baseline | inspect pool, body/connection limits and client retry behavior |
+
+Record the workload, platform, binary SHA, configuration and raw metric window
+with every alert. Do not log request bodies, query strings, credentials or SQL.
+Resolve an alert by restoring the measured baseline and readiness, then record
+the cause and follow-up in the release report.
+
 ## Supervised HTTP product
 
 Use the [deployment examples](../examples/koko-api/deploy/) for a supervised

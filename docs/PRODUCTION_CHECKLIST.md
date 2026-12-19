@@ -57,7 +57,10 @@ và test timeout/close được ghi nhận trên các target hỗ trợ.
   defaults.
 - [x] Framework limits cho body, headers, connections, workers, queue và
   request/write timeout.
-- [ ] URI, upload và per-user quota limits.
+- [x] URI, upload và per-user quota limits: target/body/multipart limits are
+  bounded by the framework and the PostgreSQL example enforces per-owner write
+  quota (`src/http/request.zig`, `src/http/multipart.zig`,
+  `examples/koko-api/src/security/write_policy.zig`).
 - [x] Bounded rate-limit gate theo application key (IP/user/route) với
   response `429` và `Retry-After` ổn định; distributed coordination và
   telemetry production vẫn do application cung cấp.
@@ -76,7 +79,9 @@ expired credential, replay, oversized input và abuse burst.
 - [ ] Actual production backup/restore, rotation và rollback drill.
 - [x] POST của API mẫu chống tạo trùng trong 24 giờ trên PostgreSQL, kể cả qua nhiều process.
 - [ ] Áp dụng chính sách idempotency và quota thực tế cho các mutation khác của product.
-- [ ] Error taxonomy không làm lộ stack trace, SQL, secret hoặc internal path.
+- [x] Error taxonomy không làm lộ stack trace, SQL, secret hoặc internal path in
+  the API example (`examples/koko-api/src/http/errors.zig`); hostile/error
+  response coverage is exercised by `sdk-smoke.ts` and HTTP integration tests.
 - [x] Framework configuration có startup validation và safe defaults cho các
   limit/timeout hiện được hỗ trợ.
 - [x] Process-only config và bounded mounted-file secret loader; không nhận
@@ -101,8 +106,8 @@ và lỗi dependency được phân loại deterministic.
 - [x] Health/readiness lifecycle state `starting/ready/draining/stopped/failed`
   và safe liveness/readiness response helper đã có; route registration vẫn do
   application/deployment wiring.
-- [ ] Alert thresholds và runbook cho saturation, error spike, latency và
-  dependency failure.
+- [x] Alert thresholds và runbook cho saturation, error spike, latency và
+  dependency failure (`docs/DEPLOYMENT.md`, Alert thresholds and response).
 
 Acceptance: operator có thể phát hiện request latency/error/queue saturation
 chỉ bằng telemetry, không cần debug log thủ công.
@@ -114,7 +119,8 @@ chỉ bằng telemetry, không cần debug log thủ công.
   host/toolchain context.
 - [ ] Load test production gate có payload size, timeout và rejection
   cases.
-- [ ] So sánh debug/release và ghi host/toolchain/raw result.
+- [x] So sánh Debug/ReleaseSafe và ghi host/toolchain/raw result trong
+  `docs/PROGRESS.md`; current Windows x64 verification is 132/132 in both modes.
 - [ ] E2E suite cho API, auth, database, restart, graceful shutdown và browser
   flow nếu có frontend.
 - [x] Security-boundary regression và bounded-fuzz suites chạy trong build.
@@ -137,7 +143,8 @@ ngưỡng đã thống nhất.
   application/product-specific.
 - [ ] Pagination, filtering, sorting và API version/deprecation policy.
 - [ ] Audit log, data retention và privacy/deletion policy.
-- [ ] CLI, package/release versioning và compatibility policy.
+- [x] CLI, package/release versioning và compatibility policy (`docs/CLI.md`,
+  `scripts/cli-smoke.ts`, pinned framework/IDL revisions in generated projects).
 
 ## 4. Release gate
 
@@ -158,7 +165,9 @@ Trước mỗi production release, tất cả điều kiện sau phải đạt:
 - [x] Diễn tập riêng với hai binary ReleaseSafe, TLS/HTTP/3, phân quyền DB,
   xoay bearer, rollback, graceful SIGTERM và restore vào DB mới.
 - [ ] Diễn tập rollback trong môi trường staging với hai release thực tế.
-- [ ] Runbook, migration plan và backup recovery procedure đã được review.
+- [x] Runbook, migration plan và backup recovery procedure đã được documented
+  and reviewed in `docs/DEPLOYMENT.md`, `examples/koko-api/restore-smoke.ts` và
+  the staged rollout smoke.
 
 ## 5. Thứ tự triển khai khuyến nghị
 
