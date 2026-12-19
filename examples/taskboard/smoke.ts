@@ -17,6 +17,10 @@ await withServer(binary, async request => {
   check(page.status === 200 && page.body.includes("Taskboard") && page.headers["content-security-policy"], "HTML and security headers");
   const css = await request("GET", "/style.css");
   check(css.status === 200 && css.headers["content-type"]?.startsWith("text/css") && css.body.includes(".board"), "CSS asset");
+  const cached = await request("GET", "/style.css", undefined, { "if-none-match": css.headers["etag"]! });
+  check(Boolean(css.headers["etag"]) && cached.status === 304 && cached.body === "", "conditional CSS cache validation");
+  const head = await request("HEAD", "/style.css");
+  check(head.status === 200 && head.body === "" && head.headers["etag"] === css.headers["etag"], "HEAD static asset");
   const js = await request("GET", "/app.js");
   check(js.status === 200 && js.headers["content-type"]?.startsWith("text/javascript") && js.body.includes("/api/tasks"), "compiled TypeScript asset");
   // Parse the emitted JavaScript as a script: no TS annotations may remain.
@@ -51,7 +55,7 @@ await withServer(binary, async request => {
   check(remaining.status === 200, "state retained across separate requests");
   check((await request("PUT", "/api/tasks")).status === 405, "framework method matching");
   check((await request("GET", "/missing")).status === 404, "framework unknown path");
-  console.log(`Taskboard HTTP smoke: ${checks}/21 passed`);
+  console.log(`Taskboard HTTP smoke: ${checks}/23 passed`);
 });
 await withServer(binary, async request => {
   assert.equal((await request("GET", "/api/tasks")).body, "[]");

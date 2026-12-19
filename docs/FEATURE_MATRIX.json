@@ -373,6 +373,47 @@
       "platform": "Linux x64, Zig 0.17.1",
       "blocker": "Password verification, persistent/distributed sessions and TLS deployment remain application-owned",
       "commit": null
+    },
+    {
+      "id": "A3-WEB-001",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Embedded static asset manifests, conditional GET and HEAD",
+      "dependencies": [
+        "A2-RUNTIME-003"
+      ],
+      "public_api": "web.assets.Bundle, web.assets.handler",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Explicit exact public assets with cache policy, ETags, conditional 304, HEAD, traversal rejection and Taskboard runtime usage",
+      "evidence": [
+        "src/web/assets.zig",
+        "tests/integration/http_server.zig",
+        "examples/taskboard/smoke.ts",
+        "docs/WEB.md"
+      ],
+      "platform": "Linux x64, Zig 0.17.1",
+      "blocker": "File-backed streaming/ranges and filesystem confinement remain deferred",
+      "commit": null
+    },
+    {
+      "id": "A3-WEB-002",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Bounded borrowed multipart/form-data parser",
+      "dependencies": [
+        "A2-RUNTIME-003"
+      ],
+      "public_api": "http.multipart.parse",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Bounded complete browser-form parsing, repeated fields, binary parts, strict closing delimiter, untrusted filenames and hostile-header regressions",
+      "evidence": [
+        "src/http/multipart.zig",
+        "tests/integration/http_server.zig",
+        "docs/WEB.md"
+      ],
+      "platform": "Linux x64, Zig 0.17.1",
+      "blocker": "Streaming, nested MIME, extended filename encodings and storage policy remain separate",
+      "commit": null
     }
   ]
 }

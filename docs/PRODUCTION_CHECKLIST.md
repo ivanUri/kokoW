@@ -119,7 +119,8 @@ ngưỡng đã thống nhất.
 ## 3. P2 - Feature completeness theo sản phẩm
 
 - [ ] HTTP/2 nếu deployment hoặc proxy yêu cầu.
-- [ ] Multipart upload, static assets, compression và file streaming nếu cần.
+- [x] Buffered multipart/form-data và embedded static assets với ETag/HEAD.
+- [ ] File streaming, range requests, compression và upload persistence nếu cần.
 - [ ] WebSocket heartbeat, reconnect, authentication và application event
   lifecycle.
 - [x] Named routes, trailing wildcard routes, automatic `OPTIONS/Allow`,

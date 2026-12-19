@@ -715,3 +715,28 @@ The harness includes client, network loopback and server cost; do not compare
 these numbers against other machines or keep-alive benchmarks without
 matching the workload. Native Windows/macOS and the new real-PostgreSQL
 CI job must be verified for the final commit.
+
+## Feature-first completion: opaque credentials, assets and multipart forms
+
+Linux x86_64, Zig 0.17.1, Node 24.24.0. This batch adds framework
+functionality only; no throughput targets or optimization changes.
+
+- Opaque credential provider tree: Debug and ReleaseSafe 111/111 each.
+  Wire tests exercise bearer/session authorization, expired and revoked
+  credentials, duplicate headers/cookies and missing/duplicate CSRF tokens.
+- Combined feature tree: Debug and ReleaseSafe 120/120 each.
+  Static asset wire tests cover GET/HEAD, conditional 304 and traversal
+  rejection. Multipart tests cover binary payloads, boundaries, limits,
+  duplicate headers and every truncated prefix of a valid form.
+- Taskboard native build and test: PASS, 3/3. Real loopback smoke: PASS,
+  23/23 plus restart reset, including CSS ETag revalidation and HEAD.
+- Root build and loopback smoke: PASS, 7/7.
+- Formatter, architecture, progress, codegen drift and client checks: PASS.
+- Windows/macOS and optional dependency CI must still be observed for
+  this revision. No new performance sample was collected.
+
+These are opt-in process-local credentials (initial identity verification and
+distributed sessions remain application-owned), an embedded manifest rather
+than runtime file streaming, and bounded buffered multipart parsing rather
+than streaming uploads. Native TLS, HTTP WebSocket upgrade and OS signal
+wiring remain open.

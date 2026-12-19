@@ -3,25 +3,35 @@ const w = @import("kokow");
 const model = @import("modules/tasks/model.zig");
 const tasks = @import("modules/tasks/module.zig");
 
-fn home(_: *w.Context) !w.Response {
-    return w.Response.html(@embedFile("web/index.html"));
-}
-fn css(_: *w.Context) !w.Response {
-    return .{ .body = @embedFile("web/style.css"), .content_type = "text/css; charset=utf-8" };
-}
-fn js(_: *w.Context) !w.Response {
-    return .{ .body = @embedFile("taskboard-js"), .content_type = "text/javascript; charset=utf-8" };
-}
+const static_handler = w.web.assets.handler(&.{
+    .{ .path = "/", .content_type = "text/html; charset=utf-8", .bytes = @embedFile("web/index.html") },
+    .{ .path = "/style.css", .content_type = "text/css; charset=utf-8", .bytes = @embedFile("web/style.css"), .cache = .revalidate },
+    .{ .path = "/app.js", .content_type = "text/javascript; charset=utf-8", .bytes = @embedFile("taskboard-js"), .cache = .revalidate },
+});
 fn health(ctx: *w.Context) !w.Response {
     return w.Response.json(ctx.allocator, .{ .status = "ok", .framework = "KokoW" });
 }
 fn headers(ctx: *w.Context, next: w.Next) !w.Response {
     var response = try next.run(ctx);
-    response.headers = &.{
+    const defaults: []const w.Header = &.{
         .{ .name = "cache-control", .value = "no-store" },
         .{ .name = "x-content-type-options", .value = "nosniff" },
         .{ .name = "content-security-policy", .value = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" },
     };
+    const combined = try ctx.allocator.alloc(w.Header, response.headers.len + defaults.len);
+    @memcpy(combined[0..response.headers.len], response.headers);
+    var count = response.headers.len;
+    for (defaults) |header| {
+        var exists = false;
+        for (response.headers) |existing| {
+            if (std.ascii.eqlIgnoreCase(existing.name, header.name)) exists = true;
+        }
+        if (!exists) {
+            combined[count] = header;
+            count += 1;
+        }
+    }
+    response.headers = combined[0..count];
     return response;
 }
 
@@ -29,9 +39,9 @@ fn buildApplication(allocator: std.mem.Allocator, state: *model.Store) !w.Runtim
     var builder = try w.ApplicationBuilder.init(allocator, .{ .max_body_bytes = 4096 });
     errdefer builder.deinit();
     try builder.provide(model.Store, state);
-    try builder.addRoute(.{ .method = .GET, .pattern = "/", .handler = home, .operation_id = "home" });
-    try builder.addRoute(.{ .method = .GET, .pattern = "/style.css", .handler = css, .operation_id = "css" });
-    try builder.addRoute(.{ .method = .GET, .pattern = "/app.js", .handler = js, .operation_id = "js" });
+    try builder.addRoute(.{ .method = .GET, .pattern = "/", .handler = static_handler, .operation_id = "home" });
+    try builder.addRoute(.{ .method = .GET, .pattern = "/style.css", .handler = static_handler, .operation_id = "css" });
+    try builder.addRoute(.{ .method = .GET, .pattern = "/app.js", .handler = static_handler, .operation_id = "js" });
     try builder.addRoute(.{ .method = .GET, .pattern = "/health", .handler = health, .operation_id = "health" });
     try builder.use(headers);
     try builder.addModule(tasks.definition);

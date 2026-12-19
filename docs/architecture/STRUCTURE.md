@@ -193,3 +193,8 @@ credential parsing, bounded process-local storage, revocation and CSRF
 enforcement. It depends only on HTTP and middleware contracts and standard
 library cryptography. Applications own issuance after identity verification,
 monotonic clock and store lifetime.
+
+`web.assets.Bundle` implements explicit public asset manifests and conditional
+responses without filesystem access. `http.multipart` owns borrowed,
+bounded browser-form parsing; persistence and filenames remain application
+policy. Neither introduces runtime transport dependencies.

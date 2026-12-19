@@ -251,3 +251,67 @@ test "opaque bearer and session middleware enforce expiry, authorization and CSR
     try std.testing.expect(store.revoke(browser.token));
     try fixture.request(app, "GET", try std.fmt.bufPrint(&buffer, "Cookie: " ++ credentials.cookie_name ++ "={s}\r\n", .{browser.token}), "401 Unauthorized", null);
 }
+
+test "asset manifest serves only registered paths with conditional GET and HEAD" {
+    const serve = w.web.assets.handler(&.{
+        .{ .path = "/assets/a.txt", .content_type = "text/plain", .bytes = "asset-body", .cache = .revalidate },
+    });
+    const app = try w.App.init(&.{.{ .method = .GET, .pattern = "/assets/*path", .handler = serve }}, &.{});
+    const fixture = struct {
+        fn wire(application: w.App, raw: []const u8) ![]u8 {
+            var input = std.Io.Reader.fixed(raw);
+            var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+            defer output.deinit();
+            try w.server.handleOne(application, std.testing.allocator, &input, &output.writer, .{});
+            return std.testing.allocator.dupe(u8, output.written());
+        }
+    };
+    const first = try fixture.wire(app, "GET /assets/a.txt?cache=1 HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    defer std.testing.allocator.free(first);
+    try std.testing.expect(std.mem.endsWith(u8, first, "asset-body"));
+    const start = (std.mem.find(u8, first, "etag: ") orelse return error.MissingETag) + 6;
+    const end = std.mem.findScalarPos(u8, first, start, '\r') orelse return error.MissingETag;
+    const tag = first[start..end];
+    var buffer: [512]u8 = undefined;
+    const conditional = try fixture.wire(app, try std.fmt.bufPrint(&buffer, "GET /assets/a.txt HTTP/1.1\r\nHost: localhost\r\nIf-None-Match: \"other,tag\", W/{s}\r\n\r\n", .{tag}));
+    defer std.testing.allocator.free(conditional);
+    try std.testing.expect(std.mem.find(u8, conditional, "304 Not Modified") != null);
+    try std.testing.expect(std.mem.endsWith(u8, conditional, "\r\n\r\n"));
+    try std.testing.expect(std.mem.find(u8, conditional, "content-length:") == null);
+    const head = try fixture.wire(app, "HEAD /assets/a.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    defer std.testing.allocator.free(head);
+    try std.testing.expect(std.mem.find(u8, head, "content-length: 10") != null);
+    try std.testing.expect(std.mem.endsWith(u8, head, "\r\n\r\n"));
+    for ([_][]const u8{ "/assets/../a.txt", "/assets/%2e%2e/a.txt", "/assets/a%2Ftxt", "/assets/missing" }) |path| {
+        const response = try fixture.wire(app, try std.fmt.bufPrint(&buffer, "GET {s} HTTP/1.1\r\nHost: localhost\r\n\r\n", .{path}));
+        defer std.testing.allocator.free(response);
+        try std.testing.expect(std.mem.find(u8, response, "404 Not Found") != null);
+    }
+}
+
+test "multipart browser form reaches a native route and malformed input is rejected" {
+    const upload = struct {
+        fn handle(ctx: *w.Context) !w.Response {
+            var slots: [2]w.http.multipart.Part = undefined;
+            const parts = w.http.multipart.parse(ctx.request, &slots, .{ .max_part_bytes = 32 }) catch
+                return w.Response.text("Invalid multipart form").withStatus(.bad_request);
+            if (parts.len != 2 or !std.mem.eql(u8, parts[0].name, "title") or parts[1].filename == null)
+                return w.Response.text("Missing fields").withStatus(.bad_request);
+            return w.Response.json(ctx.allocator, .{ .title = parts[0].data, .bytes = parts[1].data.len });
+        }
+    }.handle;
+    const app = try w.App.init(&.{.{ .method = .POST, .pattern = "/upload", .handler = upload }}, &.{});
+    const body = "--demo\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nphoto\r\n--demo\r\nContent-Disposition: form-data; name=\"image\"; filename=\"pic.png\"\r\nContent-Type: image/png\r\n\r\n\x00\xffABC\r\n--demo--\r\n";
+    var buffer: [1024]u8 = undefined;
+    for ([_][]const u8{ body, body[0 .. body.len - 10] }, 0..) |payload, index| {
+        const raw = try std.fmt.bufPrint(&buffer, "POST /upload HTTP/1.1\r\nHost: localhost\r\nContent-Type: multipart/form-data; boundary=demo\r\nContent-Length: {d}\r\n\r\n{s}", .{ payload.len, payload });
+        var input = std.Io.Reader.fixed(raw);
+        var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+        defer output.deinit();
+        try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{});
+        if (index == 0) {
+            try std.testing.expect(std.mem.find(u8, output.written(), "200 OK") != null);
+            try std.testing.expect(std.mem.endsWith(u8, output.written(), "{\"title\":\"photo\",\"bytes\":5}"));
+        } else try std.testing.expect(std.mem.find(u8, output.written(), "400 Bad Request") != null);
+    }
+}

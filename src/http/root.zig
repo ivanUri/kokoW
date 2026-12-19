@@ -8,6 +8,7 @@ pub const headers = @import("headers.zig");
 pub const request = @import("request.zig");
 pub const response = @import("response.zig");
 pub const cors = @import("cors.zig");
+pub const multipart = @import("multipart.zig");
 
 pub const Method = headers.Method;
 pub const Status = headers.Status;
@@ -26,4 +27,5 @@ test {
     _ = request;
     _ = response;
     _ = cors;
+    _ = multipart;
 }

@@ -163,3 +163,10 @@ browser session adapter, keeping the generic Guard API unchanged. Explicit
 per-route credential mode, expiration, revocation and CSRF checks precede
 handler execution. Password and distributed identity integration are outside
 the adapter boundary.
+
+## Static asset manifest and multipart forms
+
+The web subsystem now serves explicit asset manifests with GET/HEAD and
+conditional response support, and the Taskboard consumes that API. The HTTP
+subsystem gains a bounded borrowed multipart decoder with hostile-header and
+truncation regressions; filesystem upload handling remains application-owned.

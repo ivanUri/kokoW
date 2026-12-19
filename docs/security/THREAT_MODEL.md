@@ -35,7 +35,8 @@ opaque credentials, not TLS, password verification or a public deployment profil
 | Rate-limit admission boundary | IMPLEMENTED | Fixed-capacity per-key window and stable 429/Retry-After fixtures |
 | Distributed rate limiting and abuse telemetry | DEFERRED | Shared-store coordination, trusted key source and load evidence |
 | Request smuggling across keep-alive/chunking | BLOCKED | Implement and fuzz persistent/chunked transport first |
-| Path traversal in file/static modules | DEFERRED | Canonicalization and hostile path fixtures |
+| Path traversal in embedded static manifests | IMPLEMENTED | Exact registered URLs, traversal/encoded separator regression; runtime file-serving confinement remains deferred |
+| Multipart hostile input | IMPLEMENTED | Bounded buffered parser, malformed/truncated inputs; application must validate filename, content and quotas |
 
 The framework provides an optional process-local opaque credential provider.
 Applications still own initial identity verification, password hashing, persistent

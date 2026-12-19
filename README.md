@@ -158,3 +158,10 @@ No performance or production-readiness claims are made.
 session authentication, explicit expiry/revocation and CSRF enforcement.
 See [credential integration](docs/SECURITY.md) for the native API and
 deployment limits. No mandatory identity provider or Node dependency.
+
+### Native assets and form uploads
+
+Use `web.assets.handler` for explicit embedded asset manifests with GET/HEAD,
+ETags and conditional responses. `http.multipart.parse` provides bounded
+browser-style multipart form parsing without allocating or writing upload
+files. See [web integration](docs/WEB.md) for examples and boundaries.
