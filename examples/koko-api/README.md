@@ -132,3 +132,17 @@ and add `--database` to the benchmark command.
   Prepared-statement caching and in-flight synchronous libpq cancellation
   remain out of scope.
 - JSON item IDs are restricted to JavaScript safe integers.
+
+### Production configuration and recovery drill
+
+Inject KOKOW_ENV=production and DATABASE_URL_FILE (or DATABASE_URL, but not
+both). Run KOKOW_MIGRATE_ONLY=1 once in the release step and run the service
+with KOKOW_AUTO_MIGRATE=0 behind a TLS reverse proxy. SIGTERM drains the
+native runtime with a 15-second cooperative budget. See
+[deployment](../../docs/DEPLOYMENT.md).
+
+`node restore-smoke.ts` exercises pg_dump, a fresh disposable PostgreSQL
+database restore, and generated SDK reads/writes. It requires
+KOKOW_TEST_DATABASE_URL pointing to a loopback kokow_test database and
+PostgreSQL client tools; it refuses non-test databases and never restores
+over the source.

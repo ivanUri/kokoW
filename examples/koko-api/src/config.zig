@@ -16,11 +16,14 @@ pub const Config = struct {
             try parsePort(environment.get("API_PORT") orelse "8090");
 
         var owned_conninfo: ?[]u8 = null;
-        const conninfo: []const u8 = if (args.len > 2) args[2] else if (environment.get("DATABASE_URL")) |value| blk: {
-            owned_conninfo = try init.gpa.dupe(u8, value);
-            break :blk owned_conninfo.?;
-        } else blk: {
-            owned_conninfo = try buildConninfo(init.gpa, environment);
+        const production = std.mem.eql(u8, environment.get("KOKOW_ENV") orelse "", "production");
+        if (production and args.len > 2) return error.SecretArgumentForbidden;
+        const conninfo: []const u8 = if (args.len > 2) args[2] else blk: {
+            if (try environment.secret(init.gpa, init.io, "DATABASE_URL", 16 * 1024)) |value| {
+                owned_conninfo = value.bytes; // ownership transferred; wipe in deinit
+                break :blk owned_conninfo.?;
+            }
+            owned_conninfo = try buildConninfo(init.gpa, init.io, environment);
             break :blk owned_conninfo.?;
         };
         return .{
@@ -33,7 +36,10 @@ pub const Config = struct {
     }
 
     pub fn deinit(self: *Config) void {
-        if (self.owned_conninfo) |conninfo| self.allocator.free(conninfo);
+        if (self.owned_conninfo) |conninfo| {
+            std.crypto.secureZero(u8, conninfo);
+            self.allocator.free(conninfo);
+        }
         self.* = undefined;
     }
 };
@@ -48,21 +54,25 @@ fn parsePort(value: []const u8) !u16 {
     return port;
 }
 
-fn buildConninfo(allocator: std.mem.Allocator, environment: *const w.env.Environment) ![]u8 {
+fn buildConninfo(allocator: std.mem.Allocator, io: std.Io, environment: *const w.env.Environment) ![]u8 {
     const db_host = environment.get("DB_HOST") orelse "127.0.0.1";
     const db_port = environment.get("DB_PORT") orelse "5432";
     _ = std.fmt.parseInt(u16, db_port, 10) catch return error.InvalidDatabasePort;
     const db_name = environment.get("DB_NAME") orelse "kokow";
     const db_user = environment.get("DB_USER") orelse "postgres";
-    const db_password = environment.get("DB_PASSWORD") orelse return error.DatabasePasswordMissing;
+    var db_password = (try environment.secret(allocator, io, "DB_PASSWORD", 4096)) orelse return error.DatabasePasswordMissing;
+    defer db_password.deinit();
 
     var conninfo: std.ArrayList(u8) = .empty;
-    errdefer conninfo.deinit(allocator);
+    errdefer {
+        std.crypto.secureZero(u8, conninfo.items);
+        conninfo.deinit(allocator);
+    }
     try appendConninfoValue(allocator, &conninfo, "host", db_host);
     try appendConninfoValue(allocator, &conninfo, "port", db_port);
     try appendConninfoValue(allocator, &conninfo, "dbname", db_name);
     try appendConninfoValue(allocator, &conninfo, "user", db_user);
-    try appendConninfoValue(allocator, &conninfo, "password", db_password);
+    try appendConninfoValue(allocator, &conninfo, "password", db_password.bytes);
     return conninfo.toOwnedSlice(allocator);
 }
 

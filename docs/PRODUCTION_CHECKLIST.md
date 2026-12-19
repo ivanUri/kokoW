@@ -69,13 +69,15 @@ expired credential, replay, oversized input và abuse burst.
   concrete driver/application cung cấp.
 - [x] PostgreSQL `libpq` adapter thực tế, migration/versioning và curl API
   example đã có; live credentialed smoke local đã chạy pass.
-- [ ] Backup/recovery procedure, secret rotation và production database restore
-  drill.
+- [x] Disposable PostgreSQL backup/restore gate và release migration.
+- [ ] Actual production backup/restore, rotation và rollback drill.
 - [ ] Idempotency policy cho mutation endpoint và xử lý duplicate request.
 - [ ] Error taxonomy không làm lộ stack trace, SQL, secret hoặc internal path.
 - [x] Framework configuration có startup validation và safe defaults cho các
   limit/timeout hiện được hỗ trợ.
-- [ ] Production secrets/config loader, redaction và secret rotation policy.
+- [x] Process-only config và bounded mounted-file secret loader; không nhận
+  secret qua argv trong production example.
+- [ ] Production secret rotation drill và redaction audit.
 
 Acceptance: một ứng dụng mẫu chạy với database thật, restart không mất dữ liệu,
 và lỗi dependency được phân loại deterministic.

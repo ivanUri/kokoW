@@ -6,8 +6,14 @@ const config = @import("config.zig");
 const migrations = @import("database/migrations.zig");
 
 pub fn main(init: std.process.Init) !void {
-    var environment = try w.env.Environment.loadDefault(init.gpa, init.io, init.minimal.environ);
+    var environment = try w.env.Environment.loadProcess(init.gpa, init.minimal.environ);
     defer environment.deinit();
+    // Production flag must come from the process, not a dotenv file.
+    if (!std.mem.eql(u8, environment.get("KOKOW_ENV") orelse "", "production")) {
+        var local = try w.env.Environment.loadDefault(init.gpa, init.io, init.minimal.environ);
+        std.mem.swap(w.env.Environment, &environment, &local);
+        local.deinit();
+    }
     var settings = try config.Config.load(init, &environment);
     defer settings.deinit();
 
@@ -20,7 +26,11 @@ pub fn main(init: std.process.Init) !void {
 
     try runtime.start();
     defer runtime.shutdown() catch {};
-    _ = try database.migrate(&migrations.all);
+    const migrate_only = std.mem.eql(u8, environment.get("KOKOW_MIGRATE_ONLY") orelse "0", "1");
+    const auto_migrate = environment.get("KOKOW_AUTO_MIGRATE") orelse "1";
+    if (!std.mem.eql(u8, auto_migrate, "0") and !std.mem.eql(u8, auto_migrate, "1")) return error.InvalidMigrationMode;
+    if (migrate_only or std.mem.eql(u8, auto_migrate, "1")) _ = try database.migrate(&migrations.all);
+    if (migrate_only) return;
 
     const address = try std.Io.net.IpAddress.parse(settings.host, settings.port);
     std.log.info("koko-api listening on http://{s}:{d}", .{ settings.host, settings.port });

@@ -130,6 +130,8 @@ jobs:
         env:
           KOKOW_TEST_RECOVERY: "1"
         run: node examples/koko-api/sdk-smoke.ts
+      - name: Backup and fresh database restore through generated SDK
+        run: node examples/koko-api/restore-smoke.ts
       - name: ReleaseFast benchmark smoke
         working-directory: examples/koko-api
         run: zig build -Doptimize=ReleaseFast

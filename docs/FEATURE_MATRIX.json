@@ -473,6 +473,28 @@
       "platform": "Linux x64, Zig 0.17.1",
       "blocker": "Application owns file handle lifetime, immutable contents and authorization; multipart ranges not supported",
       "commit": null
+    },
+    {
+      "id": "A3-DATA-003",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Production process/file secrets and disposable PostgreSQL restore gate",
+      "dependencies": [
+        "A3-DATA-002",
+        "A1-CORE-004"
+      ],
+      "public_api": "env.Environment.loadProcess, Environment.secret; KOKOW_MIGRATE_ONLY and restore-smoke",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Reject ambiguous or oversized secrets; explicit release migration; pg_dump and restore into fresh test DB and SDK read/write verification",
+      "evidence": [
+        "src/core/env.zig",
+        "examples/koko-api/src/config.zig",
+        "examples/koko-api/restore-smoke.ts",
+        "docs/DEPLOYMENT.md"
+      ],
+      "platform": "Linux x64, Zig 0.17.1, PostgreSQL 17.12",
+      "blocker": "Actual production HTTPS, secret rotation, restore and rollback remain deployment-specific",
+      "commit": null
     }
   ]
 }

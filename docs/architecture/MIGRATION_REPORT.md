@@ -178,3 +178,10 @@ request tokens when its drain budget expires. Process signal bridging is
 opt-in. A validated explicit HTTP upgrade transfers buffered I/O to the
 existing Koko WebSocket adapter after application middleware. Borrowed file
 responses support known length, HEAD, one range and bounded positional reads.
+
+## Deployment secrets and restore drill
+
+The PostgreSQL application now supports process-only configuration,
+mounted-file secrets and a migration-only release command. The isolated CI
+restore drill validates a fresh restored database through the generated SDK;
+no native runtime dependency on external backup tooling is added.

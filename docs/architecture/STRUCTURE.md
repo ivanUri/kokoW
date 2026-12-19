@@ -205,3 +205,8 @@ and borrowed file response representation. Runtime writes the 101 and hands
 the buffered transport to a route-selected callback; the optional pinned
 Koko WebSocket adapter owns framing. Web owns bounded download policy
 over application-owned regular-file handles, never client-selected paths.
+
+Core environment owns bounded process-only and mounted-file secret loading.
+Application config owns which secret to read and release-migration policy;
+the PostgreSQL adapter wipes its owned connection-string copy. Backup and
+restore remain deployment tooling in the example/CI, not runtime dependencies.

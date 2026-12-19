@@ -740,3 +740,34 @@ distributed sessions remain application-owned), an embedded manifest rather
 than runtime file streaming, and bounded buffered multipart parsing rather
 than streaming uploads. Native TLS, HTTP WebSocket upgrade and OS signal
 wiring remain open.
+
+## Production functionality batch: native lifecycle, WebSockets, downloads and recovery
+
+Linux x86_64, Zig 0.17.1, Node 24.24.0, disposable PostgreSQL 17.12.
+No throughput optimization or new SLA claim in this batch.
+
+- Framework Debug and ReleaseSafe: PASS, 126/126 each on the combined tree.
+- Drain: real socket active response finishes; deadline cancels cooperative
+  handler and queued owners; actual SIGTERM process smoke returns exit 0
+  after interrupting an idle keep-alive connection.
+- Optional Koko WebSocket fixture: PASS, 2/2; real loopback TCP smoke
+  rejects six invalid/unauthorized upgrades and verifies 101, masked ping,
+  text echo and close with frames sent alongside the HTTP head. Fixed the
+  generic auth challenge header lifetime found by this test.
+- Borrowed regular-file response: verified 40,000-byte download, HEAD,
+  single/suffix ranges and unsatisfiable range over HTTP wire.
+- Root HTTP smoke 7/7; Taskboard native test 3/3 and real HTTP 23/23 plus
+  restart reset; IDL fixtures 2/2. Codegen drift/client/format/architecture
+  and progress checks PASS.
+- PostgreSQL app/driver tests 7/7; generated SDK CRUD/concurrent/reconnect/
+  restart PASS. Explicit migration twice and process-only mounted-secret
+  mode; pg_dump -> fresh database -> generated SDK read/write PASS. Cleanup
+  verified zero source fixture rows and zero leftover restore databases.
+- Windows x64 and macOS arm64 cross-build of the signal-aware native demo
+  passed during development; native runs must be observed in exact final CI.
+
+Native TLS remains a deployment edge choice; a real public deployment
+requires verified HTTPS, supervisor hard timeout for uncooperative code,
+persistent identity if required, production backup/rotation/rollback drills,
+security review and load evidence. No assertion of production readiness at
+an untested deployment.

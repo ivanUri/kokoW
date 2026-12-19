@@ -34,6 +34,7 @@ pub const Postgres = struct {
     }
 
     pub fn deinit(self: *Postgres) void {
+        std.crypto.secureZero(u8, self.conninfo);
         self.allocator.free(self.conninfo);
         self.* = undefined;
     }
