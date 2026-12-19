@@ -48,7 +48,7 @@ pub const Dispatcher = struct {
 
 /// Coordinates an external shutdown request with the listener owned by
 /// `serveWithShutdown`. The controller is application-owned and may be
-/// signaled by a platform signal handler or another control thread. Requesting
+/// signaled by a normal control thread (never an async signal handler). Requesting
 /// shutdown wakes a blocked accept call; already accepted connections are
 /// drained by the worker pool before serve returns.
 pub const ShutdownController = struct {
@@ -57,6 +57,7 @@ pub const ShutdownController = struct {
     gate: std.Io.Mutex = .init,
     listener: ?*std.Io.net.Server = null,
     listener_closed: bool = false,
+    listener_interrupted: bool = false,
 
     pub fn init(io: std.Io) ShutdownController {
         return .{ .io = io };
@@ -66,10 +67,7 @@ pub const ShutdownController = struct {
         self.requested.store(true, .release);
         self.gate.lockUncancelable(self.io);
         if (self.listener) |listener| {
-            if (!self.listener_closed) {
-                listener.socket.close(self.io);
-                self.listener_closed = true;
-            }
+            self.interrupt(listener);
         }
         self.gate.unlock(self.io);
     }
@@ -78,15 +76,33 @@ pub const ShutdownController = struct {
         return self.requested.load(.acquire);
     }
 
+    /// Snapshot the currently bound address (including a kernel-assigned port).
+    pub fn boundAddress(self: *ShutdownController) ?std.Io.net.IpAddress {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
+        if (self.listener_interrupted) return null;
+        return if (self.listener) |listener| listener.socket.address else null;
+    }
+
     fn attach(self: *ShutdownController, listener: *std.Io.net.Server) void {
         self.gate.lockUncancelable(self.io);
         self.listener = listener;
         const requested = self.requested.load(.acquire);
-        if (requested) {
+        if (requested) self.interrupt(listener);
+        self.gate.unlock(self.io);
+    }
+
+    fn interrupt(self: *ShutdownController, listener: *std.Io.net.Server) void {
+        if (self.listener_interrupted) return;
+        self.listener_interrupted = true;
+        // POSIX shutdown wakes accept without prematurely releasing the FD.
+        // Where the backend cannot shut down listening sockets, close wakes
+        // accept (notably Windows).
+        const stream = std.Io.net.Stream{ .socket = listener.socket };
+        stream.shutdown(self.io, .both) catch {
             listener.socket.close(self.io);
             self.listener_closed = true;
-        }
-        self.gate.unlock(self.io);
+        };
     }
 
     fn detach(self: *ShutdownController, listener: *std.Io.net.Server) bool {
@@ -95,6 +111,7 @@ pub const ShutdownController = struct {
         if (self.listener == listener) {
             self.listener = null;
             self.listener_closed = false;
+            self.listener_interrupted = false;
         }
         self.gate.unlock(self.io);
         return closed;
@@ -138,12 +155,15 @@ pub const Options = struct {
         if (self.max_workers == 0) return error.InvalidWorkerLimit;
         if (self.queue_capacity == 0) return error.InvalidQueueLimit;
         if (self.max_requests_per_connection) |limit| if (limit == 0) return error.InvalidRequestLimit;
-        if (self.shutdown_timeout_ms) |timeout| if (timeout == 0) return error.InvalidShutdownTimeout;
+        const max_ms = std.math.maxInt(u64) / std.time.ns_per_ms;
+        if (self.request_timeout_ms) |timeout| if (timeout == 0 or timeout > max_ms) return error.InvalidReadTimeout;
+        if (self.write_timeout_ms) |timeout| if (timeout == 0 or timeout > max_ms) return error.InvalidWriteTimeout;
+        if (self.shutdown_timeout_ms) |timeout| if (timeout == 0 or timeout > max_ms) return error.InvalidShutdownTimeout;
     }
 };
 
 fn reservedHeader(name: []const u8) bool {
-    for ([_][]const u8{ "content-length", "transfer-encoding", "connection", "content-type", "trailer", "upgrade", "x-request-id" }) |reserved| {
+    for ([_][]const u8{ "content-length", "transfer-encoding", "connection", "content-type", "trailer", "upgrade", "sec-websocket-accept", "sec-websocket-protocol", "sec-websocket-extensions", "x-request-id" }) |reserved| {
         if (std.ascii.eqlIgnoreCase(name, reserved)) return true;
     }
     return false;
@@ -174,11 +194,18 @@ fn writeErrorAndClose(req: *std.http.Server.Request, status: http.Status, messag
 fn responseValid(response: http.Response, options: Options) bool {
     const code = @backingInt(response.status);
     if (response.headers.len > options.max_response_headers or !http.isHeaderValue(response.content_type) or
-        code < 200 or code > 599) return false;
+        code > 599 or (code < 200 and code != 101)) return false;
+    if (response.websocket_upgrade != null) {
+        if (code != 101 or response.body.len != 0 or response.stream != null or response.file_body != null) return false;
+    } else if (code == 101) return false;
     for (response.headers) |header| {
         if (!http.isToken(header.name) or !http.isHeaderValue(header.value) or reservedHeader(header.name)) return false;
     }
     const no_body = code == 204 or code == 205 or code == 304;
+    if (response.file_body) |file| {
+        if (no_body or response.body.len != 0 or response.stream != null or response.websocket_upgrade != null) return false;
+        _ = std.math.add(u64, file.offset, file.length) catch return false;
+    }
     return response.stream == null or (!no_body and response.body.len == 0);
 }
 
@@ -193,6 +220,27 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_al
     };
 
     const no_body = code == 204 or code == 205 or code == 304;
+    if (response.file_body) |file| {
+        var stream_buffer: [4096]u8 = undefined;
+        var body = try req.respondStreaming(&stream_buffer, .{
+            .content_length = file.length,
+            .respond_options = .{ .status = response.status, .version = req.head.version, .keep_alive = keep_alive, .extra_headers = headers[0..header_count] },
+        });
+        // HEAD must not touch file payload (nor force a synthetic length write).
+        if (req.head.method == .HEAD) return body.http_protocol_output.flush();
+        var chunk: [16 * 1024]u8 = undefined;
+        var remaining = file.length;
+        var offset = file.offset;
+        while (remaining != 0) {
+            const wanted: usize = @intCast(@min(remaining, chunk.len));
+            const count = try file.handle.readPositionalAll(file.io, chunk[0..wanted], offset);
+            if (count != wanted) return error.FileTruncated;
+            try body.writer.writeAll(chunk[0..count]);
+            remaining -= count;
+            offset += count;
+        }
+        return body.end();
+    }
     if (response.stream) |stream| {
         var stream_buffer: [4096]u8 = undefined;
         var body = try req.respondStreaming(&stream_buffer, .{
@@ -201,9 +249,10 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_al
                 .version = req.head.version,
                 .keep_alive = keep_alive,
                 .extra_headers = headers[0..header_count],
-                .transfer_encoding = .chunked,
+                .transfer_encoding = if (req.head.version == .@"HTTP/1.0") .none else .chunked,
             },
         });
+        if (req.head.method == .HEAD) return body.http_protocol_output.flush();
         stream.write(stream.context, &body.writer) catch return error.StreamFailed;
         return body.end();
     }
@@ -240,7 +289,7 @@ pub fn handleOneWithIo(
     try options.validate();
     var http_server = std.http.Server.init(input, output);
     var loop = try http1.RequestLoop.init(1);
-    _ = try handleRequest(io, dispatcher, allocator, &http_server, options, true, &loop);
+    _ = try handleRequest(io, dispatcher, allocator, &http_server, options, true, &loop, null, null);
 }
 
 /// Serves a bounded request sequence on one already-owned connection. The
@@ -254,14 +303,27 @@ pub fn handleConnectionWithIo(
     output: *std.Io.Writer,
     options: Options,
 ) !void {
+    return handleControlledConnection(io, dispatcher, allocator, input, output, options, null, null);
+}
+
+fn handleControlledConnection(
+    io: ?std.Io,
+    dispatcher: Dispatcher,
+    allocator: std.mem.Allocator,
+    input: *std.Io.Reader,
+    output: *std.Io.Writer,
+    options: Options,
+    control: ?*DrainControl,
+    token: ?*const cancellation.Token,
+) !void {
     try options.validate();
     var http_server = std.http.Server.init(input, output);
     var loop = try http1.RequestLoop.init(options.max_requests_per_connection);
     while (true) {
         const force_close = options.max_requests_per_connection != null and
             loop.served + 1 >= options.max_requests_per_connection.?;
-        const keep_alive = try handleRequest(io, dispatcher, allocator, &http_server, options, force_close, &loop);
-        if (!keep_alive) break;
+        const keep_alive = try handleRequest(io, dispatcher, allocator, &http_server, options, force_close, &loop, control, token);
+        if (!keep_alive or (control != null and control.?.draining.load(.acquire))) break;
     }
 }
 
@@ -273,9 +335,13 @@ fn handleRequest(
     options: Options,
     force_close: bool,
     loop: *http1.RequestLoop,
+    control: ?*DrainControl,
+    connection_token: ?*const cancellation.Token,
 ) !bool {
     var scope = transport.RequestScope.init(allocator, io, options.request_timeout_ms, options.write_timeout_ms);
     defer scope.close();
+    const token = connection_token orelse &scope.cancellation;
+    try token.check();
     try scope.begin();
     var req = try http_server.receiveHead();
     try loop.accept();
@@ -318,7 +384,6 @@ fn handleRequest(
             host_count += 1;
             if (host_count > 1 or header.value.len == 0) return writeErrorAndClose(&req, .bad_request, "Invalid host", options);
         }
-        if (std.ascii.eqlIgnoreCase(header.name, "upgrade")) return writeErrorAndClose(&req, .not_implemented, "Upgrade unsupported", options);
         try headers.append(a, .{ .name = try a.dupe(u8, header.name), .value = try a.dupe(u8, header.value) });
     }
     if (req.head.version == .@"HTTP/1.1" and host_count != 1)
@@ -326,6 +391,18 @@ fn handleRequest(
 
     var request = http.Request.init(req.head.method, target, headers.items, "") catch
         return writeErrorAndClose(&req, .bad_request, "Invalid request target", options);
+    const handshake = http.websocket.parse(request, req.head.version == .@"HTTP/1.1", declared != 0 or req.head.transfer_encoding != .none or req.head.expect != null) catch |err| {
+        if (err == error.UnsupportedVersion) {
+            try req.respond("WebSocket version 13 required", .{
+                .status = .upgrade_required,
+                .keep_alive = false,
+                .extra_headers = &.{.{ .name = "sec-websocket-version", .value = "13" }},
+            });
+            if (options.observability) |hooks| if (hooks.metrics) |metrics| metrics.observe(426, 0);
+            return false;
+        }
+        return writeErrorAndClose(&req, if (err == error.UnsupportedUpgrade) .not_implemented else .bad_request, "Invalid or unsupported upgrade", options);
+    };
     var request_id_buffer: [32]u8 = undefined;
     const request_id = if (options.observability) |hooks| hooks.nextRequestId(&request_id_buffer) else "";
     request.request_id = request_id;
@@ -353,20 +430,52 @@ fn handleRequest(
         request.body = body[0..total];
     }
 
+    try token.check();
     try scope.dispatch();
-    const candidate = dispatcher.call(a, request, &scope.cancellation, &scope.deadline, io);
+    const candidate = dispatcher.call(a, request, token, &scope.deadline, io);
+    try token.check();
     const rejected = !responseValid(candidate, options);
     const response = if (rejected) http.Response.text("Internal server error").withStatus(.internal_server_error) else candidate;
     try scope.write();
+    if (response.websocket_upgrade) |upgrade| {
+        const validated = handshake orelse return writeErrorAndClose(&req, .bad_request, "WebSocket handshake required", options);
+        validated.authorize(upgrade) catch |err| {
+            return writeErrorAndClose(&req, if (err == error.OriginDenied) .forbidden else .bad_request, "WebSocket policy denied", options);
+        };
+        if (control != null and control.?.draining.load(.acquire))
+            return writeErrorAndClose(&req, .service_unavailable, "Server draining", options);
+        var extra: [max_response_headers + 2]http.Header = undefined;
+        @memcpy(extra[0..response.headers.len], response.headers);
+        var header_count = response.headers.len;
+        if (upgrade.subprotocol) |protocol| {
+            extra[header_count] = .{ .name = "sec-websocket-protocol", .value = protocol };
+            header_count += 1;
+        }
+        if (request_id.len != 0) {
+            extra[header_count] = .{ .name = "x-request-id", .value = request_id };
+            header_count += 1;
+        }
+        const socket = try req.respondWebSocket(.{ .key = validated.key, .extra_headers = extra[0..header_count] });
+        try socket.output.flush();
+        if (options.observability) |hooks| {
+            hooks.record(.{ .request_id = request_id, .method = @tagName(request.method), .path = request.path, .trace_id = request.trace_id, .span_id = request.span_id, .status = 101, .duration_ns = 0 });
+        }
+        // Hand over the original buffered stream, including bytes already
+        // received after the HTTP head. No HTTP dispatch may resume afterward.
+        try upgrade.run(upgrade.context, socket.input, socket.output);
+        try socket.output.flush();
+        return false;
+    }
     const response_plan = try loop.planResponse(.{
         .version = if (req.head.version == .@"HTTP/1.1") .http_1_1 else .http_1_0,
         .connection_close = !req.head.keep_alive,
         .connection_keep_alive = req.head.keep_alive,
     }, .{
         .status = @backingInt(response.status),
-        .body_length = if (response.stream == null) response.body.len else null,
+        .body_length = if (response.file_body) |file| file.length else if (response.stream == null) response.body.len else null,
         .streaming = response.stream != null,
-        .force_close = force_close or rejected or !options.keep_alive,
+        .force_close = force_close or rejected or handshake != null or !options.keep_alive or
+            (control != null and control.?.draining.load(.acquire)),
     });
     try writeResponse(&req, response, response_plan.keep_alive, request_id);
     try loop.finish(response_plan);
@@ -388,12 +497,77 @@ fn handleRequest(
     return response_plan.keep_alive;
 }
 
+const DrainControl = struct {
+    io: std.Io,
+    mutex: std.Io.Mutex = .init,
+    first: ?*ConnectionTask = null,
+    draining: std.atomic.Value(bool) = .init(false),
+
+    fn add(self: *DrainControl, task: *ConnectionTask) void {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        task.next = self.first;
+        self.first = task;
+    }
+
+    fn remove(self: *DrainControl, task: *ConnectionTask) void {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        var link = &self.first;
+        while (link.*) |current| {
+            if (current == task) {
+                link.* = task.next;
+                return;
+            }
+            link = &current.next;
+        }
+        unreachable;
+    }
+
+    fn cancelAll(self: *DrainControl) void {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        var cursor = self.first;
+        while (cursor) |task| : (cursor = task.next) {
+            task.token.cancel();
+            task.owned.cancel();
+        }
+    }
+
+    // Runs on the serve owner thread, leaving worker/context lifetime intact.
+    fn drain(self: *DrainControl, pool: *concurrent.Pool, timeout_ms: ?u64) void {
+        self.draining.store(true, .release);
+        pool.shutdown(.drain);
+        if (timeout_ms) |ms| {
+            const until = deadline.Deadline.fromMilliseconds(self.io, ms);
+            while (true) {
+                const stats = pool.stats();
+                if (stats.queued == 0 and stats.active == 0) break;
+                if (until.isExpired(self.io)) {
+                    self.cancelAll();
+                    pool.shutdown(.cancel_pending);
+                    break;
+                }
+                std.Io.sleep(self.io, .fromMilliseconds(5), .awake) catch {
+                    self.cancelAll();
+                    pool.shutdown(.cancel_pending);
+                    break;
+                };
+            }
+        }
+        pool.join() catch unreachable;
+    }
+};
+
 const ConnectionTask = struct {
     io: std.Io,
     allocator: std.mem.Allocator,
-    stream: std.Io.net.Stream,
+    owned: connection.Connection,
     dispatcher: Dispatcher,
     options: Options,
+    control: *DrainControl,
+    token: cancellation.Token = .{},
+    next: ?*ConnectionTask = null,
 };
 
 fn runConnection(raw: *anyopaque) void {
@@ -406,16 +580,10 @@ fn runConnection(raw: *anyopaque) void {
             if (hooks.metrics) |metrics| metrics.recordConnectionFinished();
         }
     }
-    var owned = connection.Connection.init(task.io, task.stream, .{
-        .read_timeout = connection.timeoutFromMilliseconds(task.options.request_timeout_ms),
-        .write_timeout = connection.timeoutFromMilliseconds(task.options.write_timeout_ms),
-    });
-    defer owned.close();
-
-    var reader = owned.reader();
-    var writer = owned.writer();
-    handleConnectionWithIo(task.io, task.dispatcher, task.allocator, &reader.interface, &writer.interface, task.options) catch |err| {
-        if (err == error.Timeout) {
+    var reader = task.owned.reader();
+    var writer = task.owned.writer();
+    handleControlledConnection(task.io, task.dispatcher, task.allocator, &reader.interface, &writer.interface, task.options, task.control, &task.token) catch |err| {
+        if (err == error.Timeout or (if (reader.last_error) |e| e == error.Timeout else false) or (if (writer.last_error) |e| e == error.Timeout else false)) {
             if (task.options.observability) |hooks| {
                 if (hooks.metrics) |metrics| metrics.recordTimeout();
             }
@@ -432,6 +600,8 @@ fn runConnection(raw: *anyopaque) void {
 
 fn destroyConnection(raw: *anyopaque) void {
     const task: *ConnectionTask = @ptrCast(@alignCast(raw));
+    task.control.remove(task);
+    task.owned.close();
     task.allocator.destroy(task);
 }
 
@@ -450,9 +620,9 @@ pub fn serve(
 
 /// Serves until the connection limit is reached or `shutdown.request()` is
 /// called. Shutdown stops the listener, rejects new accepts, drains accepted
-/// tasks and joins workers before returning. The configured shutdown timeout is
-/// reserved for the future hard-cancel policy; active tasks are never
-/// forcefully interrupted by this API.
+/// tasks and joins workers before returning. On drain timeout queued connections
+/// are disposed, socket I/O is interrupted and active request tokens canceled.
+/// Uncooperative user code is never killed; the supervisor owns a hard process limit.
 pub fn serveWithShutdown(
     io: std.Io,
     allocator: std.mem.Allocator,
@@ -467,8 +637,9 @@ pub fn serveWithShutdown(
         if (options.health) |state| state.markFailed();
         return err;
     };
+    var locally_closed = false;
     defer {
-        const listener_closed = if (shutdown) |controller| controller.detach(&listener) else false;
+        const listener_closed = if (shutdown) |controller| controller.detach(&listener) else locally_closed;
         if (!listener_closed) listener.deinit(io);
         if (options.health) |state| state.markStopped();
     }
@@ -480,11 +651,17 @@ pub fn serveWithShutdown(
     });
     defer pool.deinit();
     try pool.start();
+    var drain_control: DrainControl = .{ .io = io };
     if (options.health) |state| state.markReady();
     defer {
         if (options.health) |state| state.markDraining();
-        pool.shutdown(.drain);
-        pool.join() catch {};
+        if (shutdown) |controller| {
+            controller.request();
+        } else {
+            listener.socket.close(io);
+            locally_closed = true;
+        }
+        drain_control.drain(&pool, options.shutdown_timeout_ms);
     }
 
     var accepted: usize = 0;
@@ -507,7 +684,18 @@ pub fn serveWithShutdown(
             stream.close(io);
             continue;
         };
-        task.* = .{ .io = io, .allocator = allocator, .stream = stream, .dispatcher = dispatcher, .options = options };
+        task.* = .{
+            .io = io,
+            .allocator = allocator,
+            .owned = connection.Connection.init(io, stream, .{
+                .read_timeout = connection.timeoutFromMilliseconds(options.request_timeout_ms),
+                .write_timeout = connection.timeoutFromMilliseconds(options.write_timeout_ms),
+            }),
+            .dispatcher = dispatcher,
+            .options = options,
+            .control = &drain_control,
+        };
+        drain_control.add(task);
         pool.trySubmit(.{
             .context = @ptrCast(task),
             .run = runConnection,
@@ -519,8 +707,7 @@ pub fn serveWithShutdown(
                     metrics.setQueuedTasks(pool.stats().queued);
                 }
             }
-            stream.close(io);
-            allocator.destroy(task);
+            destroyConnection(task);
         };
         if (options.observability) |hooks| {
             if (hooks.metrics) |metrics| metrics.setQueuedTasks(pool.stats().queued);
@@ -599,4 +786,106 @@ test "shutdown controller wakes accept and drains the pool" {
     thread.join();
     try std.testing.expect(state.result == null);
     try std.testing.expectEqual(health.Status.stopped, health_state.snapshot().status);
+}
+
+const DrainFixture = struct {
+    controller: *ShutdownController,
+    entered: std.Io.Event = .unset,
+    release: std.atomic.Value(bool) = .init(false),
+    canceled: std.atomic.Value(bool) = .init(false),
+    done: std.Io.Event = .unset,
+    result: ?anyerror = null,
+    budget_ms: u64,
+
+    fn dispatch(raw: *anyopaque, _: std.mem.Allocator, _: http.Request, token: *const cancellation.Token, _: *const deadline.Deadline, io: ?std.Io) http.Response {
+        const fixture: *DrainFixture = @ptrCast(@alignCast(raw));
+        fixture.entered.set(io.?);
+        while (!fixture.release.load(.acquire)) {
+            if (token.isCanceled()) {
+                fixture.canceled.store(true, .release);
+                return http.Response.text("canceled");
+            }
+            std.Io.sleep(io.?, .fromMilliseconds(2), .awake) catch return http.Response.text("interrupted");
+        }
+        return http.Response.text("finished");
+    }
+
+    fn serveFixture(fixture: *DrainFixture) void {
+        const io = fixture.controller.io;
+        serveWithShutdown(io, std.testing.allocator, .{ .ip4 = .loopback(0) }, .{
+            .context = fixture,
+            .dispatch = dispatch,
+        }, .{
+            .max_workers = 1,
+            .queue_capacity = 2,
+            .shutdown_timeout_ms = fixture.budget_ms,
+        }, fixture.controller) catch |err| {
+            fixture.result = err;
+        };
+        fixture.done.set(io);
+    }
+
+    fn connect(fixture: *DrainFixture) !std.Io.net.Stream {
+        const io = fixture.controller.io;
+        for (0..500) |_| {
+            if (fixture.controller.boundAddress()) |address| return address.connect(io, .{ .mode = .stream });
+            try std.Io.sleep(io, .fromMilliseconds(2), .awake);
+        }
+        return error.ListenerNotReady;
+    }
+};
+
+test "drain closes admission and lets an active response finish" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 2000 };
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        fixture.release.store(true, .release);
+        controller.request();
+        thread.join();
+    }
+    const peer = try fixture.connect();
+    defer peer.close(io);
+    var write_buffer: [256]u8 = undefined;
+    var writer = peer.writer(io, &write_buffer);
+    try writer.interface.writeAll("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    try writer.interface.flush();
+    try fixture.entered.waitTimeout(io, connection.timeoutFromMilliseconds(2000));
+    controller.request();
+    fixture.release.store(true, .release);
+    try fixture.done.waitTimeout(io, connection.timeoutFromMilliseconds(3000));
+    try std.testing.expect(fixture.result == null);
+    try std.testing.expect(!fixture.canceled.load(.acquire));
+    var read_buffer: [256]u8 = undefined;
+    var reader = peer.reader(io, &read_buffer);
+    const received = try reader.interface.readAllocShort(std.testing.allocator, 1024);
+    defer std.testing.allocator.free(received);
+    try std.testing.expect(std.mem.endsWith(u8, received, "finished"));
+}
+
+test "drain deadline cancels cooperative handler and disposes queued connection" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 50 };
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        fixture.release.store(true, .release);
+        controller.request();
+        thread.join();
+    }
+    const peer = try fixture.connect();
+    defer peer.close(io);
+    var write_buffer: [256]u8 = undefined;
+    var writer = peer.writer(io, &write_buffer);
+    try writer.interface.writeAll("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    try writer.interface.flush();
+    try fixture.entered.waitTimeout(io, connection.timeoutFromMilliseconds(2000));
+    // Keep another accepted connection idle behind the active handler.
+    const queued = try fixture.connect();
+    defer queued.close(io);
+    controller.request();
+    try fixture.done.waitTimeout(io, connection.timeoutFromMilliseconds(3000));
+    try std.testing.expect(fixture.result == null);
+    try std.testing.expect(fixture.canceled.load(.acquire));
 }

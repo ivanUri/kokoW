@@ -4,6 +4,7 @@
 //! dependency owns only RFC 6455 protocol state and bounded write buffering.
 //! Event payloads borrow the adapter's message storage and expire on the next
 //! receive call; applications must copy data they retain.
+const std = @import("std");
 const ws = @import("websocket");
 
 pub const Event = ws.Event;
@@ -52,6 +53,41 @@ pub const Session = struct {
 
     pub fn tick(self: *Session, now: u64, nonce: [8]u8, mask_key: ?[4]u8) !void {
         return self.driver.tick(now, nonce, mask_key);
+    }
+
+    pub const OnEvent = *const fn (*anyopaque, *Session, Event, u64) anyerror!void;
+
+    /// Drive the server side over the borrowed HTTP-upgraded reader and writer.
+    /// The existing Koko WebSocket engine owns framing, masking, automatic
+    /// pong/close and protocol limits. The socket owner enforces I/O budgets.
+    pub fn serve(self: *Session, io: std.Io, input: *std.Io.Reader, output: *std.Io.Writer, context: *anyopaque, on_event: OnEvent) !void {
+        if (self.driver.conn.peer != .client) return error.InvalidPeer;
+        while (!self.finished()) {
+            try self.flush(output);
+            if (self.finished()) break;
+            const available = try input.peekGreedy(1);
+            var unread: []const u8 = available;
+            const now: u64 = @intCast(@max(0, std.Io.Clock.awake.now(io).toMilliseconds()));
+            const event = self.receive(&unread, null, now) catch |err| {
+                // Protocol failures may queue a close frame. Flush it before
+                // returning the terminal error to the transport owner.
+                try self.flush(output);
+                return err;
+            };
+            const consumed = available.len - unread.len;
+            if (consumed == 0) return error.NoProtocolProgress;
+            input.toss(consumed);
+            if (event) |value| try on_event(context, self, value, now);
+        }
+        try self.flush(output);
+    }
+
+    fn flush(self: *Session, output: *std.Io.Writer) !void {
+        const bytes = self.pending();
+        if (bytes.len == 0) return;
+        try output.writeAll(bytes);
+        try output.flush();
+        try self.written(bytes.len);
     }
 
     pub fn finished(self: *const Session) bool {

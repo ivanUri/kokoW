@@ -73,24 +73,24 @@
       "module_id": "runtime",
       "path": "src/runtime",
       "responsibility": "listener, connection, transport I/O, timeout, cancellation and dispatch execution",
-      "public_api": ["Pool", "Socket", "RequestScope", "Deadline", "CancellationToken"],
+      "public_api": ["Pool", "Socket", "RequestScope", "Deadline", "CancellationToken", "ShutdownController", "ProcessSignals", "WebSocket upgrade callback"],
       "allowed_dependencies": ["core", "http", "observability"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Runtime server and connection ownership live below src/runtime", "Dispatch uses an explicit interface and does not import application modules"],
-      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/health.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md", "docs/architecture/adr/0010-operational-core-instrumentation.md"],
-      "blockers": ["Native HTTP upgrade, TLS and socket readiness remain application-owned; exporters remain outside runtime"]
+      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/health.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md", "docs/architecture/adr/0010-operational-core-instrumentation.md", "src/runtime/signals.zig", "scripts/shutdown-smoke.ts", "scripts/websocket-smoke.ts", "docs/architecture/adr/0024-drain-upgrade-and-file-streaming.md"],
+      "blockers": ["Uncooperative handler hard kill belongs to supervisor; native TLS and heartbeat scheduling remain separate"]
     },
     {
       "module_id": "http",
       "path": "src/http",
       "responsibility": "HTTP request, response, headers, body and protocol validation primitives",
-      "public_api": ["Request", "Response", "Headers", "BodyStream", "multipart.parse"],
+      "public_api": ["Request", "Response", "Headers", "BodyStream", "multipart.parse", "websocket.Upgrade", "FileBody"],
       "allowed_dependencies": ["core", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["HTTP primitives are independent of application and transport", "Request/response contracts have bounded parsing and deterministic tests"],
-      "actual_evidence": ["src/http/headers.zig", "src/http/http1/root.zig", "src/http/request.zig", "src/http/response.zig", "src/http/root.zig", "src/http/multipart.zig", "tests/integration/http_server.zig"],
+      "actual_evidence": ["src/http/headers.zig", "src/http/http1/root.zig", "src/http/request.zig", "src/http/response.zig", "src/http/root.zig", "src/http/multipart.zig", "tests/integration/http_server.zig", "src/http/websocket.zig", "src/http/response.zig"],
       "blockers": []
     },
     {
@@ -157,12 +157,12 @@
       "module_id": "web",
       "path": "src/web",
       "responsibility": "web-facing adapters and rendering integration points",
-      "public_api": ["Asset", "File", "Bundle", "assets.handler"],
+      "public_api": ["Asset", "File", "Bundle", "assets.handler", "files.Download"],
       "allowed_dependencies": ["core", "http", "routing", "middleware", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Frontend integration is optional and does not enter the native runtime by default"],
-      "actual_evidence": ["src/web/assets.zig", "src/web/root.zig", "examples/taskboard/src/web/app.ts", "tests/integration/http_server.zig", "examples/taskboard/src/main.zig", "examples/taskboard/smoke.ts", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md"],
+      "actual_evidence": ["src/web/assets.zig", "src/web/root.zig", "examples/taskboard/src/web/app.ts", "tests/integration/http_server.zig", "examples/taskboard/src/main.zig", "examples/taskboard/smoke.ts", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "tests/integration/http_server.zig"],
       "blockers": []
     },
     {

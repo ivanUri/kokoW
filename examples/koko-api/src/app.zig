@@ -8,6 +8,9 @@ pub fn build(allocator: std.mem.Allocator, database: *w.database.Database) !w.Ru
         .max_body_bytes = 4096,
         .max_workers = 8,
         .queue_capacity = 256,
+        .read_timeout_ms = 10000,
+        .write_timeout_ms = 10000,
+        .shutdown_timeout_ms = 15000,
     });
     errdefer builder.deinit();
     try database.install(&builder);

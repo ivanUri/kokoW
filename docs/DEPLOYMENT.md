@@ -5,12 +5,21 @@ TLS-capable reverse proxy or platform load balancer in front of the native
 listener unless the application supplies and verifies its own TLS transport.
 The framework does not claim native HTTPS support from the plain HTTP server.
 
-For process lifecycle, create a `runtime_server.ShutdownController`, pass it
-to `Application.runWithShutdown`, and connect the host's SIGTERM/Ctrl-C or
-service-stop callback to `request()`. The controller closes the accept socket,
-rejects new admissions and drains accepted work. A process supervisor should
-still enforce an outer termination deadline because the current drain policy
-does not forcibly cancel arbitrary user code.
+For process lifecycle use `Application.runWithSignals` or install
+`runtime.signals.ProcessSignals` on an application-owned ShutdownController
+and pass it to `server.serveWithShutdown`. The POSIX SIGTERM/SIGINT and Windows
+console Ctrl-C/Break callbacks only set an atomic flag; a normal thread calls
+request(). A Windows service host calls request() from its service-stop
+callback rather than relying on console events.
+
+Set finite read/write and shutdown budgets. On drain the listener stops
+admitting connections and in-flight responses finish without opening another
+keep-alive request. At the deadline the runtime cancels cooperative request
+tokens and socket I/O and disposes queued connections, then joins workers.
+Arbitrary handler code, blocking external libraries and unsupported I/O
+backends cannot be forcibly killed safely; configure an outer supervisor
+deadline longer than the application's drain budget. The demo, Taskboard
+and PostgreSQL example now use this signal-aware entry point.
 
 Production configuration should come from process environment or a bounded
 `.env` file during local development. Never commit `.env`, database passwords,

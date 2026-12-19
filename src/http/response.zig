@@ -1,5 +1,6 @@
 //! Engine-independent HTTP response values.
 const std = @import("std");
+const upgrade = @import("websocket.zig");
 const headers = @import("headers.zig");
 
 pub const Status = headers.Status;
@@ -12,6 +13,15 @@ pub const BodyStream = struct {
     write: *const fn (*anyopaque, *std.Io.Writer) anyerror!void,
 };
 
+/// Borrowed already-open regular file. Caller owns the handle until response
+/// serialization ends. Positional reads do not mutate the shared seek position.
+pub const FileBody = struct {
+    io: std.Io,
+    handle: std.Io.File,
+    offset: u64 = 0,
+    length: u64,
+};
+
 /// Response body and header slices are borrowed until transport serialization
 /// completes. JSON allocates a body owned by the caller, which must free it.
 pub const Response = struct {
@@ -20,6 +30,8 @@ pub const Response = struct {
     body: []const u8 = "",
     headers: []const Header = &.{},
     stream: ?BodyStream = null,
+    file_body: ?FileBody = null,
+    websocket_upgrade: ?upgrade.Upgrade = null,
 
     pub fn text(body: []const u8) Response {
         return .{ .body = body };
@@ -42,6 +54,16 @@ pub const Response = struct {
         var result = self;
         result.status = status;
         return result;
+    }
+
+    /// Explicit opt-in from an authenticated application route. The runtime
+    /// validates handshake and policy before writing any switching response.
+    pub fn websocket(value: upgrade.Upgrade) Response {
+        return .{ .status = .switching_protocols, .websocket_upgrade = value };
+    }
+
+    pub fn file(content_type: []const u8, value: FileBody) Response {
+        return .{ .content_type = content_type, .file_body = value };
     }
 
     pub fn streaming(content_type: []const u8, stream: BodyStream) Response {

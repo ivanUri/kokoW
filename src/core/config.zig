@@ -27,9 +27,10 @@ pub const Config = struct {
         if (self.max_connections) |limit| if (limit == 0) return error.InvalidConnectionLimit;
         if (self.max_workers == 0) return error.InvalidWorkerLimit;
         if (self.queue_capacity == 0) return error.InvalidQueueLimit;
-        if (self.read_timeout_ms) |timeout| if (timeout == 0) return error.InvalidReadTimeout;
-        if (self.write_timeout_ms) |timeout| if (timeout == 0) return error.InvalidWriteTimeout;
-        if (self.shutdown_timeout_ms) |timeout| if (timeout == 0) return error.InvalidShutdownTimeout;
+        const max_ms = std.math.maxInt(u64) / std.time.ns_per_ms;
+        if (self.read_timeout_ms) |timeout| if (timeout == 0 or timeout > max_ms) return error.InvalidReadTimeout;
+        if (self.write_timeout_ms) |timeout| if (timeout == 0 or timeout > max_ms) return error.InvalidWriteTimeout;
+        if (self.shutdown_timeout_ms) |timeout| if (timeout == 0 or timeout > max_ms) return error.InvalidShutdownTimeout;
     }
 };
 

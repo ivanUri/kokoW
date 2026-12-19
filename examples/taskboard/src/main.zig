@@ -36,7 +36,7 @@ fn headers(ctx: *w.Context, next: w.Next) !w.Response {
 }
 
 fn buildApplication(allocator: std.mem.Allocator, state: *model.Store) !w.Runtime {
-    var builder = try w.ApplicationBuilder.init(allocator, .{ .max_body_bytes = 4096 });
+    var builder = try w.ApplicationBuilder.init(allocator, .{ .max_body_bytes = 4096, .read_timeout_ms = 5000, .write_timeout_ms = 5000, .shutdown_timeout_ms = 1000 });
     errdefer builder.deinit();
     try builder.provide(model.Store, state);
     try builder.addRoute(.{ .method = .GET, .pattern = "/", .handler = static_handler, .operation_id = "home" });
@@ -61,7 +61,10 @@ pub fn main(init: std.process.Init) !void {
     try runtime.start();
     defer runtime.shutdown() catch {};
     std.log.info("Taskboard powered by KokoW at http://127.0.0.1:{d}", .{port});
-    try w.server.serve(init.io, init.gpa, address, runtime.app, w.server.Options.fromConfig(runtime.config));
+    var controller = w.server.ShutdownController.init(init.io);
+    var bridge = try w.runtime.signals.ProcessSignals.install(&controller);
+    defer bridge.deinit();
+    try w.server.serveWithShutdown(init.io, init.gpa, address, runtime.app, w.server.Options.fromConfig(runtime.config), &controller);
 }
 
 test "taskboard module dispatch creates, updates, lists and deletes tasks" {

@@ -25,12 +25,12 @@ pub const Guard = struct {
 
 pub const require: chain.Middleware = requireMiddleware;
 
-fn unauthorized(challenge: []const u8) http.Response {
-    return .{
-        .status = .unauthorized,
-        .body = "Unauthorized",
-        .headers = &.{.{ .name = "www-authenticate", .value = challenge }},
-    };
+fn unauthorized(allocator: std.mem.Allocator, challenge: []const u8) !http.Response {
+    // Header table must survive the middleware stack frame until transport
+    // serialization; challenge bytes are borrowed from the registered Guard.
+    const response_headers = try allocator.alloc(http.Header, 1);
+    response_headers[0] = .{ .name = "www-authenticate", .value = challenge };
+    return .{ .status = .unauthorized, .body = "Unauthorized", .headers = response_headers };
 }
 
 fn requireMiddleware(ctx: *context.Context, next: chain.Next) anyerror!http.Response {
@@ -38,7 +38,7 @@ fn requireMiddleware(ctx: *context.Context, next: chain.Next) anyerror!http.Resp
         return http.Response.text("Authentication policy unavailable").withStatus(.internal_server_error);
 
     return switch (guard.authenticate(ctx.request)) {
-        .missing, .invalid => unauthorized(guard.challenge),
+        .missing, .invalid => try unauthorized(ctx.allocator, guard.challenge),
         .authenticated => |principal| blk: {
             if (guard.authorize) |authorize| {
                 if (!authorize(ctx.request, principal))
@@ -87,12 +87,14 @@ test "authentication gate distinguishes missing, invalid and forbidden requests"
         }
     }.run;
     const request = try http.Request.init(.GET, "/private", &.{}, "");
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
 
     var missing_guard = Guard{ .authenticate = callbacks.missing };
     var missing_registry = @import("../services/registry.zig").Registry.init(@import("std").testing.allocator);
     defer missing_registry.deinit();
     try missing_registry.provide(Guard, &missing_guard);
-    var missing_ctx: context.Context = .{ .allocator = @import("std").testing.allocator, .request = request, .services = &missing_registry };
+    var missing_ctx: context.Context = .{ .allocator = arena.allocator(), .request = request, .services = &missing_registry };
     const missing_response = try requireMiddleware(&missing_ctx, .{ .middleware = &.{}, .handler = handler });
     try std.testing.expectEqual(http.Status.unauthorized, missing_response.status);
 
@@ -100,7 +102,7 @@ test "authentication gate distinguishes missing, invalid and forbidden requests"
     var invalid_registry = @import("../services/registry.zig").Registry.init(@import("std").testing.allocator);
     defer invalid_registry.deinit();
     try invalid_registry.provide(Guard, &invalid_guard);
-    var invalid_ctx: context.Context = .{ .allocator = @import("std").testing.allocator, .request = request, .services = &invalid_registry };
+    var invalid_ctx: context.Context = .{ .allocator = arena.allocator(), .request = request, .services = &invalid_registry };
     const invalid_response = try requireMiddleware(&invalid_ctx, .{ .middleware = &.{}, .handler = handler });
     try std.testing.expectEqual(http.Status.unauthorized, invalid_response.status);
 
@@ -108,7 +110,7 @@ test "authentication gate distinguishes missing, invalid and forbidden requests"
     var forbidden_registry = @import("../services/registry.zig").Registry.init(@import("std").testing.allocator);
     defer forbidden_registry.deinit();
     try forbidden_registry.provide(Guard, &forbidden_guard);
-    var forbidden_ctx: context.Context = .{ .allocator = @import("std").testing.allocator, .request = request, .services = &forbidden_registry };
+    var forbidden_ctx: context.Context = .{ .allocator = arena.allocator(), .request = request, .services = &forbidden_registry };
     const forbidden_response = try requireMiddleware(&forbidden_ctx, .{ .middleware = &.{}, .handler = handler });
     try std.testing.expectEqual(http.Status.forbidden, forbidden_response.status);
 
@@ -116,7 +118,7 @@ test "authentication gate distinguishes missing, invalid and forbidden requests"
     var allowed_registry = @import("../services/registry.zig").Registry.init(@import("std").testing.allocator);
     defer allowed_registry.deinit();
     try allowed_registry.provide(Guard, &allowed_guard);
-    var allowed_ctx: context.Context = .{ .allocator = @import("std").testing.allocator, .request = request, .services = &allowed_registry };
+    var allowed_ctx: context.Context = .{ .allocator = arena.allocator(), .request = request, .services = &allowed_registry };
     const allowed_response = try requireMiddleware(&allowed_ctx, .{ .middleware = &.{}, .handler = handler });
     try std.testing.expectEqual(http.Status.ok, allowed_response.status);
     try std.testing.expectEqualStrings("alice", allowed_response.body);

@@ -123,16 +123,26 @@ pub fn build(b: *std.Build) !void {
 
     if (b.option(bool, "with-websocket", "Enable the pinned Koko WebSocket transport adapter") orelse false) {
         const websocket = try b.dependencyLazy("koko_websocket", .{ .target = target, .optimize = optimize });
-        const adapter = b.addTest(.{
-            .root_module = b.createModule(.{
-                .root_source_file = b.path("src/runtime/websocket.zig"),
-                .target = target,
-                .optimize = optimize,
-                .imports = &.{.{ .name = "websocket", .module = websocket.module("websocket") }},
-            }),
+        const adapter_module = b.createModule(.{
+            .root_source_file = b.path("src/runtime/websocket.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "websocket", .module = websocket.module("websocket") }},
         });
+        const adapter = b.addTest(.{ .root_module = adapter_module });
         const run_adapter = b.addRunArtifact(adapter);
-        b.step("websocket-check", "Exercise the optional Koko WebSocket adapter").dependOn(&run_adapter.step);
+        const check = b.step("websocket-check", "Exercise the optional Koko WebSocket adapter");
+        check.dependOn(&run_adapter.step);
+        const ws_demo_module = b.createModule(.{
+            .root_source_file = b.path("examples/websocket.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{ .{ .name = "kokow", .module = mod }, .{ .name = "ws_adapter", .module = adapter_module } },
+        });
+        const ws_demo = b.addExecutable(.{ .name = "kokow-ws-demo", .root_module = ws_demo_module });
+        const install_ws = b.addInstallArtifact(ws_demo, .{});
+        b.step("websocket-demo", "Build a real HTTP upgrade WebSocket demo").dependOn(&install_ws.step);
+        check.dependOn(&install_ws.step);
     }
 
     const fmt = b.addFmt(.{
@@ -146,6 +156,7 @@ pub fn build(b: *std.Build) !void {
             "tests/security/boundaries.zig",
             "tests/fuzz/http_targets.zig",
             "examples/server.zig",
+            "examples/websocket.zig",
             "examples/koko-api/build.zig",
             "examples/koko-api/src",
             "examples/koko-api/contracts/echo_test.zig",

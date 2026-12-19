@@ -165,3 +165,12 @@ Use `web.assets.handler` for explicit embedded asset manifests with GET/HEAD,
 ETags and conditional responses. `http.multipart.parse` provides bounded
 browser-style multipart form parsing without allocating or writing upload
 files. See [web integration](docs/WEB.md) for examples and boundaries.
+
+### Native production lifecycle and transport
+
+Opt into `Application.runWithSignals` for supervisor-driven drain, and set
+finite shutdown/read/write budgets. Explicit `Response.websocket` upgrades
+run application middleware and origin/subprotocol checks before transferring
+the stream to the pinned Koko WebSocket adapter. `web.files.Download`
+streams an application-owned regular file with HEAD and single byte ranges.
+See [deployment](docs/DEPLOYMENT.md) and [web integration](docs/WEB.md).

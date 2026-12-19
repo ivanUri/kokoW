@@ -39,6 +39,7 @@ jobs:
       - run: zig build test -Doptimize=ReleaseSafe --summary all
       - run: zig build
       - run: node scripts/smoke.ts
+      - run: node scripts/shutdown-smoke.ts
       - run: node scripts/progress.ts
       - name: CLI contract scaffolding smoke
         if: runner.os == 'Linux'
@@ -69,6 +70,7 @@ jobs:
       - run: node tools/codegen/client-check.ts
       - run: zig build -Dwith-idl=true idl-check --summary all
       - run: zig build -Dwith-websocket=true websocket-check --summary all
+      - run: node scripts/websocket-smoke.ts
   taskboard-browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20

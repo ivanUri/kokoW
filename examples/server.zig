@@ -33,5 +33,8 @@ pub fn main(init: std.process.Init) !void {
     const address = try std.Io.net.IpAddress.parse("127.0.0.1", port);
     const app = try w.App.init(&routes, &.{});
     std.log.info("KokoW demo (development only) at http://127.0.0.1:{d}", .{port});
-    try w.server.serve(init.io, init.gpa, address, app, .{});
+    var controller = w.server.ShutdownController.init(init.io);
+    var bridge = try w.runtime.signals.ProcessSignals.install(&controller);
+    defer bridge.deinit();
+    try w.server.serveWithShutdown(init.io, init.gpa, address, app, .{ .request_timeout_ms = 5000, .write_timeout_ms = 5000, .shutdown_timeout_ms = 1000 }, &controller);
 }

@@ -58,3 +58,31 @@ copying. On parse failure ignore all caller slots. Filenames and claimed MIME
 types are untrusted metadata, not storage paths or verified content types.
 Generate storage keys independently, validate content and quota/authorization
 before persistence, and handle parser limit errors as appropriate (e.g. 413).
+
+## File downloads without buffering the whole file
+
+Open a trusted regular file as application-owned state; do not construct
+a filesystem path from a request parameter. Register a
+`web.files.Download{ .io = io, .file = file, .max_bytes = 64 * 1024 * 1024 }`
+and call its `respond(ctx.allocator, ctx.request)` from an authorized route.
+Keep the file handle open and immutable until all responses drain; close it
+in application shutdown. The default is attachment/no-store/nosniff. The
+response uses a known Content-Length and fixed-size positional reads, with
+HEAD, one byte range (206), invalid/unsupported ranges (416), and conservative
+full-content fallback for If-Range. No filesystem traversal, multipart range
+responses or file mutation synchronization is implied.
+
+## WebSocket upgrade
+
+Return `Response.websocket` with an explicit exact allowed Origin (or
+`.absent` for non-browser clients), optional offered subprotocol and a
+callback that borrows raw I/O only during upgrade. Require authentication
+middleware before the route; do not make GET upgrades a cookie-authenticated
+cross-origin exception. The server checks the HTTP handshake, rejects
+duplicates and unsupported versions, then sends 101 once. Use the pinned
+optional adapter for frames. Run `zig build -Dwith-websocket=true
+websocket-check` and `node scripts/websocket-smoke.ts` for the actual TCP
+demo (fixture bearer token is not a real credential). Koko WebSocket
+handles RFC6455 data and control frames; the native blocking adapter uses
+one worker per session with finite I/O budgets. Heartbeat scheduling,
+compression negotiation and application reconnect policy remain separate.

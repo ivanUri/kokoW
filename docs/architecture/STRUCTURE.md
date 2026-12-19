@@ -198,3 +198,10 @@ monotonic clock and store lifetime.
 responses without filesystem access. `http.multipart` owns borrowed,
 bounded browser-form parsing; persistence and filenames remain application
 policy. Neither introduces runtime transport dependencies.
+
+Runtime owns drain admission, connection cancellation, worker joins and
+the optional process signal bridge. HTTP owns upgrade metadata/validation
+and borrowed file response representation. Runtime writes the 101 and hands
+the buffered transport to a route-selected callback; the optional pinned
+Koko WebSocket adapter owns framing. Web owns bounded download policy
+over application-owned regular-file handles, never client-selected paths.

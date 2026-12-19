@@ -315,3 +315,42 @@ test "multipart browser form reaches a native route and malformed input is rejec
         } else try std.testing.expect(std.mem.find(u8, output.written(), "400 Bad Request") != null);
     }
 }
+
+test "borrowed file download streams fixed length, single range, HEAD and 416" {
+    const io = std.testing.io;
+    var directory = std.testing.tmpDir(.{});
+    defer directory.cleanup();
+    const payload = try std.testing.allocator.alloc(u8, 40000);
+    defer std.testing.allocator.free(payload);
+    for (payload, 0..) |*b, i| b.* = @intCast(i % 251);
+    try directory.dir.writeFile(io, .{ .sub_path = "download.bin", .data = payload });
+    const file = try directory.dir.openFile(io, "download.bin", .{});
+    defer file.close(io);
+    var download = w.web.files.Download{ .file = file, .io = io, .max_bytes = 50000 };
+    var registry = w.services.Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.provide(w.web.files.Download, &download);
+    const fixture = struct {
+        fn handler(ctx: *w.Context) !w.Response {
+            return ctx.service(w.web.files.Download).?.respond(ctx.allocator, ctx.request);
+        }
+        fn request(app: w.App, raw: []const u8, wanted_status: []const u8, wanted_header: []const u8, expected: ?[]const u8) !void {
+            var input = std.Io.Reader.fixed(raw);
+            var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+            defer output.deinit();
+            try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{});
+            const separator = std.mem.find(u8, output.written(), "\r\n\r\n") orelse return error.MissingHeader;
+            try std.testing.expect(std.mem.find(u8, output.written()[0..separator], wanted_status) != null);
+            try std.testing.expect(std.mem.find(u8, output.written()[0..separator], wanted_header) != null);
+            if (expected) |bytes| try std.testing.expectEqualSlices(u8, bytes, output.written()[separator + 4 ..]);
+        }
+    };
+    const app = (try w.App.init(&.{.{ .method = .GET, .pattern = "/download", .handler = fixture.handler }}, &.{})).withServices(&registry);
+    try fixture.request(app, "GET /download HTTP/1.1\r\nHost: localhost\r\n\r\n", "200 OK", "content-length: 40000", payload);
+    try fixture.request(app, "HEAD /download HTTP/1.1\r\nHost: localhost\r\n\r\n", "200 OK", "content-length: 40000", "");
+    try fixture.request(app, "GET /download HTTP/1.1\r\nHost: localhost\r\nRange: bytes=16000-32000\r\n\r\n", "206 Partial Content", "content-range: bytes 16000-32000/40000", payload[16000..32001]);
+    try fixture.request(app, "GET /download HTTP/1.1\r\nHost: localhost\r\nRange: bytes=-9\r\n\r\n", "206 Partial Content", "content-range: bytes 39991-39999/40000", payload[39991..]);
+    try fixture.request(app, "GET /download HTTP/1.1\r\nHost: localhost\r\nRange: bytes=40000-\r\n\r\n", "416 Range Not Satisfiable", "content-range: bytes */40000", null);
+    // Repeated reads use positional offsets, not a shared file cursor.
+    try fixture.request(app, "GET /download HTTP/1.1\r\nHost: localhost\r\nRange: bytes=0-1\r\n\r\n", "206 Partial Content", "content-range: bytes 0-1/40000", payload[0..2]);
+}

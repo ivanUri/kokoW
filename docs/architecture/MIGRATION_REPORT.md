@@ -170,3 +170,11 @@ The web subsystem now serves explicit asset manifests with GET/HEAD and
 conditional response support, and the Taskboard consumes that API. The HTTP
 subsystem gains a bounded borrowed multipart decoder with hostile-header and
 truncation regressions; filesystem upload handling remains application-owned.
+
+## Native drain, WebSocket upgrade and file download
+
+Shutdown now closes admission and cancels queued/active I/O and cooperative
+request tokens when its drain budget expires. Process signal bridging is
+opt-in. A validated explicit HTTP upgrade transfers buffered I/O to the
+existing Koko WebSocket adapter after application middleware. Borrowed file
+responses support known length, HEAD, one range and bounded positional reads.

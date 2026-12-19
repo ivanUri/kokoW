@@ -107,6 +107,15 @@ pub const Application = struct {
         return self.runWithShutdown(process_init, null);
     }
 
+    /// Install a process signal bridge and serve until supervisor shutdown.
+    /// Use an explicit controller instead for a custom service manager.
+    pub fn runWithSignals(self: *Application, process_init: std.process.Init) !void {
+        var controller = runtime_server.ShutdownController.init(process_init.io);
+        var bridge = try @import("../runtime/signals.zig").ProcessSignals.install(&controller);
+        defer bridge.deinit();
+        return self.runWithShutdown(process_init, &controller);
+    }
+
     /// Runs the application with an optional externally-owned shutdown
     /// controller. A signal/service adapter can call `request()` from another
     /// thread; the canonical server then stops accepting and drains queued

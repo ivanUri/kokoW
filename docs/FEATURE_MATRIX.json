@@ -56,7 +56,7 @@
       "acceptance_criteria": "Missing dependencies, cycles, startup order and reverse shutdown are tested",
       "evidence": ["src/core/module.zig", "src/core/lifecycle.zig"],
       "platform": "macOS arm64, Zig 0.17.1",
-      "blocker": "Signal-driven graceful drain is not implemented",
+      "blocker": "Uncooperative user code still requires an outer supervisor deadline",
       "commit": null
     },
     {
@@ -126,7 +126,7 @@
       "acceptance_criteria": "Accepted connections run through a bounded worker pool with explicit queue backpressure",
       "evidence": ["src/runtime/server.zig", "src/runtime/concurrent.zig", "src/runtime/socket.zig"],
       "platform": "Darwin arm64, Zig 0.17.1",
-      "blocker": "OS signal wiring, hard active-task deadline and fixed performance SLA remain deferred",
+      "blocker": "Uncooperative handlers require a supervisor hard deadline; fixed performance SLA deferred",
       "commit": null
     },
     {
@@ -238,7 +238,7 @@
       "acceptance_criteria": "Pinned RFC 6455 nonblocking protocol state is available behind an opt-in adapter with explicit event lifetime, masking and backpressure tests",
       "evidence": ["build.zig.zon", "build.zig", "src/runtime/websocket.zig", "docs/architecture/adr/0006-optional-websocket-transport.md"],
       "platform": "Windows x64, Zig 0.17.1, Koko WebSocket de8e34c",
-      "blocker": "HTTP upgrade I/O, TLS, socket readiness and application authentication remain caller-owned",
+      "blocker": "Native TLS, compression negotiation and heartbeat scheduling remain separate",
       "commit": null
     },
     {
@@ -413,6 +413,65 @@
       ],
       "platform": "Linux x64, Zig 0.17.1",
       "blocker": "Streaming, nested MIME, extended filename encodings and storage policy remain separate",
+      "commit": null
+    },
+    {
+      "id": "A2-RUNTIME-006",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Process signal bridge and bounded cooperative shutdown",
+      "dependencies": [
+        "A2-RUNTIME-001"
+      ],
+      "public_api": "runtime.signals.ProcessSignals, ShutdownController, Application.runWithSignals",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "SIGTERM interrupts idle keep-alive, active requests drain, deadline cancels sockets/tokens and disposes queued work",
+      "evidence": [
+        "src/runtime/server.zig",
+        "src/runtime/signals.zig",
+        "scripts/shutdown-smoke.ts"
+      ],
+      "platform": "Linux x64, Zig 0.17.1",
+      "blocker": "Hard process termination remains supervisor-owned; Windows service stop requires custom callback",
+      "commit": null
+    },
+    {
+      "id": "A2-RUNTIME-007",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Validated native HTTP WebSocket upgrade",
+      "dependencies": [
+        "A2-RUNTIME-005"
+      ],
+      "public_api": "Response.websocket, HTTP handshake, optional Session.serve",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Actual TCP 101 after authentication/origin/protocol checks, masked ping/text and close via pinned Koko WebSocket",
+      "evidence": [
+        "src/http/websocket.zig",
+        "src/runtime/websocket.zig",
+        "scripts/websocket-smoke.ts"
+      ],
+      "platform": "Linux x64, Zig 0.17.1",
+      "blocker": "Native TLS, scheduled heartbeat and extension negotiation remain separate",
+      "commit": null
+    },
+    {
+      "id": "A3-WEB-003",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Bounded regular-file downloads and byte ranges",
+      "dependencies": [
+        "A3-WEB-001"
+      ],
+      "public_api": "web.files.Download, Response.file",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Known-length streaming, HEAD, single byte range, 416 and positional reads on borrowed handles",
+      "evidence": [
+        "src/web/files.zig",
+        "tests/integration/http_server.zig"
+      ],
+      "platform": "Linux x64, Zig 0.17.1",
+      "blocker": "Application owns file handle lifetime, immutable contents and authorization; multipart ranges not supported",
       "commit": null
     }
   ]

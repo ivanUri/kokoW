@@ -24,7 +24,10 @@ pub fn main(init: std.process.Init) !void {
 
     const address = try std.Io.net.IpAddress.parse(settings.host, settings.port);
     std.log.info("koko-api listening on http://{s}:{d}", .{ settings.host, settings.port });
-    try w.server.serve(init.io, init.gpa, address, runtime.app, w.server.Options.fromConfig(runtime.config));
+    var controller = w.server.ShutdownController.init(init.io);
+    var bridge = try w.runtime.signals.ProcessSignals.install(&controller);
+    defer bridge.deinit();
+    try w.server.serveWithShutdown(init.io, init.gpa, address, runtime.app, w.server.Options.fromConfig(runtime.config), &controller);
 }
 
 test {

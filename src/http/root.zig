@@ -7,6 +7,7 @@
 pub const headers = @import("headers.zig");
 pub const request = @import("request.zig");
 pub const response = @import("response.zig");
+pub const websocket = @import("websocket.zig");
 pub const cors = @import("cors.zig");
 pub const multipart = @import("multipart.zig");
 

@@ -29,10 +29,11 @@ test.
   handling.
 - [x] `ShutdownController` ngừng accept connection mới, đánh thức listener và
   drain request/task đã nhận trước khi `serveWithShutdown` trả về.
-- [ ] OS signal wiring (SIGTERM/Ctrl-C/service stop) gọi controller theo cách
-  portable.
-- [ ] Hard shutdown deadline có policy hủy request đang chạy an toàn.
-- [ ] Native HTTP upgrade path cho WebSocket; kiểm tra `Upgrade`, `Connection`,
+- [x] OS signal bridge (SIGTERM/SIGINT, Windows console Ctrl-C/Break); service
+  stop callback do host cung cấp.
+- [x] Configured drain deadline hủy queued/socket I/O và cooperative token.
+- [ ] Supervisor hard termination deadline cho handler không hợp tác.
+- [x] Native HTTP upgrade path cho WebSocket; kiểm tra `Upgrade`, `Connection`,
   origin, subprotocol và authentication trước khi chuyển protocol.
 - [ ] Cross-platform native tests trên Windows, Linux và macOS; cross-build
   không được xem là runtime verification.
@@ -120,7 +121,8 @@ ngưỡng đã thống nhất.
 
 - [ ] HTTP/2 nếu deployment hoặc proxy yêu cầu.
 - [x] Buffered multipart/form-data và embedded static assets với ETag/HEAD.
-- [ ] File streaming, range requests, compression và upload persistence nếu cần.
+- [x] File streaming và single byte range từ regular-file handle.
+- [ ] Compression và upload persistence nếu cần.
 - [ ] WebSocket heartbeat, reconnect, authentication và application event
   lifecycle.
 - [x] Named routes, trailing wildcard routes, automatic `OPTIONS/Allow`,
