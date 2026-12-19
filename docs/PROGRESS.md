@@ -782,3 +782,18 @@ an untested deployment.
   SIGTERM drain smoke and architecture/format checks passed.
 - Windows x64 cross-build and test typecheck passed. Native Windows and
   macOS CLI onboarding are configured in CI, not verified locally.
+
+### Production edge and socket deadlines
+
+- Linux x86_64, Zig 0.17.1: 128/128 framework tests in Debug and ReleaseSafe,
+  live HTTP 7/7 and SIGTERM drain passed. The joined guard was exercised
+  directly; Windows x64 cross-build/typecheck is not a native runtime pass.
+- Local Caddy 2.6.2 and 2.11.2 with HTTP/3-capable curl 8.14.1 negotiated
+  HTTP/1.1, HTTP/2 and HTTP/3-only with trusted TLS, rejected the untrusted
+  certificate, kept non-health routes private by default and exercised a
+  two-upstream cutover/rollback. This was isolated loopback, not public DNS,
+  a public certificate, target firewall, or a live service-manager drill.
+- PostgreSQL 17.12: 8/8 app/driver tests, generated SDK CRUD/restart, release
+  migration and fresh-database backup/restore passed. Before restore the
+  empty database returned HTTP 503 without automatic schema creation.
+  Test cleanup left zero fixture rows and zero restore databases.

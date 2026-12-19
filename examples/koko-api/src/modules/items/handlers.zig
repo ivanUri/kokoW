@@ -23,7 +23,7 @@ fn validateName(name: []const u8) !void {
 
 pub fn health(ctx: *w.Context, _: contract.EmptyInput) !contract.HealthOutput {
     const items = try databaseFrom(ctx);
-    var result = items.database.queryWithOptions(repository.acquireOptions(ctx, 1000), ctx.allocator, .{ .sql = "SELECT 1" }) catch return error.DatabaseUnavailable;
+    var result = items.database.queryWithOptions(repository.acquireOptions(ctx, 1000), ctx.allocator, .{ .sql = "SELECT id, name, created_at FROM kokow_items LIMIT 0" }) catch return error.DatabaseUnavailable;
     defer result.deinit();
     return .{ .status = "ok", .database = "ok" };
 }

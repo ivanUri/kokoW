@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 export type Reply = { status: number; headers: IncomingHttpHeaders; body: string };
 export type Call = (method: string, path: string, body?: string, headers?: OutgoingHttpHeaders) => Promise<Reply>;
-export type ServerOptions = { cwd?: string; quiet?: boolean };
+export type ServerOptions = { cwd?: string; quiet?: boolean; readyStatus?: number };
 
 export function executable(project: string, name: string): string {
   return join(project, "zig-out", "bin", name + (process.platform === "win32" ? ".exe" : ""));
@@ -75,7 +75,7 @@ export async function withServer<T>(binary: string, run: (request: Call, port: n
       if (failed) throw failed;
       if (closed) throw new Error(`Server exited before readiness: ${stderr}`);
       try {
-        if ((await request("GET", "/health")).status === 200) break;
+        if ((await request("GET", "/health")).status === (options.readyStatus ?? 200)) break;
       } catch {
         // A server still starting may refuse the connection.
       }

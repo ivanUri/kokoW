@@ -146,3 +146,9 @@ database restore, and generated SDK reads/writes. It requires
 KOKOW_TEST_DATABASE_URL pointing to a loopback kokow_test database and
 PostgreSQL client tools; it refuses non-test databases and never restores
 over the source.
+
+The production process does not register benchmark routes and defaults to
+explicit release migrations. Its database health check requires the items
+table shape. See [deployment](../../docs/DEPLOYMENT.md) for sample Caddy
+HTTPS/HTTP/3 and systemd units. The sample edge exposes only /health;
+authenticate and authorize the actual product's routes before public use.

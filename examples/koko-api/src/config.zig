@@ -87,3 +87,27 @@ fn appendConninfoValue(allocator: std.mem.Allocator, output: *std.ArrayList(u8),
     }
     try output.append(allocator, '\'');
 }
+
+pub const MigrationMode = enum { serve, migrate_and_serve, migrate_only };
+
+pub fn migrationMode(production: bool, only: ?[]const u8, auto: ?[]const u8) !MigrationMode {
+    const migrate_only = try parseFlag(only orelse "0");
+    const auto_migrate = try parseFlag(auto orelse if (production) "0" else "1");
+    if (migrate_only) return .migrate_only;
+    return if (auto_migrate) .migrate_and_serve else .serve;
+}
+
+fn parseFlag(value: []const u8) !bool {
+    if (std.mem.eql(u8, value, "0")) return false;
+    if (std.mem.eql(u8, value, "1")) return true;
+    return error.InvalidMigrationMode;
+}
+
+test "production starts without implicit migrations; explicit release mode remains available" {
+    try std.testing.expectEqual(MigrationMode.serve, try migrationMode(true, null, null));
+    try std.testing.expectEqual(MigrationMode.migrate_and_serve, try migrationMode(false, null, null));
+    try std.testing.expectEqual(MigrationMode.migrate_only, try migrationMode(true, "1", "0"));
+    try std.testing.expectEqual(MigrationMode.migrate_and_serve, try migrationMode(true, null, "1"));
+    try std.testing.expectError(error.InvalidMigrationMode, migrationMode(true, "true", "0"));
+    try std.testing.expectError(error.InvalidMigrationMode, migrationMode(true, "0", "yes"));
+}

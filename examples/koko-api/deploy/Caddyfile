@@ -1,0 +1,17 @@
+{
+    servers {
+        protocols h1 h2 h3
+    }
+}
+
+{$KOKOW_SITE} {
+    handle /health {
+        reverse_proxy {$KOKOW_UPSTREAM:127.0.0.1:8090}
+    }
+
+    # The sample CRUD routes have no product authorization. Expose them only
+    # after the application owns identity, authorization and quota policy.
+    handle {
+        respond 404
+    }
+}

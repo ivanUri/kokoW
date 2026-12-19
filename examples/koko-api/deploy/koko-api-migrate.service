@@ -1,0 +1,21 @@
+[Unit]
+Description=Apply KokoW schema migrations for the staged release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=kokow
+Group=kokow
+Environment=KOKOW_ENV=production
+Environment=KOKOW_AUTO_MIGRATE=0
+Environment=KOKOW_MIGRATE_ONLY=1
+Environment="DATABASE_URL_FILE=%d/database-url"
+LoadCredential=database-url:/etc/kokow/migration-database-url
+ExecStart=/opt/kokow/candidate/koko-api
+TimeoutStartSec=90s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077

@@ -25,14 +25,15 @@ test.
 
 ### Transport và shutdown
 
-- [ ] TLS/HTTPS adapter có certificate loading, hostname/SNI policy và expiry
-  handling.
+- [x] TLS/HTTPS qua Caddy, HTTP/1.1, HTTP/2 và HTTP/3 qua edge; gate cục bộ
+  xác minh CA và phiên bản HTTP thực tế. Native TLS/QUIC không thuộc scope này.
+- [ ] Xác minh DNS, TLS public, UDP 443 và renew certificate trên target thật.
 - [x] `ShutdownController` ngừng accept connection mới, đánh thức listener và
   drain request/task đã nhận trước khi `serveWithShutdown` trả về.
 - [x] OS signal bridge (SIGTERM/SIGINT, Windows console Ctrl-C/Break); service
   stop callback do host cung cấp.
 - [x] Configured drain deadline hủy queued/socket I/O và cooperative token.
-- [ ] Supervisor hard termination deadline cho handler không hợp tác.
+- [x] Unit systemd mẫu đặt hard deadline; cần diễn tập với supervisor đích.
 - [x] Native HTTP upgrade path cho WebSocket; kiểm tra `Upgrade`, `Connection`,
   origin, subprotocol và authentication trước khi chuyển protocol.
 - [ ] Cross-platform native tests trên Windows, Linux và macOS; cross-build
@@ -121,7 +122,7 @@ ngưỡng đã thống nhất.
 
 ## 3. P2 - Feature completeness theo sản phẩm
 
-- [ ] HTTP/2 nếu deployment hoặc proxy yêu cầu.
+- [x] HTTP/2 và HTTP/3 trên edge Caddy; runtime KokoW vẫn là HTTP/1.1.
 - [x] Buffered multipart/form-data và embedded static assets với ETag/HEAD.
 - [x] File streaming và single byte range từ regular-file handle.
 - [ ] Compression và upload persistence nếu cần.
@@ -151,7 +152,8 @@ Trước mỗi production release, tất cả điều kiện sau phải đạt:
 - [ ] Load/performance gate PASS theo SLA đã công bố.
 - [x] Existing API/example smoke PASS.
 - [ ] E2E auth/database/restart/shutdown PASS trên target deployment.
-- [ ] Rollback procedure đã chạy thử.
+- [x] Diễn tập chuyển và rollback upstream trong edge smoke cục bộ.
+- [ ] Diễn tập rollback trong môi trường staging với hai release thực tế.
 - [ ] Runbook, migration plan và backup recovery procedure đã được review.
 
 ## 5. Thứ tự triển khai khuyến nghị

@@ -32,23 +32,36 @@ and codegen drift checks, and a native smoke test on the actual deployment OS.
 
 ## Supervised HTTP product
 
-Example Caddy edge configuration (replace the hostname with your verified
-domain and configure DNS before deployment):
+Use the [deployment examples](../examples/koko-api/deploy/) for a supervised
+KokoW PostgreSQL API behind Caddy. These files are not installed automatically.
+The release unit is manual and uses a separate database credential from the
+runtime unit. The runtime unit bounds an uncooperative process with
+`TimeoutStopSec=30s` (the app's drain budget is 15 seconds).
 
-```caddyfile
-app.example.com {
-    reverse_proxy 127.0.0.1:8090
-}
+### HTTPS and HTTP/3
+
+Set `KOKOW_SITE` to your DNS hostname in Caddy's service environment.
+Allow TCP 80/443 for HTTPS and certificate provisioning and UDP 443 for
+HTTP/3; also enable UDP/QUIC on any upstream load balancer that terminates
+the public connection. Keep KokoW on `127.0.0.1:8090` and do not expose this
+port. Caddy negotiates HTTP/1.1, HTTP/2 and HTTP/3; the application upstream
+remains HTTP/1.1, including ordinary WebSocket upgrade where configured.
+HTTP/3 is not implemented natively in KokoW. The sample exposes only
+`/health`: do not publish unauthenticated CRUD or benchmark endpoints.
+Only trust forwarded addresses behind an explicitly configured trusted proxy.
+
+Check a real endpoint with an HTTP/3-capable client, once authorized:
+
+```sh
+curl --http3-only --fail --write-out '\nHTTP/%{http_version}\n' https://YOUR_DOMAIN/health
 ```
 
-Keep the KokoW listener on loopback and firewall the internal port. The edge
-owns TLS certificates and renewal, and can proxy WebSocket upgrade. Do not
-trust forwarded client addresses unless configured for a trusted proxy.
-A deployment on Linux can run the app as a dedicated unprivileged account
-under systemd with `Restart=on-failure`, `KillSignal=SIGTERM` and
-`TimeoutStopSec=30s` for the example's 15-second drain budget. Keep the
-supervisor's outer timeout longer than the configured drain interval and
-dependency timeouts. These are example settings, not a verified live deployment.
+Expect HTTP version `3`; an `Alt-Svc` response is not proof that UDP is
+reachable. Run the isolated gate with `zig build -Doptimize=ReleaseSafe`
+and `node scripts/edge-smoke.ts` (Caddy and an HTTP/3-capable curl required).
+It uses a throwaway CA, verifies the certificate, rejects the untrusted
+connection, exercises h1/h2/h3 and reloads the proxy to switch to a second
+local backend and back. Neither system trust nor a live service is changed.
 
 ## File-mounted secrets and release migrations
 
@@ -64,8 +77,10 @@ libpq. Keep secret files readable only by the service account; do not log them.
 
 Run the migration step in the release job before starting new replicas:
 `KOKOW_MIGRATE_ONLY=1 koko-api` (with the same injected config). It exits
-without opening the listener. Set `KOKOW_AUTO_MIGRATE=0` for the normal
-service. Development still migrates on startup by default. Rotate credentials
+without opening the listener. In production the default is no automatic migration, and the sample service
+also explicitly sets `KOKOW_AUTO_MIGRATE=0`. Development still migrates on
+startup by default. Readiness rejects a database without the required table
+shape; it is not a complete compatibility audit of the schema. Rotate credentials
 through the deployment secret store, start new instances, verify readiness,
 then drain old instances; a process-local opaque session does not survive
 restart. Use an external persistent identity/session provider when products
@@ -78,8 +93,9 @@ after building the PostgreSQL example and setting KOKOW_TEST_DATABASE_URL to
 an isolated local kokow_test database. It takes a custom-format pg_dump,
 creates a uniquely named fresh DB, restores into that DB, and verifies the
 actual generated SDK reads the source fixture and can create/delete a new
-row. The temporary dump and test data are cleaned up; it never restores over
-the source. The drill also runs the explicit migration step and secret-file
+row. Before restore the new database must return 503 without creating its
+schema. The temporary dump and test data are cleaned up; it never restores
+over the source. The drill also runs the explicit migration step and secret-file
 production mode. CI exercises this on PostgreSQL 17.
 
 Before exposing a real product: configure encrypted off-site backups,
@@ -90,3 +106,24 @@ Rehearse traffic switching and rollback with a test deployment, including
 an active request at supervisor shutdown. Never restore over a running
 production database as a test. The CI drill is not a production restore or
 a substitute for verifying actual HTTPS and secret rotation.
+
+
+### Staging promotion and rollback
+
+1. Retain the previous release artifact and database backup. Stage an
+   immutable new release under the candidate path; do not overwrite the
+   currently running artifact.
+2. Confirm old and new application builds both support the post-migration
+   schema. Apply only compatible migrations before a rolling switch.
+   Run the sample migration unit with the DDL credential; start the
+   candidate with the lower-privilege application credential.
+3. Check the candidate directly and through the edge (HTTPS and HTTP/3,
+   health and authenticate/read/write for the real product). Promote only
+   after the expected revision and readiness are both verified.
+4. If verification fails, keep or switch traffic back to the previous
+   compatible binary and drain the candidate. A traffic rollback does not
+   revert the database schema. For an incompatible change, use a separate
+   recovery plan and a fresh database, never an in-place test restore.
+5. Record the deployed binary checksum, database migration, health evidence,
+   backup location and recovery time. Verify actual supervision and
+   credentials in private staging before enabling public routes.

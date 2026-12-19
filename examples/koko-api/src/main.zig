@@ -9,11 +9,13 @@ pub fn main(init: std.process.Init) !void {
     var environment = try w.env.Environment.loadProcess(init.gpa, init.minimal.environ);
     defer environment.deinit();
     // Production flag must come from the process, not a dotenv file.
-    if (!std.mem.eql(u8, environment.get("KOKOW_ENV") orelse "", "production")) {
+    const production = std.mem.eql(u8, environment.get("KOKOW_ENV") orelse "", "production");
+    if (!production) {
         var local = try w.env.Environment.loadDefault(init.gpa, init.io, init.minimal.environ);
         std.mem.swap(w.env.Environment, &environment, &local);
         local.deinit();
     }
+    const migration_mode = try config.migrationMode(production, environment.get("KOKOW_MIGRATE_ONLY"), environment.get("KOKOW_AUTO_MIGRATE"));
     var settings = try config.Config.load(init, &environment);
     defer settings.deinit();
 
@@ -21,16 +23,13 @@ pub fn main(init: std.process.Init) !void {
     defer postgres_client.deinit();
     var database = try w.database.Database.init(init.gpa, postgres_client.driver(), 1, 8);
     defer database.deinit() catch unreachable;
-    var runtime = try app.build(init.gpa, &database);
+    var runtime = try app.build(init.gpa, &database, !production);
     defer runtime.deinit() catch unreachable;
 
     try runtime.start();
     defer runtime.shutdown() catch {};
-    const migrate_only = std.mem.eql(u8, environment.get("KOKOW_MIGRATE_ONLY") orelse "0", "1");
-    const auto_migrate = environment.get("KOKOW_AUTO_MIGRATE") orelse "1";
-    if (!std.mem.eql(u8, auto_migrate, "0") and !std.mem.eql(u8, auto_migrate, "1")) return error.InvalidMigrationMode;
-    if (migrate_only or std.mem.eql(u8, auto_migrate, "1")) _ = try database.migrate(&migrations.all);
-    if (migrate_only) return;
+    if (migration_mode != .serve) _ = try database.migrate(&migrations.all);
+    if (migration_mode == .migrate_only) return;
 
     const address = try std.Io.net.IpAddress.parse(settings.host, settings.port);
     std.log.info("koko-api listening on http://{s}:{d}", .{ settings.host, settings.port });

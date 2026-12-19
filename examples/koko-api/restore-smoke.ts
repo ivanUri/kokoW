@@ -45,7 +45,7 @@ const originalOnly = process.env.KOKOW_MIGRATE_ONLY;
 delete process.env.DATABASE_URL;
 process.env.DATABASE_URL_FILE = secretPath;
 process.env.KOKOW_ENV = "production";
-process.env.KOKOW_AUTO_MIGRATE = "0";
+delete process.env.KOKOW_AUTO_MIGRATE;
 delete process.env.KOKOW_MIGRATE_ONLY;
 process.env.API_HOST = "127.0.0.1";
 let created = false;
@@ -54,7 +54,8 @@ try {
   writeFileSync(secretPath, source.toString() + "\n", { mode: 0o600 });
   // Run the explicit release migration twice, without opening a listener.
   for (let i = 0; i < 2; i++) execFileSync(binary, [], { env: { ...process.env, KOKOW_MIGRATE_ONLY: "1" }, timeout: 30000 });
-  await withServer(binary, async (_, port) => {
+  await withServer(binary, async (request, port) => {
+    assert.equal((await request("GET", "/bench/json")).status, 404);
     const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}` });
     const row = await client.createItem({ name: nonce });
     sourceId = row.id;
@@ -63,8 +64,14 @@ try {
   });
   pg("createdb", [restoreName]);
   created = true;
-  pg("pg_restore", ["--exit-on-error", "--no-owner", "--no-acl", "--dbname", restoreName, backup]);
   writeFileSync(secretPath, restore.toString() + "\n", { mode: 0o600 });
+  await withServer(binary, async request => {
+    const response = await request("GET", "/health");
+    assert.equal(response.status, 503, "readiness must fail before schema creation");
+    assert.match(response.body, /database_unavailable/);
+  }, { readyStatus: 503 });
+  assert.equal(pg("psql", ["-XAt", "-c", "SELECT to_regclass('kokow_items') IS NULL"], restoreName).trim(), "t");
+  pg("pg_restore", ["--exit-on-error", "--no-owner", "--no-acl", "--dbname", restoreName, backup]);
   await withServer(binary, async (_, port) => {
     const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}` });
     assert.deepEqual(await client.health(), { status: "ok", database: "ok" });
@@ -76,7 +83,7 @@ try {
     assert.notEqual(next.id, sourceId);
     await client.deleteItem(String(next.id));
   });
-  console.log("PASS: pg_dump -> fresh database restore -> generated SDK read/write; production file-secret mode");
+  console.log("PASS: pg_dump -> fresh database restore -> generated SDK read/write; production file-secret mode; unmigrated database not ready");
 } finally {
   try {
     if (sourceId !== undefined) {
