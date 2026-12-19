@@ -2,6 +2,7 @@ const w = @import("kokow");
 const mapping = @import("mapping");
 const handlers = @import("handlers.zig");
 const errors = @import("../../http/errors.zig");
+const writes = @import("../../security/write_policy.zig");
 
 const std = @import("std");
 
@@ -10,7 +11,7 @@ const routes = mapping.routes(.{ handlers.health, handlers.list, handlers.create
 pub fn register(builder: *w.ApplicationBuilder) !void {
     for (routes) |route| {
         var scoped = route;
-        if (!std.mem.eql(u8, route.pattern, "/health")) scoped.middleware = &.{requireOwner};
+        if (!std.mem.eql(u8, route.pattern, "/health")) scoped.middleware = &.{ requireOwner, writes.enforce };
         try builder.addRoute(scoped);
     }
 }

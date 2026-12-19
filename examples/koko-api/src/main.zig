@@ -6,6 +6,7 @@ const config = @import("config.zig");
 const options = @import("api_build_options");
 const migrations = @import("database/migrations.zig");
 const identities = @import("security/identities.zig");
+const writes = @import("security/write_policy.zig");
 
 pub fn main(init: std.process.Init) !void {
     var environment = try w.env.Environment.loadProcess(init.gpa, init.minimal.environ);
@@ -35,7 +36,10 @@ pub fn main(init: std.process.Init) !void {
         .now_ms = identities.wallNow,
         .kind = .bearer,
     };
-    var runtime = try app.build(init.gpa, &database, &policy, !production, api_docs);
+    var buckets: [identities.capacity]w.security.rate_limit.Entry = undefined;
+    var limiter = try w.security.rate_limit.Limiter.init(&buckets, std.time.ms_per_min, try writes.limit(environment.get("KOKOW_WRITE_RATE_LIMIT")));
+    var write_policy: w.security.rate_limit.Policy = .{ .limiter = &limiter, .key = writes.owner, .now_ms = writes.now };
+    var runtime = try app.build(init.gpa, &database, &policy, &write_policy, !production, api_docs);
     defer runtime.deinit() catch unreachable;
 
     try runtime.start();
@@ -53,6 +57,7 @@ pub fn main(init: std.process.Init) !void {
 test {
     _ = config;
     _ = identities;
+    _ = writes;
     _ = migrations;
     _ = postgres;
     _ = @import("modules/items/model.zig");

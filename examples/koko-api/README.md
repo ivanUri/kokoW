@@ -91,16 +91,16 @@ node benchmarks/koko-api.ts --iterations 1000 --concurrency 32 --warmup 200
 
 ## Curl API
 
+For a private development instance, `$AUTH_HEADERS` is a path to a private
+file containing one `Authorization: Bearer …` header. Use the id returned by
+POST; keep the same idempotency key when retrying that same creation.
+
 ```sh
 curl http://127.0.0.1:8090/health
-curl http://127.0.0.1:8090/api/items
-curl -X POST http://127.0.0.1:8090/api/items \
-  -H 'content-type: application/json' \
-  -d '{"name":"first item"}'
-curl http://127.0.0.1:8090/api/items/1
-curl -X PATCH http://127.0.0.1:8090/api/items/1 \
-  -H 'content-type: application/json' -d '{"name":"updated"}'
-curl -X DELETE http://127.0.0.1:8090/api/items/1
+curl -H @"$AUTH_HEADERS" http://127.0.0.1:8090/api/items
+curl -H @"$AUTH_HEADERS" -H 'content-type: application/json' \
+  -H 'Idempotency-Key: local-demo-create-001' \
+  -d '{"name":"first item"}' http://127.0.0.1:8090/api/items
 ```
 
 ## Real SDK integration test
@@ -202,3 +202,24 @@ A valid identity only sees its own data. Other owners' IDs return the same
 preserved and hidden until a trusted operator explicitly assigns ownership.
 Do not expose a pre-authorization rollback revision on the public edge.
 This is operator-provisioned API access, not a public signup or login system.
+
+
+## Write retries and quotas
+
+POST requires exactly one `Idempotency-Key` of 1–128 letters, digits, or
+`._~-`. The SDK creates a random key per call by default. To retry the
+same user action after a timeout, generate a key before the first call,
+persist it with that action, and pass it as the second argument on every
+retry. The same authenticated owner, key and name replay the original
+201 response for 24 hours, even after an update or deletion. A different
+name with the same key returns 409. After the 24-hour window, creating
+with the same key can create another item; do not retry blindly.
+
+POST, PATCH and DELETE attempts count against an authenticated owner's
+per-process budget (`KOKOW_WRITE_RATE_LIMIT`, default 120 per minute).
+Excess writes return 429 with `Retry-After`; reads and health do not consume
+this write budget. A retry also counts against the budget. The quota is
+not a distributed limit and does not protect unauthenticated edge traffic.
+Before deployment, schedule the [bounded receipt purge](deploy/purge-expired-create-keys.sql)
+and monitor its backlog. The receipt preserves the response after item
+deletion until purge, so include it in your data retention policy.

@@ -809,3 +809,17 @@ an untested deployment.
   by default and with a production opt-in attempt. The test database was
   left with zero rows. The pinned npm tooling audit reported zero advisories
   at test time; that is not an application security audit.
+
+### PostgreSQL item access and write safeguards
+
+- Linux x86_64, Zig 0.17.1: framework 131/131 Debug and ReleaseSafe;
+  PostgreSQL app/driver 9/9. Format, architecture, OpenAPI/client drift and
+  compatibility, loopback HTTP 7/7 and SIGTERM drain passed.
+- PostgreSQL 17.12: unauthorized callers receive 401, another owner cannot
+  read/update/delete a record, and older unowned data remains private.
+  Independent native processes concurrently replayed one create receipt;
+  restart, conflicting input, expiration, per-owner quota and Retry-After
+  passed. The dedicated DB ended with no items, receipts or restore DBs.
+- Swagger UI browser flow and PostgreSQL backup/restore also passed locally.
+  Public exposure stays unchanged: the sample edge still allows only health.
+  Verify identity provisioning, quota policy and retention jobs on staging.

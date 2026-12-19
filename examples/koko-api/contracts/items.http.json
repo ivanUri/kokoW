@@ -92,9 +92,12 @@
       "additional_error_statuses": [
         "internal_server_error",
         "service_unavailable",
-        "unauthorized"
+        "unauthorized",
+        "too_many_requests",
+        "conflict"
       ],
-      "bearer_auth": true
+      "bearer_auth": true,
+      "idempotency_key": true
     },
     {
       "operation_id": "getItem",
@@ -178,7 +181,8 @@
         "internal_server_error",
         "service_unavailable",
         "not_found",
-        "unauthorized"
+        "unauthorized",
+        "too_many_requests"
       ],
       "path_params": [
         "id"
@@ -205,7 +209,8 @@
         "internal_server_error",
         "service_unavailable",
         "not_found",
-        "unauthorized"
+        "unauthorized",
+        "too_many_requests"
       ],
       "path_params": [
         "id"

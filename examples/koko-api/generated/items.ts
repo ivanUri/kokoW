@@ -72,8 +72,8 @@ export class ItemsServiceClient {
     return this.request<ItemList>(("" + "/" + "api" + "/" + "items"), "GET", undefined, true);
   }
 
-  async createItem(input: CreateItemInput): Promise<Item> {
-    return this.request<Item>(("" + "/" + "api" + "/" + "items"), "POST", input, true);
+  async createItem(input: CreateItemInput, idempotencyKey = globalThis.crypto.randomUUID()): Promise<Item> {
+    return this.request<Item>(("" + "/" + "api" + "/" + "items"), "POST", input, true, idempotencyKey);
   }
 
   async getItem(id: string): Promise<Item> {
@@ -88,7 +88,7 @@ export class ItemsServiceClient {
     return this.request<void>(("" + "/" + "api" + "/" + "items" + "/" + encodeURIComponent(id)), "DELETE", undefined, true);
   }
 
-  private async request<T>(path: string, method: string, input?: unknown, authenticated = false): Promise<T> {
+  private async request<T>(path: string, method: string, input?: unknown, authenticated = false, idempotencyKey?: string): Promise<T> {
     const init: RequestInit = {
       method,
       headers: { "content-type": "application/json" },
@@ -99,6 +99,7 @@ export class ItemsServiceClient {
       if (token) init.headers = { ...init.headers, authorization: "Bearer " + token };
       init.redirect = "error";
     }
+    if (idempotencyKey !== undefined) init.headers = { ...init.headers, "idempotency-key": idempotencyKey };
     const response = await this.fetchImpl(this.baseUrl + path, init);
     if (!response.ok) {
       let body: StructuredError = { error: { code: "http_error", message: "HTTP " + response.status } };

@@ -93,8 +93,8 @@ try {
   try {
     if (sourceId !== undefined) {
       // Only the fixture row created by this run, with both id and name.
-      execFileSync("psql", ["-X", "-v", "ON_ERROR_STOP=1", "-v", `fixture_id=${sourceId}`, "-v", `fixture_name=${nonce}`], {
-        env: pgEnv, timeout: 30000, input: "DELETE FROM kokow_items WHERE id=:'fixture_id'::bigint AND name=:'fixture_name';\n",
+      execFileSync("psql", ["-X", "-v", "ON_ERROR_STOP=1", "-v", `fixture_id=${sourceId}`, "-v", `fixture_name=${nonce}`, "-v", `fixture_owner=${identities.ownerA}`], {
+        env: pgEnv, timeout: 30000, input: "DELETE FROM kokow_items WHERE id=:'fixture_id'::bigint AND name=:'fixture_name' AND owner_id=:'fixture_owner';\nDELETE FROM kokow_item_create_keys WHERE owner_id=:'fixture_owner';\n",
       });
     }
   } finally {

@@ -3,6 +3,7 @@ const w = @import("kokow");
 const contract = @import("contract");
 const model = @import("model.zig");
 const repository = @import("repository.zig");
+const writes = @import("../../security/write_policy.zig");
 
 fn databaseFrom(ctx: *w.Context) !repository.Repository {
     try ctx.check();
@@ -27,7 +28,7 @@ fn validateName(name: []const u8) !void {
 
 pub fn health(ctx: *w.Context, _: contract.EmptyInput) !contract.HealthOutput {
     const items = try databaseFrom(ctx);
-    var result = items.database.queryWithOptions(repository.acquireOptions(ctx, 1000), ctx.allocator, .{ .sql = "SELECT id, name, created_at, owner_id FROM kokow_items LIMIT 0" }) catch return error.DatabaseUnavailable;
+    var result = items.database.queryWithOptions(repository.acquireOptions(ctx, 1000), ctx.allocator, .{ .sql = "SELECT i.id, i.name, i.created_at, i.owner_id, k.request_key FROM kokow_items i CROSS JOIN kokow_item_create_keys k LIMIT 0" }) catch return error.DatabaseUnavailable;
     defer result.deinit();
     return .{ .status = "ok", .database = "ok" };
 }
@@ -56,9 +57,11 @@ pub fn create(ctx: *w.Context, input: contract.CreateItemInput) !contract.Item {
     try validateName(input.name);
     const owner = try principal(ctx);
     const items = try databaseFrom(ctx);
-    var result = items.create(ctx, owner, input.name) catch return error.DatabaseQueryFailed;
-    defer result.deinit();
-    return model.fromRow(ctx.allocator, result.row(0) orelse return error.InvalidDatabaseRow);
+    const key = try writes.idempotencyKey(ctx.request);
+    return items.create(ctx, owner, key, input.name) catch |err| switch (err) {
+        error.IdempotencyConflict => error.IdempotencyConflict,
+        else => error.DatabaseQueryFailed,
+    };
 }
 
 pub fn update(ctx: *w.Context, input: contract.UpdateItemInput) !contract.Item {

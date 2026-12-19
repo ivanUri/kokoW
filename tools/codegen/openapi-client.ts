@@ -18,13 +18,14 @@ type Operation = {
   path_params?: string[];
   query_params?: string[];
   bearer_auth?: boolean;
+  idempotency_key?: boolean;
 };
 type Mapping = { mapping_version: number; idl: { interface: string }; operations: Operation[] };
 type Schema = { type: "object"; properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties: false } | { type: "array"; items: { $ref: string } };
 
 const identifiers = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const schemaTypes = new Set(["string", "number", "integer", "boolean", "object", "array"]);
-const statusCodes: Record<string, number> = { ok: 200, created: 201, accepted: 202, no_content: 204, bad_request: 400, unauthorized: 401, forbidden: 403, not_found: 404, internal_server_error: 500, service_unavailable: 503 };
+const statusCodes: Record<string, number> = { ok: 200, created: 201, accepted: 202, no_content: 204, bad_request: 400, unauthorized: 401, forbidden: 403, not_found: 404, conflict: 409, too_many_requests: 429, internal_server_error: 500, service_unavailable: 503 };
 
 function fail(message: string): never {
   throw new Error(`openapi/client: ${message}`);
@@ -47,6 +48,8 @@ function readMapping(path: string): Mapping {
     routes.add(route);
     if (!statusCodes[operation.success_status] || statusCodes[operation.success_status] >= 300 ||
         !statusCodes[operation.error_status] || statusCodes[operation.error_status] < 400) fail(`unsupported status for ${operation.operation_id}`);
+    if (operation.idempotency_key !== undefined && typeof operation.idempotency_key !== "boolean") fail("idempotency_key must be boolean");
+    if (operation.idempotency_key && (operation.method !== "POST" || !operation.bearer_auth)) fail("idempotency_key requires an authenticated POST");
     if (operation.bearer_auth !== undefined && typeof operation.bearer_auth !== "boolean") fail("bearer_auth must be boolean");
     if (operation.additional_error_statuses !== undefined && !Array.isArray(operation.additional_error_statuses))
       fail("additional_error_statuses must be an array");
@@ -112,10 +115,14 @@ function openapi(mapping: Mapping): string {
   const paths: Record<string, Record<string, unknown>> = Object.create(null);
   for (const operation of mapping.operations) {
     const hasBody = operation.method !== "GET" && operation.method !== "HEAD" && operation.request_fields.length !== 0;
-    const parameters = [
+    const parameters: Array<{ name: string; in: string; required: boolean; schema: Record<string, unknown> }> = [
       ...(operation.path_params ?? []).map(name => ({ name, in: "path", required: true, schema: { type: "string" } })),
       ...(operation.query_params ?? []).map(name => ({ name, in: "query", required: false, schema: { type: "string" } })),
     ];
+    if (operation.idempotency_key) parameters.push({
+      name: "Idempotency-Key", in: "header", required: true,
+      schema: { type: "string", minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9._~-]+$" },
+    });
     const path = openapiPath(operation.path);
     const entry = paths[path] ??= Object.create(null);
     entry[operation.method.toLowerCase()] = {
@@ -125,7 +132,8 @@ function openapi(mapping: Mapping): string {
         ...(hasBody ? { requestBody: { required: operation.request_fields.some(field => field.required), content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.request_type}` } } } } } : {}),
         responses: {
           [String(statusCodes[operation.success_status])]: operation.success_status === "no_content" || operation.method === "HEAD" ? { description: "Successful response" } : { description: "Successful response", content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.response_type}` } } } },
-          ...Object.fromEntries([operation.error_status, ...(operation.additional_error_statuses ?? [])].map(status => [String(statusCodes[status]), { description: "Request error", content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } }])),
+          ...Object.fromEntries([operation.error_status, ...(operation.additional_error_statuses ?? [])].map(status => [String(statusCodes[status]), { description: "Request error", ...(status === "too_many_requests"
+            ? { headers: { "Retry-After": { schema: { type: "integer", minimum: 1 } } } } : {}), content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorEnvelope" } } } }])),
         },
     };
   }
@@ -155,6 +163,7 @@ function client(mapping: Mapping): string {
     else types.set(operation.response_type, operation.response_fields);
   }
   const declarations = [...types.entries()].map(([name, fields]) => `export interface ${name} {\n${tsFields(fields)}\n}`).concat([...arrayTypes.entries()].map(([name, item]) => `export type ${name} = ${item}[];`)).join("\n\n");
+  const usesIdempotency = mapping.operations.some(operation => operation.idempotency_key);
   const usesBearer = mapping.operations.some(operation => operation.bearer_auth);
   const methods = mapping.operations.map(operation => {
     const pathParams = operation.path_params ?? [];
@@ -165,6 +174,7 @@ function client(mapping: Mapping): string {
       ...pathParams.map(name => `${name}: string`),
       ...(hasBody ? [`input: ${operation.request_type}`] : []),
       ...(queryParams.length === 0 ? [] : [`query: { ${queryParams.map(name => `${name}?: string`).join("; ")} } = {}`]),
+      ...(operation.idempotency_key ? ["idempotencyKey = globalThis.crypto.randomUUID()"] : []),
     ].join(", ");
     const pathExpressionBase = operation.path.split("/").map(segment => {
       const name = segment.slice(1);
@@ -176,8 +186,9 @@ function client(mapping: Mapping): string {
     const pathExpression = `(${pathExpressionBase})${query}`;
     const input = hasBody ? ", input" : operation.bearer_auth ? ", undefined" : "";
     const auth = operation.bearer_auth ? ", true" : "";
+    const key = operation.idempotency_key ? ", idempotencyKey" : "";
     return `  async ${operation.operation_id}(${argumentsList}): Promise<${returnType}> {
-    return this.request<${returnType}>(${pathExpression}, "${operation.method}"${input}${auth});
+    return this.request<${returnType}>(${pathExpression}, "${operation.method}"${input}${auth}${key});
   }`;
   }).join("\n\n");
   const className = `${mapping.idl.interface}Client`;
@@ -215,7 +226,7 @@ export class ${className} {
 
 ${methods}
 
-  private async request<T>(path: string, method: string, input?: unknown${usesBearer ? ", authenticated = false" : ""}): Promise<T> {
+  private async request<T>(path: string, method: string, input?: unknown${usesBearer ? ", authenticated = false" : ""}${usesIdempotency ? ", idempotencyKey?: string" : ""}): Promise<T> {
     const init: RequestInit = {
       method,
       headers: { "content-type": "application/json" },
@@ -226,6 +237,7 @@ ${usesBearer ? `    if (authenticated) {
       if (token) init.headers = { ...init.headers, authorization: "Bearer " + token };
       init.redirect = "error";
     }
+` : ""}${usesIdempotency ? `    if (idempotencyKey !== undefined) init.headers = { ...init.headers, "idempotency-key": idempotencyKey };
 ` : ""}    const response = await this.fetchImpl(this.baseUrl + path, init);
     if (!response.ok) {
       let body: StructuredError = { error: { code: "http_error", message: "HTTP " + response.status } };

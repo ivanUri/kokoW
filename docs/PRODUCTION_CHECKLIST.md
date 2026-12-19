@@ -51,8 +51,8 @@ và test timeout/close được ghi nhận trên các target hỗ trợ.
   an authorized principal.
 - [x] Concrete authentication adapter: bearer/session/API key theo policy ứng
   dụng.
-- [ ] Password hashing hoặc external identity provider; không tự lưu plaintext
-  credential.
+- [x] API mẫu nhận bearer ngẫu nhiên có hạn qua secret file, cô lập CRUD theo owner.
+- [ ] Identity provider/dòng đăng nhập cho người dùng cuối nếu product cần; không tự lưu plaintext password.
 - [x] Session/cookie policy, CSRF protection cho browser flows và secure cookie
   defaults.
 - [x] Framework limits cho body, headers, connections, workers, queue và
@@ -74,7 +74,8 @@ expired credential, replay, oversized input và abuse burst.
   example đã có; live credentialed smoke local đã chạy pass.
 - [x] Disposable PostgreSQL backup/restore gate và release migration.
 - [ ] Actual production backup/restore, rotation và rollback drill.
-- [ ] Idempotency policy cho mutation endpoint và xử lý duplicate request.
+- [x] POST của API mẫu chống tạo trùng trong 24 giờ trên PostgreSQL, kể cả qua nhiều process.
+- [ ] Áp dụng chính sách idempotency và quota thực tế cho các mutation khác của product.
 - [ ] Error taxonomy không làm lộ stack trace, SQL, secret hoặc internal path.
 - [x] Framework configuration có startup validation và safe defaults cho các
   limit/timeout hiện được hỗ trợ.

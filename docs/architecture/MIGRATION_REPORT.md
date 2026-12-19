@@ -198,3 +198,6 @@ provide and mount the assets. See [ADR 0028](adr/0028-optional-openapi-explorer.
 
 The PostgreSQL example owns its identity provisioning and record ownership
 policy; see [ADR 0029](adr/0029-postgres-crud-owner-boundary.md).
+
+The PostgreSQL example also owns durable create receipts and authenticated
+write admission; see [ADR 0030](adr/0030-item-create-replay-and-write-admission.md).
