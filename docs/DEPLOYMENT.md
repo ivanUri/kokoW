@@ -127,3 +127,46 @@ a substitute for verifying actual HTTPS and secret rotation.
 5. Record the deployed binary checksum, database migration, health evidence,
    backup location and recovery time. Verify actual supervision and
    credentials in private staging before enabling public routes.
+
+### Database roles and probes
+
+Use a schema/migration owner and distinct login roles for the API and
+maintenance. Grant CONNECT on the application database separately.
+Run [grant-runtime.sql](../examples/koko-api/deploy/grant-runtime.sql)
+as the schema owner after migrations with `runtime_role` and
+`maintenance_role` set to provisioned role names. The API role must not be
+a member of the owner role or inherit CREATE on the application schema.
+On clusters that grant CREATE on `public` through PUBLIC, provision a
+restricted schema/database or revoke that grant as part of the reviewed
+database setup; granting narrower privileges alone does not remove it.
+Schedule the bounded receipt purge with the maintenance role.
+
+Probe `/live` over loopback to decide whether the serving process is
+responsive. Use `/health` for traffic readiness: a reachable process on
+an incompatible or unavailable database is still not ready. Do not restart
+every replica solely because the database probe is temporarily 503.
+
+### Repeat the isolated release drill
+
+`examples/koko-api/staging-smoke.ts` refuses non-loopback connections and
+requires `KOKOW_STAGING_ALLOW_CREATE=1`. Point
+`KOKOW_TEST_DATABASE_URL` at a disposable `kokow_test` PostgreSQL database
+on **127.0.0.1**, using a test role that can create temporary databases and
+roles. Do not run this on a shared or production cluster. Set
+`KOKOW_PREVIOUS_API_BIN` and `KOKOW_CANDIDATE_API_BIN` to distinct ReleaseSafe
+binaries. The CI baseline is the last compatible authorization build
+`a68664e` (with the optimized registry fix); advance it intentionally when changing deployment contracts.
+Caddy and an HTTP/3-capable curl are required.
+
+```sh
+node examples/koko-api/staging-smoke.ts
+```
+
+The report includes both binary SHA-256 digests and the checks that passed.
+The drill applies migrations through a mounted schema-owner secret, boots
+the API with narrower grants, switches authenticated traffic through
+verified local TLS/HTTP/3, rotates the bearer with overlap, rolls back without
+re-enabling the old token, verifies graceful process exit, and restores a
+backup into a fresh database. Secrets, roles and databases are removed
+afterward. This does not test your public certificate, firewall,
+actual systemd service, or live backup retention.

@@ -168,3 +168,49 @@ jobs:
       - run: zig build -Doptimize=ReleaseSafe
       - name: Verify TLS, HTTP/3 and upstream cutover/rollback
         run: node scripts/edge-smoke.ts
+
+  staged-rollout:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+    timeout-minutes: 25
+    steps:
+      - name: Install isolated rollout tooling
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates caddy curl git libpq-dev openssl postgresql-17 util-linux xz-utils
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+      - name: Build previous compatible and candidate API binaries
+        shell: bash
+        run: |
+          previous="$RUNNER_TEMP/kokow-previous"
+          git worktree add --detach "$previous" a68664efa3acf9b00b84fdeb5f78c32620973047
+          (cd "$previous/examples/koko-api" && zig build -Doptimize=ReleaseSafe)
+          (cd examples/koko-api && zig build -Doptimize=ReleaseSafe)
+          echo "KOKOW_PREVIOUS_API_BIN=$previous/examples/koko-api/zig-out/bin/koko-api" >> "$GITHUB_ENV"
+          echo "KOKOW_CANDIDATE_API_BIN=$GITHUB_WORKSPACE/examples/koko-api/zig-out/bin/koko-api" >> "$GITHUB_ENV"
+      - name: Verify least-privilege migration, HTTP/3 rollout, credential rotation and rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/usr/lib/postgresql/17/bin:$PATH"
+          data="$(mktemp -d)"
+          pwfile="$(mktemp)"
+          trap 'runuser -u postgres -- pg_ctl -D "$data" -m fast -w stop >/dev/null 2>&1 || true; rm -rf "$data" "$pwfile"' EXIT
+          chown postgres:postgres "$data" "$pwfile"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          printf '%s\n' "$password" > "$pwfile"
+          runuser -u postgres -- initdb -D "$data" --locale=C -E UTF8 -A scram-sha-256 --pwfile="$pwfile" -U pgtest >/dev/null
+          rm -f "$pwfile"
+          runuser -u postgres -- pg_ctl -D "$data" -l "$data/server.log" -o "-h 127.0.0.1 -p 55432 -k ''" -w start
+          PGPASSWORD="$password" createdb -h 127.0.0.1 -p 55432 -U pgtest kokow_test
+          export KOKOW_TEST_DATABASE_URL="postgresql://pgtest:$password@127.0.0.1:55432/kokow_test"
+          KOKOW_STAGING_ALLOW_CREATE=1 node examples/koko-api/staging-smoke.ts

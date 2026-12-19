@@ -39,7 +39,8 @@ pub fn main(init: std.process.Init) !void {
     var buckets: [identities.capacity]w.security.rate_limit.Entry = undefined;
     var limiter = try w.security.rate_limit.Limiter.init(&buckets, std.time.ms_per_min, try writes.limit(environment.get("KOKOW_WRITE_RATE_LIMIT")));
     var write_policy: w.security.rate_limit.Policy = .{ .limiter = &limiter, .key = writes.owner, .now_ms = writes.now };
-    var runtime = try app.build(init.gpa, &database, &policy, &write_policy, !production, api_docs);
+    var health = w.runtime.health.State{};
+    var runtime = try app.build(init.gpa, &database, &policy, &write_policy, &health, !production, api_docs);
     defer runtime.deinit() catch unreachable;
 
     try runtime.start();
@@ -51,7 +52,9 @@ pub fn main(init: std.process.Init) !void {
     var controller = w.server.ShutdownController.init(init.io);
     var bridge = try w.runtime.signals.ProcessSignals.install(&controller);
     defer bridge.deinit();
-    try w.server.serveWithShutdown(init.io, init.gpa, address, runtime.app, w.server.Options.fromConfig(runtime.config), &controller);
+    var server_options = w.server.Options.fromConfig(runtime.config);
+    server_options.health = &health;
+    try w.server.serveWithShutdown(init.io, init.gpa, address, runtime.app, server_options, &controller);
 }
 
 test {

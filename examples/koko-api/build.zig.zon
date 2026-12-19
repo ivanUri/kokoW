@@ -10,5 +10,5 @@
             .hash = "koko_idl-0.1.0-En5AspfYGACxE2STKC5ipd7KqubUTjt_e2nJVpsLFV4o",
         },
     },
-    .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated", "sdk-smoke.ts", "restore-smoke.ts", "api-docs-smoke.ts", "test-identities.ts", "write-guard-smoke.ts", "package.json", "package-lock.json", "deploy", "README.md", ".env.example" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated", "sdk-smoke.ts", "restore-smoke.ts", "api-docs-smoke.ts", "test-identities.ts", "write-guard-smoke.ts", "staging-smoke.ts", "package.json", "package-lock.json", "deploy", "README.md", ".env.example" },
 }

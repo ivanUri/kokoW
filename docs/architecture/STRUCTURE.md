@@ -229,3 +229,6 @@ write admission; see [ADR 0030](adr/0030-item-create-replay-and-write-admission.
 
 Typed services use distinct per-type storage identities in optimized builds;
 see [ADR 0031](adr/0031-service-token-identity.md).
+
+The example owns database role grants and liveness/readiness wiring;
+see [ADR 0032](adr/0032-release-roles-and-probes.md).

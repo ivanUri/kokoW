@@ -270,7 +270,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Examples consume public KokoW APIs and keep business logic outside framework modules"],
-      "actual_evidence": ["examples/koko-api", "examples/koko-api/contracts", "examples/server.zig", "examples/koko-api/src/security/identities.zig", "docs/architecture/adr/0029-postgres-crud-owner-boundary.md", "docs/architecture/adr/0030-item-create-replay-and-write-admission.md"],
+      "actual_evidence": ["examples/koko-api", "examples/koko-api/contracts", "examples/server.zig", "examples/koko-api/src/security/identities.zig", "docs/architecture/adr/0029-postgres-crud-owner-boundary.md", "docs/architecture/adr/0030-item-create-replay-and-write-admission.md", "docs/architecture/adr/0032-release-roles-and-probes.md", "examples/koko-api/deploy/grant-runtime.sql", "examples/koko-api/staging-smoke.ts"],
       "blockers": ["Pre-existing uncommitted deletion of examples/minimal and examples/taskboard prevents smoke verification of those consumers"]
     },
     {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 export type Reply = { status: number; headers: IncomingHttpHeaders; body: string };
 export type Call = (method: string, path: string, body?: string, headers?: OutgoingHttpHeaders) => Promise<Reply>;
-export type ServerOptions = { cwd?: string; quiet?: boolean; readyStatus?: number; env?: NodeJS.ProcessEnv };
+export type ServerOptions = { cwd?: string; quiet?: boolean; readyStatus?: number; env?: NodeJS.ProcessEnv; requireCleanExit?: boolean };
 
 export function executable(project: string, name: string): string {
   return join(project, "zig-out", "bin", name + (process.platform === "win32" ? ".exe" : ""));
@@ -66,9 +66,10 @@ export async function withServer<T>(binary: string, run: (request: Call, port: n
   let stderr = "";
   child.stderr?.setEncoding("utf8").on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8192); });
   let closed = false;
-  const exit = new Promise<void>(resolve => {
+  let passed = false;
+  const exit = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(resolve => {
     child.once("error", error => { failed = error; });
-    child.once("close", () => { closed = true; resolve(); });
+    child.once("close", (code, signal) => { closed = true; resolve({ code, signal }); });
   });
   try {
     const deadline = Date.now() + 15000;
@@ -83,17 +84,25 @@ export async function withServer<T>(binary: string, run: (request: Call, port: n
       if (Date.now() >= deadline) throw new Error(`Server readiness timeout: ${stderr}`);
       await delay(100);
     }
-    return await run(request, port);
+    const result = await run(request, port);
+    passed = true;
+    return result;
   } finally {
     if (!closed) child.kill();
     // Unref the bounded timer so successful tests do not wait 5 seconds.
-    const terminated = await Promise.race([exit.then(() => true), delay(5000, false, { ref: false })]);
+    const grace = options.requireCleanExit ? 20_000 : 5000;
+    const terminated = await Promise.race([exit.then(() => true), delay(grace, false, { ref: false })]);
     if (!terminated) {
       // Windows does not implement POSIX signal semantics; kill() still
       // terminates the child process there. Unix keeps SIGKILL for a stuck
       // native server so the CI job cannot leak a listener.
       child.kill(process.platform === "win32" ? undefined : "SIGKILL");
       await exit;
+    }
+    if (passed && options.requireCleanExit) {
+      const status = await exit;
+      if (!terminated || status.code !== 0 || status.signal !== null)
+        throw new Error(`Server did not exit gracefully: ${JSON.stringify(status)}`);
     }
   }
 }

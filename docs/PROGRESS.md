@@ -823,3 +823,21 @@ an untested deployment.
 - Swagger UI browser flow and PostgreSQL backup/restore also passed locally.
   Public exposure stays unchanged: the sample edge still allows only health.
   Verify identity provisioning, quota policy and retention jobs on staging.
+
+### Isolated staged rollout and optimized startup
+
+- The old optimized API build could fail at startup with DuplicateService.
+  The service token fix passed the equal-layout identity regression and the
+  actual ReleaseSafe API startup; the Linux ReleaseFast bounded PostgreSQL
+  workload also ran successfully. No performance comparison is implied.
+- On Linux with Zig 0.17.1, Caddy 2.6.2, HTTP/3-capable curl and PostgreSQL
+  17.12 using SCRAM, the isolated release drill passed for two distinct
+  ReleaseSafe artifacts. It checked least-privilege migration, liveness vs
+  readiness, authenticated HTTP/3, overlapping bearer rotation, rollback
+  without restoring the old bearer, and clean SIGTERM.
+- The maintenance-only role purged an expired receipt without opening
+  product data. Backup/restore into a fresh database preserved requests
+  and replay state; restored data also accepted a new write. No drill
+  databases, roles or mounted secrets remained.
+- This is loopback evidence; no target firewall, live systemd host, public
+  hostname, or production database was changed or verified.

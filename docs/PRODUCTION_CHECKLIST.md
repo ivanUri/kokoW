@@ -155,7 +155,8 @@ Trước mỗi production release, tất cả điều kiện sau phải đạt:
 - [ ] Load/performance gate PASS theo SLA đã công bố.
 - [x] Existing API/example smoke PASS.
 - [ ] E2E auth/database/restart/shutdown PASS trên target deployment.
-- [x] Diễn tập chuyển và rollback upstream trong edge smoke cục bộ.
+- [x] Diễn tập riêng với hai binary ReleaseSafe, TLS/HTTP/3, phân quyền DB,
+  xoay bearer, rollback, graceful SIGTERM và restore vào DB mới.
 - [ ] Diễn tập rollback trong môi trường staging với hai release thực tế.
 - [ ] Runbook, migration plan và backup recovery procedure đã được review.
 
