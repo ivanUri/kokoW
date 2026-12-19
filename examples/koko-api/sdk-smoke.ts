@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { executable, withServer } from "../../scripts/loopback.ts";
+import { testIdentities } from "./test-identities.ts";
 import { ItemsServiceClient, KokoWApiError } from "./generated/items.ts";
 
 const connection = process.env.KOKOW_TEST_DATABASE_URL;
@@ -16,6 +17,12 @@ const recovery = process.env.KOKOW_TEST_RECOVERY === "1";
 const databaseUrl = new URL(connection);
 databaseUrl.searchParams.set("application_name", prefix);
 process.env.DATABASE_URL = databaseUrl.toString();
+assert(["127.0.0.1", "localhost", "[::1]"].includes(databaseUrl.hostname));
+assert(/^\/kokow_test(?:_[a-zA-Z0-9_]+)?$/.test(databaseUrl.pathname));
+const identities = testIdentities();
+const env = { ...process.env, KOKOW_ENV: "development", KOKOW_AUTO_MIGRATE: "1",
+  KOKOW_MIGRATE_ONLY: "0", KOKOW_API_IDENTITIES: identities.file, KOKOW_API_IDENTITIES_FILE: undefined };
+const headers = { "content-type": "application/json", authorization: "Bearer " + identities.alice };
 const created = new Set<number>();
 let deletedId: number | undefined;
 async function fails(call: () => Promise<unknown>, status: number, code: string) {
@@ -24,13 +31,24 @@ async function fails(call: () => Promise<unknown>, status: number, code: string)
 }
 
 await withServer(binary, async (request, port) => {
-  const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}` });
+  const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}`, bearerToken: identities.alice });
+  const bob = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}`, bearerToken: identities.bob });
+  const anonymous = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}` });
   try {
+    const denied = await request("GET", "/api/items");
+    assert.equal(denied.status, 401);
+    assert.equal(denied.headers["www-authenticate"], "Bearer");
+    await fails(() => anonymous.listItems(), 401, "unauthorized");
     assert.deepEqual(await client.health(), { status: "ok", database: "ok" });
     const name = prefix + "'; SELECT 1; --";
     const item = await client.createItem({ name });
     created.add(item.id);
     assert.equal(item.name, name);
+    assert.equal((await request("GET", `/api/items/${item.id}`, undefined, headers)).headers["cache-control"], "no-store");
+    assert.ok(!(await bob.listItems()).some(value => value.id === item.id));
+    await fails(() => bob.getItem(String(item.id)), 404, "not_found");
+    await fails(() => bob.updateItem(String(item.id), { name: "cross-owner" }), 404, "not_found");
+    await fails(() => bob.deleteItem(String(item.id)), 404, "not_found");
     assert.ok(Number.isSafeInteger(item.id) && item.id > 0 && item.created_at.length > 0);
     assert.deepEqual(await client.getItem(String(item.id)), item);
     assert.ok((await client.listItems()).some(value => value.id === item.id));
@@ -41,11 +59,11 @@ await withServer(binary, async (request, port) => {
     await fails(() => client.getItem("0"), 400, "invalid_id");
     await fails(() => client.createItem({ name: "" }), 400, "invalid_name");
     await fails(() => client.createItem({ name: "a".repeat(201) }), 400, "invalid_name");
-    const spoof = await request("PATCH", `/api/items/${item.id}`, JSON.stringify({ id: "1", name: "spoof" }), { "content-type": "application/json" });
+    const spoof = await request("PATCH", `/api/items/${item.id}`, JSON.stringify({ id: "1", name: "spoof" }), headers);
     assert.equal(spoof.status, 400);
     assert.equal(JSON.parse(spoof.body).error.code, "invalid_field");
     assert.equal((await client.getItem(String(item.id))).name, updated.name);
-    const malformed = await request("POST", "/api/items", "{", { "content-type": "application/json" });
+    const malformed = await request("POST", "/api/items", "{", headers);
     assert.equal(malformed.status, 400);
     assert.equal(JSON.parse(malformed.body).error.code, "invalid_json");
     const batch = await Promise.allSettled(Array.from({ length: 8 }, async (_, index) => {
@@ -91,13 +109,13 @@ await withServer(binary, async (request, port) => {
     const cleanup = await Promise.allSettled([...created].map(id => client.deleteItem(String(id))));
     assert.ok(cleanup.every(result => result.status === "fulfilled"), "test item cleanup failed");
   }
-}, { cwd: project });
+}, { cwd: project, env });
 // Restart against the same isolated DB to exercise idempotent migrations.
 await withServer(binary, async (_request, port) => {
-  const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}` });
+  const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}`, bearerToken: identities.alice });
   assert.equal((await client.health()).database, "ok");
   assert.ok(!(await client.listItems()).some(item => item.name.startsWith(prefix)));
   assert.ok(deletedId !== undefined);
   await fails(() => client.getItem(String(deletedId)), 404, "not_found");
-}, { cwd: project });
+}, { cwd: project, env });
 console.log("PostgreSQL IDL / generated TypeScript SDK CRUD + concurrent/failure/restart smoke: PASS");

@@ -181,3 +181,24 @@ through the production proxy without an explicit access policy.
 `KOKOW_TEST_DATABASE_URL` (a disposable loopback test database). Install
 Chromium with Playwright first, or point `CHROMIUM_PATH` at an existing
 Chromium binary.
+
+## Authenticated CRUD
+
+`/health` is public; every item route requires a bearer, even on loopback.
+Set `KOKOW_API_IDENTITIES_FILE` to an owner-readable secret file with lines
+`principal 64-lowercase-hex-random-token expiry-as-Unix-seconds`.
+Use random 32-byte credentials, keep them out of Git and logs, and expire
+them within 30 days. Development fixtures can use `KOKOW_API_IDENTITIES`
+instead; production accepts only the file. Multiple expiring credentials
+can share a principal during rotation. Restart/redeploy to load a new file.
+Without a provisioned credential all CRUD access is denied. Example:
+
+```ts
+const client = new ItemsServiceClient({ baseUrl, bearerToken });
+```
+
+A valid identity only sees its own data. Other owners' IDs return the same
+404 as nonexistent IDs. Rows from before the ownership migration are
+preserved and hidden until a trusted operator explicitly assigns ownership.
+Do not expose a pre-authorization rollback revision on the public edge.
+This is operator-provisioned API access, not a public signup or login system.

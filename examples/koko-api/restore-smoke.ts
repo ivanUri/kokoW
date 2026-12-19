@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { executable, withServer } from "../../scripts/loopback.ts";
+import { testIdentities } from "./test-identities.ts";
 import { ItemsServiceClient } from "./generated/items.ts";
 
 const config = process.env.KOKOW_TEST_DATABASE_URL;
@@ -25,6 +26,8 @@ const binary = executable(project, "koko-api");
 const temporary = mkdtempSync(join(tmpdir(), "kokow-restore-"));
 const backup = join(temporary, "backup.dump");
 const secretPath = join(temporary, "connection");
+const identityPath = join(temporary, "identities");
+const identities = testIdentities();
 const nonce = "restore-" + randomUUID();
 const pgEnv = {
   ...process.env,
@@ -52,16 +55,18 @@ let created = false;
 let sourceId: number | undefined;
 try {
   writeFileSync(secretPath, source.toString() + "\n", { mode: 0o600 });
+  writeFileSync(identityPath, identities.file, { mode: 0o600 });
+  const serverEnv = { ...process.env, KOKOW_API_IDENTITIES: undefined, KOKOW_API_IDENTITIES_FILE: identityPath };
   // Run the explicit release migration twice, without opening a listener.
   for (let i = 0; i < 2; i++) execFileSync(binary, [], { env: { ...process.env, KOKOW_MIGRATE_ONLY: "1" }, timeout: 30000 });
   await withServer(binary, async (request, port) => {
     assert.equal((await request("GET", "/bench/json")).status, 404);
-    const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}` });
+    const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}`, bearerToken: identities.alice });
     const row = await client.createItem({ name: nonce });
     sourceId = row.id;
     pg("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "--file", backup]);
     assert.deepEqual(await client.getItem(String(row.id)), row);
-  });
+  }, { env: serverEnv });
   pg("createdb", [restoreName]);
   created = true;
   writeFileSync(secretPath, restore.toString() + "\n", { mode: 0o600 });
@@ -69,11 +74,11 @@ try {
     const response = await request("GET", "/health");
     assert.equal(response.status, 503, "readiness must fail before schema creation");
     assert.match(response.body, /database_unavailable/);
-  }, { readyStatus: 503 });
+  }, { readyStatus: 503, env: serverEnv });
   assert.equal(pg("psql", ["-XAt", "-c", "SELECT to_regclass('kokow_items') IS NULL"], restoreName).trim(), "t");
   pg("pg_restore", ["--exit-on-error", "--no-owner", "--no-acl", "--dbname", restoreName, backup]);
   await withServer(binary, async (_, port) => {
-    const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}` });
+    const client = new ItemsServiceClient({ baseUrl: `http://127.0.0.1:${port}`, bearerToken: identities.alice });
     assert.deepEqual(await client.health(), { status: "ok", database: "ok" });
     const restored = await client.getItem(String(sourceId));
     assert.equal(restored.name, nonce);
@@ -82,7 +87,7 @@ try {
     const next = await client.createItem({ name: nonce + "-new" });
     assert.notEqual(next.id, sourceId);
     await client.deleteItem(String(next.id));
-  });
+  }, { env: serverEnv });
   console.log("PASS: pg_dump -> fresh database restore -> generated SDK read/write; production file-secret mode; unmigrated database not ready");
 } finally {
   try {

@@ -220,3 +220,6 @@ joined before the operation releases its socket; see [ADR 0027](adr/0027-windows
 
 The optional OpenAPI explorer lives in `src/web/api_docs.zig`; applications
 provide and mount the assets. See [ADR 0028](adr/0028-optional-openapi-explorer.md).
+
+The PostgreSQL example owns its identity provisioning and record ownership
+policy; see [ADR 0029](adr/0029-postgres-crud-owner-boundary.md).

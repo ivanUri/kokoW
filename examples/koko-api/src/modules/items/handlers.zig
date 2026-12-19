@@ -10,6 +10,10 @@ fn databaseFrom(ctx: *w.Context) !repository.Repository {
     return .{ .database = database };
 }
 
+fn principal(ctx: *w.Context) ![]const u8 {
+    return ctx.principal orelse error.AuthenticationRequired;
+}
+
 fn parseId(id: []const u8) !i64 {
     const value = std.fmt.parseInt(i64, id, 10) catch return error.InvalidId;
     if (value <= 0 or value > 9007199254740991) return error.InvalidId;
@@ -23,14 +27,15 @@ fn validateName(name: []const u8) !void {
 
 pub fn health(ctx: *w.Context, _: contract.EmptyInput) !contract.HealthOutput {
     const items = try databaseFrom(ctx);
-    var result = items.database.queryWithOptions(repository.acquireOptions(ctx, 1000), ctx.allocator, .{ .sql = "SELECT id, name, created_at FROM kokow_items LIMIT 0" }) catch return error.DatabaseUnavailable;
+    var result = items.database.queryWithOptions(repository.acquireOptions(ctx, 1000), ctx.allocator, .{ .sql = "SELECT id, name, created_at, owner_id FROM kokow_items LIMIT 0" }) catch return error.DatabaseUnavailable;
     defer result.deinit();
     return .{ .status = "ok", .database = "ok" };
 }
 
 pub fn list(ctx: *w.Context, _: contract.EmptyInput) !contract.ItemList {
+    const owner = try principal(ctx);
     const items = try databaseFrom(ctx);
-    var result = items.list(ctx) catch return error.DatabaseQueryFailed;
+    var result = items.list(ctx, owner) catch return error.DatabaseQueryFailed;
     defer result.deinit();
     var values: std.ArrayList(contract.Item) = .empty;
     errdefer values.deinit(ctx.allocator);
@@ -40,16 +45,18 @@ pub fn list(ctx: *w.Context, _: contract.EmptyInput) !contract.ItemList {
 
 pub fn get(ctx: *w.Context, input: contract.ItemId) !contract.Item {
     const id = try parseId(input.id);
+    const owner = try principal(ctx);
     const items = try databaseFrom(ctx);
-    var result = items.get(ctx, id) catch return error.DatabaseQueryFailed;
+    var result = items.get(ctx, owner, id) catch return error.DatabaseQueryFailed;
     defer result.deinit();
     return model.fromRow(ctx.allocator, result.row(0) orelse return error.ItemNotFound);
 }
 
 pub fn create(ctx: *w.Context, input: contract.CreateItemInput) !contract.Item {
     try validateName(input.name);
+    const owner = try principal(ctx);
     const items = try databaseFrom(ctx);
-    var result = items.create(ctx, input.name) catch return error.DatabaseQueryFailed;
+    var result = items.create(ctx, owner, input.name) catch return error.DatabaseQueryFailed;
     defer result.deinit();
     return model.fromRow(ctx.allocator, result.row(0) orelse return error.InvalidDatabaseRow);
 }
@@ -57,16 +64,18 @@ pub fn create(ctx: *w.Context, input: contract.CreateItemInput) !contract.Item {
 pub fn update(ctx: *w.Context, input: contract.UpdateItemInput) !contract.Item {
     const id = try parseId(input.id);
     try validateName(input.name);
+    const owner = try principal(ctx);
     const items = try databaseFrom(ctx);
-    var result = items.update(ctx, id, input.name) catch return error.DatabaseQueryFailed;
+    var result = items.update(ctx, owner, id, input.name) catch return error.DatabaseQueryFailed;
     defer result.deinit();
     return model.fromRow(ctx.allocator, result.row(0) orelse return error.ItemNotFound);
 }
 
 pub fn delete(ctx: *w.Context, input: contract.ItemId) !contract.EmptyOutput {
     const id = try parseId(input.id);
+    const owner = try principal(ctx);
     const items = try databaseFrom(ctx);
-    const result = items.delete(ctx, id) catch return error.DatabaseQueryFailed;
+    const result = items.delete(ctx, owner, id) catch return error.DatabaseQueryFailed;
     if (result.affected_rows == 0) return error.ItemNotFound;
     return .{};
 }

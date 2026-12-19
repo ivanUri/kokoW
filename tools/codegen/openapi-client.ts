@@ -17,6 +17,7 @@ type Operation = {
   additional_error_statuses?: string[];
   path_params?: string[];
   query_params?: string[];
+  bearer_auth?: boolean;
 };
 type Mapping = { mapping_version: number; idl: { interface: string }; operations: Operation[] };
 type Schema = { type: "object"; properties: Record<string, Record<string, unknown>>; required?: string[]; additionalProperties: false } | { type: "array"; items: { $ref: string } };
@@ -46,6 +47,7 @@ function readMapping(path: string): Mapping {
     routes.add(route);
     if (!statusCodes[operation.success_status] || statusCodes[operation.success_status] >= 300 ||
         !statusCodes[operation.error_status] || statusCodes[operation.error_status] < 400) fail(`unsupported status for ${operation.operation_id}`);
+    if (operation.bearer_auth !== undefined && typeof operation.bearer_auth !== "boolean") fail("bearer_auth must be boolean");
     if (operation.additional_error_statuses !== undefined && !Array.isArray(operation.additional_error_statuses))
       fail("additional_error_statuses must be an array");
     for (const status of operation.additional_error_statuses ?? [])
@@ -118,6 +120,7 @@ function openapi(mapping: Mapping): string {
     const entry = paths[path] ??= Object.create(null);
     entry[operation.method.toLowerCase()] = {
         operationId: operation.operation_id,
+        ...(operation.bearer_auth ? { security: [{ bearerAuth: [] }] } : {}),
         ...(parameters.length === 0 ? {} : { parameters }),
         ...(hasBody ? { requestBody: { required: operation.request_fields.some(field => field.required), content: { "application/json": { schema: { $ref: `#/components/schemas/${operation.request_type}` } } } } } : {}),
         responses: {
@@ -130,7 +133,7 @@ function openapi(mapping: Mapping): string {
     openapi: "3.1.0",
     info: { title: `${mapping.idl.interface} API`, version: `mapping-${mapping.mapping_version}` },
     paths,
-    components: { schemas: { ...schemas(mapping), ErrorEnvelope: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string" }, message: { type: "string" } }, required: ["code", "message"], additionalProperties: false } }, required: ["error"], additionalProperties: false } } },
+    components: { ...(mapping.operations.some(operation => operation.bearer_auth) ? { securitySchemes: { bearerAuth: { type: "http", scheme: "bearer" } } } : {}), schemas: { ...schemas(mapping), ErrorEnvelope: { type: "object", properties: { error: { type: "object", properties: { code: { type: "string" }, message: { type: "string" } }, required: ["code", "message"], additionalProperties: false } }, required: ["error"], additionalProperties: false } } },
   }, null, 2) + "\n";
 }
 
@@ -152,6 +155,7 @@ function client(mapping: Mapping): string {
     else types.set(operation.response_type, operation.response_fields);
   }
   const declarations = [...types.entries()].map(([name, fields]) => `export interface ${name} {\n${tsFields(fields)}\n}`).concat([...arrayTypes.entries()].map(([name, item]) => `export type ${name} = ${item}[];`)).join("\n\n");
+  const usesBearer = mapping.operations.some(operation => operation.bearer_auth);
   const methods = mapping.operations.map(operation => {
     const pathParams = operation.path_params ?? [];
     const queryParams = operation.query_params ?? [];
@@ -170,9 +174,10 @@ function client(mapping: Mapping): string {
     }).join(' + "/" + ');
     const query = queryParams.length === 0 ? "" : ` + (() => { const params = new URLSearchParams(); ${queryParams.map(name => `if (query.${name} !== undefined) params.set("${name}", query.${name});`).join(" ")} const encoded = params.toString(); return encoded ? "?" + encoded : ""; })()`;
     const pathExpression = `(${pathExpressionBase})${query}`;
-    const input = hasBody ? ", input" : "";
+    const input = hasBody ? ", input" : operation.bearer_auth ? ", undefined" : "";
+    const auth = operation.bearer_auth ? ", true" : "";
     return `  async ${operation.operation_id}(${argumentsList}): Promise<${returnType}> {
-    return this.request<${returnType}>(${pathExpression}, "${operation.method}"${input});
+    return this.request<${returnType}>(${pathExpression}, "${operation.method}"${input}${auth});
   }`;
   }).join("\n\n");
   const className = `${mapping.idl.interface}Client`;
@@ -195,28 +200,33 @@ export class KokoWApiError extends Error {
 
 export interface ${className}Options {
   baseUrl: string;
-  fetch?: typeof fetch;
+  fetch?: typeof fetch;${usesBearer ? "\n  bearerToken?: string | (() => string);" : ""}
 }
 
 export class ${className} {
   private readonly baseUrl: string;
-  private readonly fetchImpl: typeof fetch;
+  private readonly fetchImpl: typeof fetch;${usesBearer ? "\n  private readonly bearerToken: " + className + "Options[\"bearerToken\"];" : ""}
 
   constructor(options: ${className}Options) {
     this.baseUrl = options.baseUrl.replace(/\\/$/, "");
-    this.fetchImpl = options.fetch ?? globalThis.fetch;
+    this.fetchImpl = options.fetch ?? globalThis.fetch;${usesBearer ? "\n    this.bearerToken = options.bearerToken;" : ""}
     if (!this.fetchImpl) throw new Error("A fetch implementation is required");
   }
 
 ${methods}
 
-  private async request<T>(path: string, method: string, input?: unknown): Promise<T> {
+  private async request<T>(path: string, method: string, input?: unknown${usesBearer ? ", authenticated = false" : ""}): Promise<T> {
     const init: RequestInit = {
       method,
       headers: { "content-type": "application/json" },
     };
     if (input !== undefined) init.body = JSON.stringify(input);
-    const response = await this.fetchImpl(this.baseUrl + path, init);
+${usesBearer ? `    if (authenticated) {
+      const token = typeof this.bearerToken === "function" ? this.bearerToken() : this.bearerToken;
+      if (token) init.headers = { ...init.headers, authorization: "Bearer " + token };
+      init.redirect = "error";
+    }
+` : ""}    const response = await this.fetchImpl(this.baseUrl + path, init);
     if (!response.ok) {
       let body: StructuredError = { error: { code: "http_error", message: "HTTP " + response.status } };
       if (method !== "HEAD") {

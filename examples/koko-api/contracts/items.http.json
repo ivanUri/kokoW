@@ -48,9 +48,11 @@
       "response_fields": [],
       "additional_error_statuses": [
         "internal_server_error",
-        "service_unavailable"
+        "service_unavailable",
+        "unauthorized"
       ],
-      "response_items_type": "Item"
+      "response_items_type": "Item",
+      "bearer_auth": true
     },
     {
       "operation_id": "createItem",
@@ -89,8 +91,10 @@
       ],
       "additional_error_statuses": [
         "internal_server_error",
-        "service_unavailable"
-      ]
+        "service_unavailable",
+        "unauthorized"
+      ],
+      "bearer_auth": true
     },
     {
       "operation_id": "getItem",
@@ -124,14 +128,16 @@
       "additional_error_statuses": [
         "internal_server_error",
         "service_unavailable",
-        "not_found"
+        "not_found",
+        "unauthorized"
       ],
       "path_params": [
         "id"
       ],
       "native_input_fields": {
         "id": "id"
-      }
+      },
+      "bearer_auth": true
     },
     {
       "operation_id": "updateItem",
@@ -171,14 +177,16 @@
       "additional_error_statuses": [
         "internal_server_error",
         "service_unavailable",
-        "not_found"
+        "not_found",
+        "unauthorized"
       ],
       "path_params": [
         "id"
       ],
       "native_input_fields": {
         "id": "id"
-      }
+      },
+      "bearer_auth": true
     },
     {
       "operation_id": "deleteItem",
@@ -196,14 +204,16 @@
       "additional_error_statuses": [
         "internal_server_error",
         "service_unavailable",
-        "not_found"
+        "not_found",
+        "unauthorized"
       ],
       "path_params": [
         "id"
       ],
       "native_input_fields": {
         "id": "id"
-      }
+      },
+      "bearer_auth": true
     }
   ]
 }

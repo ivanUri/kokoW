@@ -55,6 +55,11 @@
     "/api/items": {
       "get": {
         "operationId": "listItems",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -67,6 +72,16 @@
             }
           },
           "400": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Request error",
             "content": {
               "application/json": {
@@ -100,6 +115,11 @@
       },
       "post": {
         "operationId": "createItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -122,6 +142,16 @@
             }
           },
           "400": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Request error",
             "content": {
               "application/json": {
@@ -157,6 +187,11 @@
     "/api/items/{id}": {
       "get": {
         "operationId": "getItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -179,6 +214,16 @@
             }
           },
           "400": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Request error",
             "content": {
               "application/json": {
@@ -222,6 +267,11 @@
       },
       "patch": {
         "operationId": "updateItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -254,6 +304,16 @@
             }
           },
           "400": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Request error",
             "content": {
               "application/json": {
@@ -297,6 +357,11 @@
       },
       "delete": {
         "operationId": "deleteItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -312,6 +377,16 @@
             "description": "Successful response"
           },
           "400": {
+            "description": "Request error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Request error",
             "content": {
               "application/json": {
@@ -356,6 +431,12 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
     "schemas": {
       "EmptyInput": {
         "type": "object",

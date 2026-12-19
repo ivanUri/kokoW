@@ -10,7 +10,9 @@ Group=kokow
 Environment=KOKOW_ENV=production
 Environment=KOKOW_AUTO_MIGRATE=0
 Environment="DATABASE_URL_FILE=%d/database-url"
+Environment="KOKOW_API_IDENTITIES_FILE=%d/api-identities"
 LoadCredential=database-url:/etc/kokow/runtime-database-url
+LoadCredential=api-identities:/etc/kokow/api-identities
 ExecStart=/opt/kokow/current/koko-api
 Restart=on-failure
 RestartSec=2s

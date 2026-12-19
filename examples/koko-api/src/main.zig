@@ -5,6 +5,7 @@ const app = @import("app.zig");
 const config = @import("config.zig");
 const options = @import("api_build_options");
 const migrations = @import("database/migrations.zig");
+const identities = @import("security/identities.zig");
 
 pub fn main(init: std.process.Init) !void {
     var environment = try w.env.Environment.loadProcess(init.gpa, init.minimal.environ);
@@ -26,7 +27,15 @@ pub fn main(init: std.process.Init) !void {
     defer postgres_client.deinit();
     var database = try w.database.Database.init(init.gpa, postgres_client.driver(), 1, 8);
     defer database.deinit() catch unreachable;
-    var runtime = try app.build(init.gpa, &database, !production, api_docs);
+    var entries: [identities.capacity]w.security.credentials.Entry = undefined;
+    var identities_store = try w.security.credentials.Store.init(&entries);
+    if (migration_mode != .migrate_only) try identities.load(&identities_store, &environment, init.io, init.gpa, production);
+    var policy: w.security.credentials.Policy = .{
+        .store = &identities_store,
+        .now_ms = identities.wallNow,
+        .kind = .bearer,
+    };
+    var runtime = try app.build(init.gpa, &database, &policy, !production, api_docs);
     defer runtime.deinit() catch unreachable;
 
     try runtime.start();
@@ -43,6 +52,7 @@ pub fn main(init: std.process.Init) !void {
 
 test {
     _ = config;
+    _ = identities;
     _ = migrations;
     _ = postgres;
     _ = @import("modules/items/model.zig");

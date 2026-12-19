@@ -76,11 +76,24 @@ pub const Store = struct {
     /// TTL is bounded by u64 arithmetic. Caller supplies a monotonic clock
     /// consistent with policy.now_ms; credentials deliberately do not survive restart.
     pub fn issue(self: *Store, io: std.Io, kind: Kind, principal: []const u8, now_ms: u64, ttl_ms: u64) !Issued {
+        const token = try generate(io);
+        const csrf = if (kind == .session) try generate(io) else null;
+        const expires = try self.insert(kind, token, csrf, principal, now_ms, ttl_ms);
+        return .{ .token = token, .csrf = csrf, .expires_ms = expires };
+    }
+
+    /// Provision a pre-issued random bearer from a trusted secret store.
+    /// The caller retains the input; only its digest stays in this store.
+    /// Use the same clock as the Policy and never pass passwords as bearers.
+    pub fn registerBearer(self: *Store, raw: []const u8, principal: []const u8, now_ms: u64, ttl_ms: u64) !void {
+        const token = tokenFrom(raw) orelse return error.InvalidCredential;
+        _ = try self.insert(.bearer, token, null, principal, now_ms, ttl_ms);
+    }
+
+    fn insert(self: *Store, kind: Kind, token: Token, csrf: ?Token, principal: []const u8, now_ms: u64, ttl_ms: u64) !u64 {
         if (principal.len == 0 or principal.len > max_principal_bytes) return error.InvalidPrincipal;
         if (ttl_ms == 0) return error.InvalidLifetime;
         const expires = std.math.add(u64, now_ms, ttl_ms) catch return error.InvalidLifetime;
-        const token = try generate(io);
-        const csrf = if (kind == .session) try generate(io) else null;
         const hashed = digest(token);
         self.lock();
         defer self.mutex.unlock();
@@ -92,7 +105,7 @@ pub const Store = struct {
         const entry = slot orelse return error.CapacityExhausted;
         entry.* = .{ .used = true, .kind = kind, .digest = hashed, .csrf_digest = if (csrf) |t| digest(t) else @splat(0), .principal_len = principal.len, .expires_ms = expires };
         @memcpy(entry.principal[0..principal.len], principal);
-        return .{ .token = token, .csrf = csrf, .expires_ms = expires };
+        return expires;
     }
 
     /// Revocation prevents subsequent requests; it cannot roll back an
@@ -264,4 +277,16 @@ test "cookie is host only with secure flags and bounded token syntax" {
     defer std.testing.allocator.free(cookie);
     try std.testing.expect(std.mem.endsWith(u8, cookie, "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=60"));
     try std.testing.expectError(error.InvalidCredential, sessionCookie(std.testing.allocator, @splat('\r'), 60));
+}
+
+test "pre-issued bearer uses the common verifier, duplicate checks and expiry" {
+    var entries: [2]Entry = undefined;
+    var store = try Store.init(&entries);
+    const token: Token = @splat('a');
+    try std.testing.expectError(error.InvalidCredential, store.registerBearer("short", "alice", 10, 100));
+    try store.registerBearer(&token, "alice", 10, 100);
+    try std.testing.expectError(error.TokenCollision, store.registerBearer(&token, "bob", 10, 100));
+    try std.testing.expect(store.verify(.bearer, token, 109, false, null) == .authenticated);
+    try std.testing.expect(store.verify(.bearer, token, 110, false, null) == .invalid);
+    try std.testing.expect(store.verify(.session, token, 109, false, null) == .invalid);
 }

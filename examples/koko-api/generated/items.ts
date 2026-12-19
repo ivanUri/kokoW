@@ -49,15 +49,18 @@ export class KokoWApiError extends Error {
 export interface ItemsServiceClientOptions {
   baseUrl: string;
   fetch?: typeof fetch;
+  bearerToken?: string | (() => string);
 }
 
 export class ItemsServiceClient {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly bearerToken: ItemsServiceClientOptions["bearerToken"];
 
   constructor(options: ItemsServiceClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
     this.fetchImpl = options.fetch ?? globalThis.fetch;
+    this.bearerToken = options.bearerToken;
     if (!this.fetchImpl) throw new Error("A fetch implementation is required");
   }
 
@@ -66,31 +69,36 @@ export class ItemsServiceClient {
   }
 
   async listItems(): Promise<ItemList> {
-    return this.request<ItemList>(("" + "/" + "api" + "/" + "items"), "GET");
+    return this.request<ItemList>(("" + "/" + "api" + "/" + "items"), "GET", undefined, true);
   }
 
   async createItem(input: CreateItemInput): Promise<Item> {
-    return this.request<Item>(("" + "/" + "api" + "/" + "items"), "POST", input);
+    return this.request<Item>(("" + "/" + "api" + "/" + "items"), "POST", input, true);
   }
 
   async getItem(id: string): Promise<Item> {
-    return this.request<Item>(("" + "/" + "api" + "/" + "items" + "/" + encodeURIComponent(id)), "GET");
+    return this.request<Item>(("" + "/" + "api" + "/" + "items" + "/" + encodeURIComponent(id)), "GET", undefined, true);
   }
 
   async updateItem(id: string, input: UpdateItemInput): Promise<Item> {
-    return this.request<Item>(("" + "/" + "api" + "/" + "items" + "/" + encodeURIComponent(id)), "PATCH", input);
+    return this.request<Item>(("" + "/" + "api" + "/" + "items" + "/" + encodeURIComponent(id)), "PATCH", input, true);
   }
 
   async deleteItem(id: string): Promise<void> {
-    return this.request<void>(("" + "/" + "api" + "/" + "items" + "/" + encodeURIComponent(id)), "DELETE");
+    return this.request<void>(("" + "/" + "api" + "/" + "items" + "/" + encodeURIComponent(id)), "DELETE", undefined, true);
   }
 
-  private async request<T>(path: string, method: string, input?: unknown): Promise<T> {
+  private async request<T>(path: string, method: string, input?: unknown, authenticated = false): Promise<T> {
     const init: RequestInit = {
       method,
       headers: { "content-type": "application/json" },
     };
     if (input !== undefined) init.body = JSON.stringify(input);
+    if (authenticated) {
+      const token = typeof this.bearerToken === "function" ? this.bearerToken() : this.bearerToken;
+      if (token) init.headers = { ...init.headers, authorization: "Bearer " + token };
+      init.redirect = "error";
+    }
     const response = await this.fetchImpl(this.baseUrl + path, init);
     if (!response.ok) {
       let body: StructuredError = { error: { code: "http_error", message: "HTTP " + response.status } };
