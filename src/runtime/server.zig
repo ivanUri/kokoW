@@ -5,6 +5,7 @@
 //! owns an application/router. The dispatcher context is borrowed for the
 //! server lifetime and its owner must outlive `serve` and all queued tasks.
 const std = @import("std");
+const builtin = @import("builtin");
 const http = @import("../http/root.zig");
 const core_config = @import("../core/config.zig");
 const cancellation = @import("cancellation.zig");
@@ -80,28 +81,44 @@ pub const ShutdownController = struct {
     pub fn boundAddress(self: *ShutdownController) ?std.Io.net.IpAddress {
         self.gate.lockUncancelable(self.io);
         defer self.gate.unlock(self.io);
-        if (self.listener_interrupted) return null;
+        if (self.isRequested()) return null;
         return if (self.listener) |listener| listener.socket.address else null;
     }
 
     fn attach(self: *ShutdownController, listener: *std.Io.net.Server) void {
         self.gate.lockUncancelable(self.io);
         self.listener = listener;
-        const requested = self.requested.load(.acquire);
-        if (requested) self.interrupt(listener);
         self.gate.unlock(self.io);
     }
 
     fn interrupt(self: *ShutdownController, listener: *std.Io.net.Server) void {
         if (self.listener_interrupted) return;
+        if (builtin.os.tag == .windows) {
+            // Zig 0.17.1 cannot shut down a listening AFD socket. Closing it
+            // concurrently can panic in accept. Wake accept with a local peer
+            // instead; the owner drops it before dispatch and closes the listener.
+            const endpoint = wakeEndpoint(listener.socket.address);
+            const peer = endpoint.connect(self.io, .{ .mode = .stream }) catch |err| {
+                std.log.warn("could not wake Windows listener: {s}", .{@errorName(err)});
+                return;
+            };
+            peer.close(self.io);
+            self.listener_interrupted = true;
+            return;
+        }
         self.listener_interrupted = true;
         // POSIX shutdown wakes accept without prematurely releasing the FD.
-        // Where the backend cannot shut down listening sockets, close wakes
-        // accept (notably Windows).
         const stream = std.Io.net.Stream{ .socket = listener.socket };
         stream.shutdown(self.io, .both) catch {
             listener.socket.close(self.io);
             self.listener_closed = true;
+        };
+    }
+
+    fn wakeEndpoint(address: std.Io.net.IpAddress) std.Io.net.IpAddress {
+        return switch (address) {
+            .ip4 => |ip| if (std.mem.allEqual(u8, &ip.bytes, 0)) .{ .ip4 = .loopback(ip.port) } else address,
+            .ip6 => |ip| if (std.mem.allEqual(u8, &ip.bytes, 0)) .{ .ip6 = .loopback(ip.port) } else address,
         };
     }
 
@@ -618,6 +635,11 @@ pub fn serve(
     return serveWithShutdown(io, allocator, address, dispatcher, options, null);
 }
 
+fn releaseListener(io: std.Io, listener: *std.Io.net.Server, shutdown: ?*ShutdownController) void {
+    const already_closed = if (shutdown) |controller| controller.detach(listener) else false;
+    if (!already_closed) listener.deinit(io);
+}
+
 /// Serves until the connection limit is reached or `shutdown.request()` is
 /// called. Shutdown stops the listener, rejects new accepts, drains accepted
 /// tasks and joins workers before returning. On drain timeout queued connections
@@ -637,10 +659,9 @@ pub fn serveWithShutdown(
         if (options.health) |state| state.markFailed();
         return err;
     };
-    var locally_closed = false;
+    var listener_released = false;
     defer {
-        const listener_closed = if (shutdown) |controller| controller.detach(&listener) else locally_closed;
-        if (!listener_closed) listener.deinit(io);
+        if (!listener_released) releaseListener(io, &listener, shutdown);
         if (options.health) |state| state.markStopped();
     }
     if (shutdown) |controller| controller.attach(&listener);
@@ -655,12 +676,9 @@ pub fn serveWithShutdown(
     if (options.health) |state| state.markReady();
     defer {
         if (options.health) |state| state.markDraining();
-        if (shutdown) |controller| {
-            controller.request();
-        } else {
-            listener.socket.close(io);
-            locally_closed = true;
-        }
+        if (shutdown) |controller| controller.requested.store(true, .release);
+        releaseListener(io, &listener, shutdown);
+        listener_released = true;
         drain_control.drain(&pool, options.shutdown_timeout_ms);
     }
 
@@ -754,7 +772,7 @@ const ShutdownServeTest = struct {
 };
 
 fn runShutdownServeTest(context: *ShutdownServeTest) void {
-    const address = std.Io.net.IpAddress{ .ip4 = .loopback(0) };
+    const address = std.Io.net.IpAddress{ .ip4 = .unspecified(0) };
     serveWithShutdown(
         context.io,
         context.allocator,
@@ -781,9 +799,17 @@ test "shutdown controller wakes accept and drains the pool" {
         .health = &health_state,
     };
     const thread = try std.Thread.spawn(.{}, runShutdownServeTest, .{&state});
+    defer {
+        controller.request();
+        thread.join();
+    }
+    for (0..1000) |_| {
+        if (health_state.snapshot().status == .ready) break;
+        try std.Io.sleep(std.testing.io, .fromMilliseconds(2), .awake);
+    }
+    try std.testing.expectEqual(health.Status.ready, health_state.snapshot().status);
     controller.request();
-    state.done.waitUncancelable(std.testing.io);
-    thread.join();
+    try state.done.waitTimeout(std.testing.io, connection.timeoutFromMilliseconds(3000));
     try std.testing.expect(state.result == null);
     try std.testing.expectEqual(health.Status.stopped, health_state.snapshot().status);
 }
