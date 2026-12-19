@@ -14,7 +14,7 @@ pub const Scope = enum {
 };
 
 pub const Entry = struct {
-    type_id: *const fn () void,
+    type_id: *const anyopaque,
     type_name: []const u8,
     scope: Scope,
     ptr: *anyopaque,
@@ -22,14 +22,14 @@ pub const Entry = struct {
 
 fn TypeToken(comptime T: type) type {
     return struct {
-        fn id() void {
-            _ = T;
-        }
+        // Address of mutable, type-specific storage is an identity token.
+        // Empty functions can be merged by the optimizer in release builds.
+        var marker: ?*T = null;
     };
 }
 
-fn typeId(comptime T: type) *const fn () void {
-    return &TypeToken(T).id;
+fn typeId(comptime T: type) *const anyopaque {
+    return @ptrCast(&TypeToken(T).marker);
 }
 
 pub const Registry = struct {
@@ -100,4 +100,21 @@ test "typed registry uses type identity, rejects duplicate values and freezes" {
     try std.testing.expectError(error.UnsupportedServiceScope, registry.provideScoped(u64, undefined, .request));
     registry.freeze();
     try std.testing.expectError(error.RegistryFrozen, registry.provide(u64, undefined));
+}
+
+test "typed registry distinguishes equal-layout services in optimized builds" {
+    const First = struct { value: u32 };
+    const Second = struct { value: u32 };
+    var one: First = .{ .value = 7 };
+    var two: Second = .{ .value = 7 };
+    var number: u32 = 7;
+    var registry = Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.provide(First, &one);
+    try registry.provide(Second, &two);
+    try registry.provide(u32, &number);
+    try std.testing.expectEqual(@as(?*First, &one), registry.resolve(First));
+    try std.testing.expectEqual(@as(?*Second, &two), registry.resolve(Second));
+    try std.testing.expectEqual(@as(?*u32, &number), registry.resolve(u32));
+    try std.testing.expectError(error.DuplicateService, registry.provide(First, &one));
 }

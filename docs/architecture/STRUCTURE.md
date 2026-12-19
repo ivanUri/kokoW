@@ -226,3 +226,6 @@ policy; see [ADR 0029](adr/0029-postgres-crud-owner-boundary.md).
 
 The PostgreSQL example also owns durable create receipts and authenticated
 write admission; see [ADR 0030](adr/0030-item-create-replay-and-write-admission.md).
+
+Typed services use distinct per-type storage identities in optimized builds;
+see [ADR 0031](adr/0031-service-token-identity.md).

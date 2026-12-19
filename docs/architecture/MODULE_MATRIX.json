@@ -126,7 +126,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Registry ownership and lookup semantics are explicit", "Service contracts do not import HTTP runtime"],
-      "actual_evidence": ["src/services/registry.zig", "src/services/services.zig"],
+      "actual_evidence": ["src/services/registry.zig", "docs/architecture/adr/0031-service-token-identity.md", "src/services/services.zig"],
       "blockers": []
     },
     {
