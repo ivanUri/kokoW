@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 export type Reply = { status: number; headers: IncomingHttpHeaders; body: string };
 export type Call = (method: string, path: string, body?: string, headers?: OutgoingHttpHeaders) => Promise<Reply>;
-export type ServerOptions = { cwd?: string; quiet?: boolean; readyStatus?: number };
+export type ServerOptions = { cwd?: string; quiet?: boolean; readyStatus?: number; env?: NodeJS.ProcessEnv };
 
 export function executable(project: string, name: string): string {
   return join(project, "zig-out", "bin", name + (process.platform === "win32" ? ".exe" : ""));
@@ -61,6 +61,7 @@ export async function withServer<T>(binary: string, run: (request: Call, port: n
   const child = spawn(binary, [String(port)], {
     stdio: options.quiet ? "ignore" : ["ignore", "ignore", "pipe"],
     cwd: options.cwd,
+    env: options.env,
   });
   let stderr = "";
   child.stderr?.setEncoding("utf8").on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8192); });

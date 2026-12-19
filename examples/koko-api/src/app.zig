@@ -2,8 +2,9 @@ const std = @import("std");
 const w = @import("kokow");
 const bench = @import("modules/bench/module.zig");
 const items = @import("modules/items/module.zig");
+const options = @import("api_build_options");
 
-pub fn build(allocator: std.mem.Allocator, database: *w.database.Database, development: bool) !w.Runtime {
+pub fn build(allocator: std.mem.Allocator, database: *w.database.Database, development: bool, api_docs: bool) !w.Runtime {
     var builder = try w.ApplicationBuilder.init(allocator, .{
         .max_body_bytes = 4096,
         .max_workers = 8,
@@ -16,6 +17,18 @@ pub fn build(allocator: std.mem.Allocator, database: *w.database.Database, devel
     try database.install(&builder);
     if (development) try bench.register(&builder);
     try items.register(&builder);
+    if (options.with_api_docs and api_docs) {
+        const handler = w.web.api_docs.handler(.{
+            .openapi = @embedFile("api-openapi-json"),
+            .javascript = @embedFile("api-swagger-js"),
+            .stylesheet = @embedFile("api-swagger-css"),
+            .attribution = @embedFile("api-swagger-license") ++ "\n\n" ++ @embedFile("api-swagger-notice") ++ "\n\n" ++ @embedFile("api-swagger-bundle-license"),
+            .try_it_out = .read_only,
+        });
+        for (w.web.api_docs.paths) |path|
+            try builder.addRoute(.{ .method = .GET, .pattern = path, .handler = handler });
+    }
+
     const runtime = try builder.build();
     builder.deinit();
     return runtime;

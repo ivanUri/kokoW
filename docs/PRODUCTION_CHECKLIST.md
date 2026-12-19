@@ -13,6 +13,8 @@ khi có implementation và evidence kiểm thử tương ứng.
 - [x] Deadline, cancellation, bounded worker pool và backpressure.
 - [x] Koko IDL typed route, versioned HTTP mapping và field validation.
 - [x] OpenAPI 3.1 và TypeScript client generation có drift check.
+- [x] Swagger UI tùy chọn cho dev/staging; example mặc định không expose
+  `/docs` hoặc `/openapi.json` trong production.
 - [x] Optional WebSocket post-upgrade protocol adapter.
 - [x] Unit, conformance, security-boundary, bounded-fuzz và benchmark baseline.
 
@@ -170,3 +172,19 @@ Trước mỗi production release, tất cả điều kiện sau phải đạt:
 Không đánh dấu toàn bộ backend là production-ready chỉ vì framework gates đã
 PASS; các mục security, data, vận hành và deployment vẫn phải có owner cùng
 evidence riêng.
+
+
+## Khi nào mở public một ứng dụng KokoW?
+
+- **Ứng dụng và dữ liệu:** thiết lập identity, quyền theo tài nguyên/tenant,
+  quota và chính sách duplicate/idempotency cho mutation. Thử cả truy cập
+  bị từ chối; không mở trực tiếp các CRUD của ứng dụng mẫu.
+- **Đúng artifact, đúng môi trường:** CI trên SHA định phát hành phải đạt;
+  staging dùng cùng binary/schema, chạy e2e auth/CRUD, HTTPS hostname và
+  HTTP/3 qua firewall/load balancer thật (nếu công bố hỗ trợ).
+- **Khả năng vận hành:** người trực nhận được cảnh báo lỗi/latency/dependency;
+  có dashboard, quy trình secret rotation, backup ngoài máy và phục hồi,
+  shutdown/rollback dưới supervisor thật. Chốt ngưỡng tải tối thiểu và
+  kiểm tra giới hạn trước launch; tối ưu hiệu năng là công việc riêng.
+
+Một bài test loopback hoặc trang Swagger không thay thế các bước này.

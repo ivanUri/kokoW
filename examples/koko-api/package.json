@@ -1,0 +1,10 @@
+{
+  "name": "kokow-api-docs-tooling",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "swagger-ui-dist": "5.36.0"
+  }
+}

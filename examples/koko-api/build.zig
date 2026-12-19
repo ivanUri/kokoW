@@ -69,6 +69,20 @@ pub fn build(b: *std.Build) !void {
     const openapi = generate_client.addOutputFileArg("items.openapi.json");
     generate_client.addArg("--client");
     const client = generate_client.addOutputFileArg("items.ts");
+    const with_api_docs = b.option(bool, "with-api-docs", "Embed local Swagger UI assets (npm ci --ignore-scripts first)") orelse false;
+    const options = b.addOptions();
+    options.addOption(bool, "with_api_docs", with_api_docs);
+    app.addOptions("api_build_options", options);
+    if (with_api_docs) {
+        app.addAnonymousImport("api-openapi-json", .{ .root_source_file = openapi });
+        const dir = "node_modules/swagger-ui-dist/";
+        app.addAnonymousImport("api-swagger-js", .{ .root_source_file = b.path(dir ++ "swagger-ui-bundle.js") });
+        app.addAnonymousImport("api-swagger-css", .{ .root_source_file = b.path(dir ++ "swagger-ui.css") });
+        app.addAnonymousImport("api-swagger-license", .{ .root_source_file = b.path(dir ++ "LICENSE") });
+        app.addAnonymousImport("api-swagger-notice", .{ .root_source_file = b.path(dir ++ "NOTICE") });
+        app.addAnonymousImport("api-swagger-bundle-license", .{ .root_source_file = b.path(dir ++ "swagger-ui-bundle.js.LICENSE.txt") });
+    }
+
     const publish = b.addUpdateSourceFiles();
     publish.addCopyFileToSource(openapi, "generated/items.openapi.json");
     publish.addCopyFileToSource(client, "generated/items.ts");

@@ -111,3 +111,30 @@ test "production starts without implicit migrations; explicit release mode remai
     try std.testing.expectError(error.InvalidMigrationMode, migrationMode(true, "true", "0"));
     try std.testing.expectError(error.InvalidMigrationMode, migrationMode(true, "0", "yes"));
 }
+
+/// The demo docs are opt-in, non-production and loopback only. A private
+/// staging reverse proxy can supply its own access control on a separate host.
+pub fn apiDocsEnabled(compiled: bool, production: bool, flag: ?[]const u8, address: std.Io.net.IpAddress) !bool {
+    if (production) return false;
+    const enabled = parseFlag(flag orelse "0") catch return error.InvalidApiDocsMode;
+    if (!enabled) return false;
+    if (!compiled) return error.ApiDocsNotBuilt;
+    const loopback = switch (address) {
+        .ip4 => |ip| ip.bytes[0] == 127,
+        .ip6 => |ip| std.mem.eql(u8, &ip.bytes, &std.Io.net.Ip6Address.loopback(0).bytes),
+    };
+    if (!loopback) return error.ApiDocsRequireLoopback;
+    return true;
+}
+
+test "interactive API docs are opt-in, loopback only, and always off in production" {
+    const loopback: std.Io.net.IpAddress = .{ .ip4 = .loopback(0) };
+    const all: std.Io.net.IpAddress = .{ .ip4 = .unspecified(0) };
+    try std.testing.expect(!try apiDocsEnabled(true, false, null, loopback));
+    try std.testing.expect(!try apiDocsEnabled(true, true, "1", loopback));
+    try std.testing.expect(try apiDocsEnabled(true, false, "1", loopback));
+    try std.testing.expect(try apiDocsEnabled(true, false, "1", .{ .ip6 = .loopback(0) }));
+    try std.testing.expectError(error.ApiDocsNotBuilt, apiDocsEnabled(false, false, "1", loopback));
+    try std.testing.expectError(error.ApiDocsRequireLoopback, apiDocsEnabled(true, false, "1", all));
+    try std.testing.expectError(error.InvalidApiDocsMode, apiDocsEnabled(true, false, "yes", loopback));
+}

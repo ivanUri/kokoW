@@ -797,3 +797,15 @@ an untested deployment.
   migration and fresh-database backup/restore passed. Before restore the
   empty database returned HTTP 503 without automatic schema creation.
   Test cleanup left zero fixture rows and zero restore databases.
+
+### Optional OpenAPI explorer
+
+- Linux x86_64, Zig 0.17.1: framework Debug and ReleaseSafe 130/130 each;
+  PostgreSQL example and driver tests 9/9; governance and formatting PASS.
+- PostgreSQL 17.12 and Chromium 156: a real browser loaded the local Swagger
+  UI and sent GET /health to the native server. The served OpenAPI document
+  matched the generated artifact byte-for-byte. The browser made no external
+  requests, POST had no Try it out button, and docs routes returned 404 both
+  by default and with a production opt-in attempt. The test database was
+  left with zero rows. The pinned npm tooling audit reported zero advisories
+  at test time; that is not an application security audit.

@@ -3,6 +3,7 @@ const w = @import("kokow");
 const postgres = @import("postgres");
 const app = @import("app.zig");
 const config = @import("config.zig");
+const options = @import("api_build_options");
 const migrations = @import("database/migrations.zig");
 
 pub fn main(init: std.process.Init) !void {
@@ -19,11 +20,13 @@ pub fn main(init: std.process.Init) !void {
     var settings = try config.Config.load(init, &environment);
     defer settings.deinit();
 
+    const address = try std.Io.net.IpAddress.parse(settings.host, settings.port);
+    const api_docs = try config.apiDocsEnabled(options.with_api_docs, production, environment.get("KOKOW_API_DOCS"), address);
     var postgres_client = try postgres.Postgres.initWithOptions(init.gpa, settings.conninfo, .{ .connect_timeout_seconds = 5, .statement_timeout_ms = 5000, .lock_timeout_ms = 2000 });
     defer postgres_client.deinit();
     var database = try w.database.Database.init(init.gpa, postgres_client.driver(), 1, 8);
     defer database.deinit() catch unreachable;
-    var runtime = try app.build(init.gpa, &database, !production);
+    var runtime = try app.build(init.gpa, &database, !production, api_docs);
     defer runtime.deinit() catch unreachable;
 
     try runtime.start();
@@ -31,7 +34,6 @@ pub fn main(init: std.process.Init) !void {
     if (migration_mode != .serve) _ = try database.migrate(&migrations.all);
     if (migration_mode == .migrate_only) return;
 
-    const address = try std.Io.net.IpAddress.parse(settings.host, settings.port);
     std.log.info("koko-api listening on http://{s}:{d}", .{ settings.host, settings.port });
     var controller = w.server.ShutdownController.init(init.io);
     var bridge = try w.runtime.signals.ProcessSignals.install(&controller);

@@ -152,3 +152,32 @@ explicit release migrations. Its database health check requires the items
 table shape. See [deployment](../../docs/DEPLOYMENT.md) for sample Caddy
 HTTPS/HTTP/3 and systemd units. The sample edge exposes only /health;
 authenticate and authorize the actual product's routes before public use.
+
+## Optional Swagger UI
+
+After setting the application database connection as above, from
+`examples/koko-api` run:
+
+```sh
+npm ci --ignore-scripts
+KOKOW_API_DOCS=1 zig build run -Dwith-api-docs=true
+```
+
+In PowerShell set `$env:KOKOW_API_DOCS = "1"` before the build/run command.
+Open <http://127.0.0.1:8090/docs>. `/openapi.json` is generated during the
+build from the same mapping as the SDK; the browser never fetches a CDN.
+Read operations can be executed from the page; write operations are
+documented but not executable there. The browser restriction is not
+authorization to call the underlying API.
+
+The default binary contains no Swagger UI assets. Even with the optional
+build, the routes are off unless requested, and always absent in the
+example's production mode. The development/staging listener must be on
+loopback; configure access control separately if giving a private staging
+team remote access. Never publish the build's documentation or data endpoints
+through the production proxy without an explicit access policy.
+
+`node api-docs-smoke.ts` runs the optional browser test against
+`KOKOW_TEST_DATABASE_URL` (a disposable loopback test database). Install
+Chromium with Playwright first, or point `CHROMIUM_PATH` at an existing
+Chromium binary.
