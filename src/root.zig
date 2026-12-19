@@ -73,14 +73,116 @@ pub const RequestScope = runtime.transport.RequestScope;
 pub const HealthState = runtime.health.State;
 pub const ObservabilityHooks = observability.events.Hooks;
 pub const Metrics = observability.events.Metrics;
+pub const TestClient = testing.TestClient;
+pub const TestResponse = testing.TestResponse;
 pub const ApplicationBuilder = core.builder.Builder;
 pub const Runtime = core.builder.Runtime;
 pub const Application = core.high_level.Application;
+pub const RouteGroup = core.high_level.RouteGroup;
 pub const ApplicationOptions = core.high_level.Options;
+pub const CorsPolicy = http.CorsPolicy;
 pub const AppConfig = core.config.Config;
 pub const env = core.env;
 pub const Module = core.module.Definition;
 pub const LifecycleHook = core.lifecycle.Hook;
+
+pub const DatabaseSetup = struct {
+    database: *database.Database,
+    migrations: []const database.Migration = &.{},
+    seed: ?*const fn (*database.Database) anyerror!void = null,
+};
+
+/// Installs an application-owned database as a typed service and lifecycle
+/// resource. Migrations and seed run after the pool has connected and before
+/// the runtime is allowed to serve traffic.
+pub fn installDatabase(app: *Application, setup: *DatabaseSetup) !void {
+    try setup.database.install(&app.builder);
+    if (setup.migrations.len != 0 or setup.seed != null) {
+        try app.addLifecycleHook(.{
+            .name = "database.prepare",
+            .context = @ptrCast(setup),
+            .start = startDatabasePreparation,
+        });
+    }
+}
+
+fn startDatabasePreparation(context: *anyopaque) !void {
+    const setup: *DatabaseSetup = @ptrCast(@alignCast(context));
+    if (setup.migrations.len != 0) _ = try setup.database.migrate(setup.migrations);
+    if (setup.seed) |seed| try seed(setup.database);
+}
+
+/// Registers safe liveness/readiness endpoints backed by the same health state
+/// that the native server updates during startup, drain and shutdown.
+pub fn mountHealthProbes(app: *Application, state: *HealthState) !void {
+    try app.withHealthState(state);
+    try app.get("/live", healthLive);
+    try app.get("/ready", healthReady);
+}
+
+/// Registers a bounded Prometheus-compatible metrics response and connects
+/// the same counters to the high-level server runtime.
+pub fn mountMetricsEndpoint(app: *Application, metrics: *Metrics) !void {
+    try app.provide(Metrics, metrics);
+    app.withMetrics(metrics);
+    try app.get("/metrics", metricsHandler);
+}
+
+fn healthLive(ctx: *Context) !Response {
+    const state = ctx.service(HealthState) orelse return Response.text("unavailable").withStatus(.service_unavailable);
+    return runtime.health.liveness(state);
+}
+
+fn healthReady(ctx: *Context) !Response {
+    const state = ctx.service(HealthState) orelse return Response.text("not ready").withStatus(.service_unavailable);
+    return runtime.health.readiness(state);
+}
+
+fn metricsHandler(ctx: *Context) !Response {
+    const metrics = ctx.service(Metrics) orelse return Response.text("metrics unavailable").withStatus(.service_unavailable);
+    const snapshot = metrics.snapshot();
+    const body = try std.fmt.allocPrint(
+        ctx.allocator,
+        "# TYPE kokow_requests_total counter\n" ++
+            "kokow_requests_total {d}\n" ++
+            "# TYPE kokow_responses_total counter\n" ++
+            "kokow_responses_2xx_total {d}\n" ++
+            "kokow_responses_3xx_total {d}\n" ++
+            "kokow_responses_4xx_total {d}\n" ++
+            "kokow_responses_5xx_total {d}\n" ++
+            "# TYPE kokow_request_duration_nanoseconds_total counter\n" ++
+            "kokow_request_duration_nanoseconds_total {d}\n" ++
+            "# TYPE kokow_active_connections gauge\n" ++
+            "kokow_active_connections {d}\n" ++
+            "# TYPE kokow_queued_tasks gauge\n" ++
+            "kokow_queued_tasks {d}\n" ++
+            "# TYPE kokow_queue_rejections_total counter\n" ++
+            "kokow_queue_rejections_total {d}\n" ++
+            "# TYPE kokow_timeouts_total counter\n" ++
+            "kokow_timeouts_total {d}\n",
+        .{
+            snapshot.requests,
+            snapshot.status_2xx,
+            snapshot.status_3xx,
+            snapshot.status_4xx,
+            snapshot.status_5xx,
+            snapshot.total_duration_ns,
+            snapshot.active_connections,
+            snapshot.queued_tasks,
+            snapshot.queue_rejections,
+            snapshot.timeouts,
+        },
+    );
+    return .{ .content_type = "text/plain; version=0.0.4; charset=utf-8", .body = body };
+}
+
+/// Mounts the opt-in OpenAPI explorer through the canonical web asset handler.
+/// This stable-root helper keeps the core module independent from `web` while
+/// exposing a one-call setup for high-level applications.
+pub fn mountApiDocs(app: *Application, comptime options: web.api_docs.Options) !void {
+    const serve = web.api_docs.handler(options);
+    inline for (web.api_docs.paths) |path| try app.get(path, serve);
+}
 
 test {
     _ = http;
@@ -101,4 +203,140 @@ test {
     _ = testing;
     _ = core.builder;
     _ = env;
+}
+
+test "stable root mounts opt-in OpenAPI explorer routes" {
+    var app = try Application.init(std.testing.allocator);
+    defer app.deinit();
+    try mountApiDocs(&app, .{ .openapi = "{}", .javascript = "js", .stylesheet = "css", .attribution = "license" });
+
+    var built = try app.build();
+    defer built.deinit() catch unreachable;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const docs = built.app.handle(arena.allocator(), try http.Request.init(.GET, "/docs", &.{}, ""));
+    try std.testing.expectEqual(http.Status.ok, docs.status);
+    const openapi = built.app.handle(arena.allocator(), try http.Request.init(.GET, "/openapi.json", &.{}, ""));
+    try std.testing.expectEqualStrings("{}", openapi.body);
+    const unknown = built.app.handle(arena.allocator(), try http.Request.init(.GET, "/docs/unknown", &.{}, ""));
+    try std.testing.expectEqual(http.Status.not_found, unknown.status);
+}
+
+test "stable root mounts health probes over the runtime health state" {
+    var state = HealthState{};
+    var app = try Application.init(std.testing.allocator);
+    defer app.deinit();
+    try mountHealthProbes(&app, &state);
+    var built = try app.build();
+    defer built.deinit() catch unreachable;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const live = built.app.handle(arena.allocator(), try Request.init(.GET, "/live", &.{}, ""));
+    const ready = built.app.handle(arena.allocator(), try Request.init(.GET, "/ready", &.{}, ""));
+    try std.testing.expectEqual(Status.ok, live.status);
+    try std.testing.expectEqual(Status.service_unavailable, ready.status);
+    state.markReady();
+    const now_ready = built.app.handle(arena.allocator(), try Request.init(.GET, "/ready", &.{}, ""));
+    try std.testing.expectEqual(Status.ok, now_ready.status);
+}
+
+test "stable root installs database lifecycle, migrations and seed" {
+    const Fake = struct {
+        opens: usize = 0,
+        closes: usize = 0,
+        executes: usize = 0,
+        recorded: usize = 0,
+        seeds: usize = 0,
+
+        fn connect(context: *anyopaque, _: std.mem.Allocator) !*anyopaque {
+            const fake: *@This() = @ptrCast(@alignCast(context));
+            fake.opens += 1;
+            return context;
+        }
+
+        fn close(context: *anyopaque, _: *anyopaque) !void {
+            const fake: *@This() = @ptrCast(@alignCast(context));
+            fake.closes += 1;
+        }
+
+        fn execute(context: *anyopaque, _: *anyopaque, _: database.Query) !database.ExecResult {
+            const fake: *@This() = @ptrCast(@alignCast(context));
+            fake.executes += 1;
+            return .{};
+        }
+
+        fn query(_: *anyopaque, _: *anyopaque, _: database.Query, _: *database.Result) !void {}
+        fn begin(_: *anyopaque, _: *anyopaque) !void {}
+        fn commit(_: *anyopaque, _: *anyopaque) !void {}
+        fn rollback(_: *anyopaque, _: *anyopaque) !void {}
+        fn current(_: *anyopaque, _: *anyopaque) !?u64 {
+            return 0;
+        }
+
+        fn record(context: *anyopaque, _: *anyopaque, _: u64, _: []const u8) !void {
+            const fake: *@This() = @ptrCast(@alignCast(context));
+            fake.recorded += 1;
+        }
+
+        fn seed(db: *database.Database) !void {
+            const fake: *@This() = @ptrCast(@alignCast(db.driver.context));
+            fake.seeds += 1;
+        }
+    };
+
+    var fake = Fake{};
+    const driver = database.Driver{
+        .name = "high-level-test",
+        .context = &fake,
+        .connect = Fake.connect,
+        .close = Fake.close,
+        .execute = Fake.execute,
+        .query = Fake.query,
+        .begin = Fake.begin,
+        .commit = Fake.commit,
+        .rollback = Fake.rollback,
+        .current_migration = Fake.current,
+        .record_migration = Fake.record,
+    };
+    var db = try database.Database.init(std.testing.allocator, driver, 1, 2);
+    defer db.deinit() catch unreachable;
+    var setup = DatabaseSetup{
+        .database = &db,
+        .migrations = &.{.{ .version = 1, .name = "init", .up_sql = "CREATE TABLE test_table (id INT)" }},
+        .seed = Fake.seed,
+    };
+    var app = try Application.init(std.testing.allocator);
+    defer app.deinit();
+    try installDatabase(&app, &setup);
+    var built = try app.build();
+    defer built.deinit() catch unreachable;
+    try built.start();
+    defer built.shutdown() catch unreachable;
+
+    try std.testing.expectEqual(@as(usize, 1), fake.opens);
+    try std.testing.expectEqual(@as(usize, 1), fake.executes);
+    try std.testing.expectEqual(@as(usize, 1), fake.recorded);
+    try std.testing.expectEqual(@as(usize, 1), fake.seeds);
+    try std.testing.expectEqual(@as(?*database.Database, &db), built.services.?.resolve(database.Database));
+}
+
+test "stable root mounts metrics endpoint over canonical counters" {
+    var metrics = Metrics{};
+    metrics.observe(200, 12);
+    metrics.observe(503, 8);
+    var app = try Application.init(std.testing.allocator);
+    defer app.deinit();
+    try mountMetricsEndpoint(&app, &metrics);
+    var built = try app.build();
+    defer built.deinit() catch unreachable;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const response = built.app.handle(arena.allocator(), try Request.init(.GET, "/metrics", &.{}, ""));
+    try std.testing.expectEqual(Status.ok, response.status);
+    try std.testing.expectEqualStrings("text/plain; version=0.0.4; charset=utf-8", response.content_type);
+    try std.testing.expect(std.mem.find(u8, response.body, "kokow_requests_total 2") != null);
+    try std.testing.expect(std.mem.find(u8, response.body, "kokow_responses_5xx_total 1") != null);
 }

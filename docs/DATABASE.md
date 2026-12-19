@@ -58,6 +58,34 @@ non-allocation driver errors to stable operation errors such as
 failures. Driver implementations must copy result data through `Result` so
 network buffers can be reused after the callback returns.
 
+## High-level setup
+
+The stable root can compose the same database engine without exposing the
+builder wiring in an ordinary application. The application owns the database,
+migration slice and optional seed callback; KokoW borrows them until runtime
+shutdown:
+
+```zig
+var app = try kokow.Application.init(allocator);
+var database = try kokow.database.Database.init(allocator, driver, 1, 8);
+defer database.deinit() catch unreachable;
+var setup = kokow.DatabaseSetup{
+    .database = &database,
+    .migrations = migrations,
+    .seed = seed,
+};
+try kokow.installDatabase(&app, &setup);
+
+var health = kokow.HealthState{};
+try kokow.mountHealthProbes(&app, &health);
+var runtime = try app.build();
+```
+
+The database connects first, then ordered migrations and seed run as lifecycle
+hooks. A preparation failure rolls back started resources. `/live` and `/ready`
+are explicit routes backed by the runtime health state; no probe endpoint is
+exposed unless `mountHealthProbes` is called.
+
 Concrete drivers are intentionally a separate integration package. A driver
 must implement `connect`, `close`, `execute` and `query`; transaction and
 migration callbacks are required when those features are advertised.

@@ -207,3 +207,37 @@ see [ADR 0031](adr/0031-service-token-identity.md).
 
 The example owns database role grants and liveness/readiness wiring;
 see [ADR 0032](adr/0032-release-roles-and-probes.md).
+
+The high-level `Application` facade now provides `RouteGroup` registration with
+compile-time prefixes, scoped middleware and named-route helpers. All helpers
+forward to the existing builder and route index; no router, runtime or business
+logic was duplicated. The batch is covered by the high-level facade test for
+group dispatch, middleware composition and `urlFor`.
+See [ADR 0033](adr/0033-high-level-route-groups.md).
+
+The high-level facade also exposes `Application.withCors` and the stable
+`CorsPolicy` type. It validates policy configuration during registration and
+applies the existing `App.withCors` decorator after builder ownership transfer;
+no second CORS implementation was introduced. See ADR-0034.
+
+The testing subsystem now exposes `TestClient`/`TestResponse`, which execute
+the real HTTP/1 adapter in memory and own parsed response bytes explicitly.
+This removes repeated raw-reader/writer setup from application integration
+tests without creating a second dispatcher. See ADR-0035.
+
+The stable root now exposes `mountApiDocs(options)`, which mounts the existing
+compile-time `web.api_docs` handler and its six documented assets without
+making `core` depend on `web` or adding a second documentation/routing
+implementation. The feature is opt-in and therefore disabled by default. See
+ADR-0036.
+
+The stable root now also exposes `installDatabase` and `mountHealthProbes`.
+Database setup remains application-owned but gets canonical typed-service and
+lifecycle registration, ordered migration/seed preparation and explicit
+`/live`/`/ready` routes backed by runtime health state. No second pool or
+health implementation was introduced. See ADR-0037.
+
+The high-level facade now forwards the existing observability hook and metrics
+contracts into `Application.run`; the stable root can explicitly mount a
+bounded Prometheus-compatible `/metrics` endpoint. This adds no second counter
+or exporter implementation. See ADR-0038.

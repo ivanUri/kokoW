@@ -51,6 +51,29 @@ kokoW/
 `src/testing/` is the framework testing support subsystem. `tests/` contains
 repository-level test suites. Neither is a substitute for the other.
 
+The high-level core facade exposes `Application` and `RouteGroup`, while the
+stable root exposes `Application.withCors` and opt-in `mountApiDocs`. A route group
+is only a registration convenience over `routing.Group`; it does not create a
+second router or runtime. Prefixes and scoped middleware are compiled into the
+same immutable route table consumed by `ApplicationBuilder`.
+
+The testing subsystem exposes `TestClient`, an in-memory adapter over the real
+HTTP/1 dispatcher. It is test-only convenience code and does not duplicate
+production routing or transport ownership.
+
+`mountApiDocs` mounts the canonical `web.api_docs` assets and OpenAPI document
+at the documented paths. It is never enabled implicitly, so production
+applications remain docs-free unless they explicitly opt in.
+
+The stable root also exposes `installDatabase` and `mountHealthProbes` for
+high-level applications. They compose the existing database lifecycle/migration
+contract and runtime health state; they do not add a second pool, lifecycle
+engine or probe state machine.
+
+`mountMetricsEndpoint` and `Application.withMetrics` expose the existing
+transport-neutral atomic counters through an explicit bounded `/metrics`
+endpoint. Structured log and trace exporters remain application-owned.
+
 ## Responsibilities and contracts
 
 | Boundary | Owns | Must not own |

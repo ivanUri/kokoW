@@ -43,6 +43,37 @@ Linux and macOS native compile and host smoke verification remain required
 before marking the CLI and facade cross-platform `VERIFIED`; this workspace has
 Windows x64 evidence only.
 
+## High-level route-group and Windows test-gate batch - 2026-12-19
+
+The core facade now exposes compile-time `Application.group` registration with
+scoped middleware, named route helpers for all primary HTTP methods and runtime
+URL generation coverage. The Windows socket suite also avoids claiming positive
+timed network I/O that Zig 0.17.1's AFD backend cannot safely complete; the two
+backend-dependent tests are explicit skips while immediate deadlines and
+cooperative cancellation remain exercised.
+
+| Command | Result |
+|---|---|
+| `zig test src/root.zig` | PASS: 106 passed, 2 skipped, 0 failed on Windows x64 |
+| `zig build test --summary all` | PASS: 132/134 passed, 2 skipped on Windows x64 |
+| `zig test src/root.zig --test-filter "high-level route groups"` | PASS |
+| `zig fmt --check src/core/high_level.zig src/root.zig` | PASS |
+| `node -e JSON.parse(MODULE_MATRIX.json)` | PASS |
+
+The two skips are limited to positive timed network I/O and joined deadline
+guard tests on Windows; POSIX coverage remains required in native CI.
+
+## In-memory TestClient batch - 2026-12-19
+
+`kokow.TestClient` now drives the production HTTP/1 dispatcher in memory and
+returns an owned `TestResponse` with parsed status, headers and body. It covers
+GET/POST request construction, automatic Host/content-length headers and real
+wire response parsing. See ADR-0035.
+
+| Command | Result |
+|---|---|
+| `zig test src/root.zig --test-filter "TestClient exercises"` | PASS |
+
 ## Framework maturity core batch - 2026-12-19
 
 This batch closes the generated-project happy path and strengthens the public
@@ -868,3 +899,69 @@ an untested deployment.
   databases, roles or mounted secrets remained.
 - This is loopback evidence; no target firewall, live systemd host, public
   hostname, or production database was changed or verified.
+
+### High-level OpenAPI explorer batch - 2026-12-19
+
+The stable root helper `mountApiDocs(comptime options)` now mounts the existing bounded
+`web.api_docs` handler at `/docs`, `/openapi.json` and its local browser asset
+paths. The feature is explicitly opt-in; applications that do not call it do
+not expose documentation routes. The completed checklist item was removed
+from `docs/FRAMEWORK_CHECKLIST.md`; public API and architecture evidence were
+updated with ADR-0036.
+
+| Command | Result |
+|---|---|
+| `zig test src/root.zig --test-filter "stable root mounts opt-in OpenAPI explorer routes"` | PASS: 8 tests in the filtered root graph |
+| `zig build test --summary all` | PASS: 136/138, with 2 explicit Windows skips |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 136/138, with 2 explicit Windows skips |
+| `zig build fmt`, `zig build`, IDL/WebSocket checks, codegen/client checks and `git diff --check` | PASS |
+| `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
+| `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |
+
+### High-level database and health DX batch - 2026-12-19
+
+The stable root now exposes `installDatabase`/`DatabaseSetup` and
+`mountHealthProbes`. Database installation reuses the canonical typed service
+and lifecycle hooks, then runs ordered migrations and an optional seed callback
+before serving. Health probes reuse the runtime-owned state and register
+explicit `/live` and `/ready` routes; nothing is exposed implicitly.
+
+| Command | Result |
+|---|---|
+| `zig test src/root.zig --test-filter "stable root installs database lifecycle"` | PASS: 8 tests in the filtered root graph |
+| `zig test src/root.zig --test-filter "stable root mounts health probes"` | PASS: 8 tests in the filtered root graph |
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 138/140, with 2 explicit Windows skips |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 138/140, with 2 explicit Windows skips |
+| `zig build`, IDL/WebSocket checks, codegen/client checks | PASS |
+| `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
+| `git diff --check` and `MODULE_MATRIX.json` parse | PASS |
+
+### Checklist audit - 2026-12-19
+
+The framework checklist was reconciled with the existing implementation and
+evidence. Contract-first DTO/validation/native adapter/OpenAPI/TypeScript
+generation, generated-client CRUD coverage and the stable error envelope were
+already implemented; those lines were removed from
+`docs/FRAMEWORK_CHECKLIST.md`. The completed `[x]` entries were also removed
+from the older `docs/PRODUCTION_CHECKLIST.md` and `docs/ROADMAP.md`; those files
+now contain only remaining work. Historical evidence remains in the feature
+matrix, prior progress entries and ADRs.
+
+### High-level metrics endpoint batch - 2026-12-19
+
+`Application.withObservability` and `Application.withMetrics` now forward the
+existing observability contract into `Application.run`. The stable root helper
+`mountMetricsEndpoint` registers an explicit bounded Prometheus-compatible
+`/metrics` endpoint over the canonical atomic counters. Structured log and
+trace exporters remain outside the framework core and stay on the checklist.
+
+| Command | Result |
+|---|---|
+| `zig test src/root.zig --test-filter "stable root mounts metrics endpoint"` | PASS: 8 tests in the filtered root graph |
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 139/141, with 2 explicit Windows skips |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 139/141, with 2 explicit Windows skips |
+| `zig build`, IDL/WebSocket checks, codegen/client checks | PASS |
+| `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
+| `git diff --check` and `MODULE_MATRIX.json` parse | PASS |

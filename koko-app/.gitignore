@@ -1,0 +1,7 @@
+.zig-cache/
+zig-pkg/
+zig-out/
+node_modules/
+.env
+.env.*
+!.env.example

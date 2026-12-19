@@ -11,7 +11,7 @@ the framework is production-complete.
 | Transport | IMPLEMENTED | Bounded worker pool, socket `operateTimeout`, cancellation-aware close, keep-alive, streaming and benchmark harness | No enforced performance threshold; cancellation depends on backend `netShutdown` |
 | Koko IDL | VERIFIED baseline | `idl-check` validates IDL, native adapters, OpenAPI and TypeScript artifacts | Additional encodings and frontend integration remain separate |
 | Security | IMPLEMENTED boundary | Threat model, bounded hostile-input tests, fail-closed auth/authorization and bounded rate-limit gates | Concrete credential provider, TLS, distributed coordination and telemetry remain deferred |
-| Operational core | IMPLEMENTED boundary | Request/trace IDs, redacted event hooks, atomic request/connection/queue metrics, monotonic duration, health state and probe helpers | Exporters, alerting and automatic probe routes remain deferred |
+| Operational core | IMPLEMENTED boundary | Request/trace IDs, redacted event hooks, atomic request/connection/queue metrics, monotonic duration, health state, high-level probe routes and explicit metrics endpoint | Structured exporters and alerting remain deferred |
 | Data engine | IMPLEMENTED boundary | Vendor-neutral driver contract, bounded pool leases, query/result ownership, transactions, ordered migrations, PostgreSQL libpq adapter and Runtime lifecycle/DI integration; local credentialed smoke passed | Non-PostgreSQL drivers, retry budgets, backup/recovery and production secrets remain application-owned |
 | Taskboard proof | VERIFIED | 21/21 HTTP smoke checks | Browser E2E depends on Chromium |
 | Minimal proof | VERIFIED | `zig build` and loopback GET returned expected text | No optional-module coverage yet |

@@ -160,10 +160,12 @@ restricted schema/database or revoke that grant as part of the reviewed
 database setup; granting narrower privileges alone does not remove it.
 Schedule the bounded receipt purge with the maintenance role.
 
-Probe `/live` over loopback to decide whether the serving process is
-responsive. Use `/health` for traffic readiness: a reachable process on
-an incompatible or unavailable database is still not ready. Do not restart
-every replica solely because the database probe is temporarily 503.
+Mount `kokow.mountHealthProbes` when the application wants framework-owned
+`/live` and `/ready` endpoints. Probe `/live` over loopback to decide whether
+the serving process is responsive. Use `/ready` or the application's database
+health route for traffic readiness: a reachable process on an incompatible or
+unavailable database is still not ready. Do not restart every replica solely
+because the database probe is temporarily 503.
 
 ### Repeat the isolated release drill
 

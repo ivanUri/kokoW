@@ -26,13 +26,17 @@ const api = [_]Template{
     .{ .path = "src/config.zig", .contents = @embedFile("templates/project/api/src/config.zig") },
     .{ .path = "src/app.zig", .contents = @embedFile("templates/project/api/src/app.zig") },
     .{ .path = "src/routes/health.zig", .contents = @embedFile("templates/project/api/src/routes/health.zig") },
+    .{ .path = "src/routes/openapi.zig", .contents = @embedFile("templates/project/api/src/routes/openapi.zig") },
     .{ .path = "src/tests/routes.zig", .contents = @embedFile("templates/project/api/src/tests/routes.zig") },
     .{ .path = "src/routes/greeting.zig", .contents = @embedFile("templates/project/api/src/routes/greeting.zig") },
     .{ .path = "build.zig", .contents = @embedFile("templates/project/api/build.zig") },
     .{ .path = "build.zig.zon", .contents = @embedFile("templates/project/api/build.zig.zon") },
     .{ .path = "src/main.zig", .contents = @embedFile("templates/project/api/src/main.zig") },
+    .{ .path = "generated/health.openapi.json", .contents = @embedFile("templates/project/api/generated/health.openapi.json") },
+    .{ .path = "generated/health.ts", .contents = @embedFile("templates/project/fullstack/generated/health.ts") },
     .{ .path = "contracts/health.idl", .contents = @embedFile("templates/project/common/health.idl") },
     .{ .path = "contracts/health.http.json", .contents = @embedFile("templates/project/common/health.http.json") },
+    .{ .path = ".env.example", .contents = @embedFile("templates/project/common/env.example") },
     .{ .path = "README.md", .contents = @embedFile("templates/project/api/README.md") },
 };
 

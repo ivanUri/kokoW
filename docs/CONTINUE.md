@@ -48,31 +48,38 @@
   CRUD smoke passed.
 - Added the dependency-free `w.env.Environment` loader with process-variable
   precedence, bounded `.env` parsing and an application `.env.example`.
+- Added high-level route groups, named route helpers, CORS configuration and
+  the in-memory `TestClient` over the real HTTP/1 adapter.
+- Added the stable-root `mountApiDocs` helper with opt-in Swagger/OpenAPI
+  routes and local assets.
+- Added stable-root `installDatabase` and `DatabaseSetup` helpers for typed
+  database lifecycle, migrations and seed hooks.
+- Added stable-root `mountHealthProbes`, backed by runtime lifecycle health
+  state, with automatic `/live` and `/ready` route registration.
 
 ## Next safe batch
 
 1. Add an ADR before any boundary or dependency change.
 2. Migrate more tests into the taxonomy only when that does not change runtime
    behavior.
-3. Add the concrete credential provider, TLS and storage adapters only after
-   their ownership contracts and ADRs are written; keep native upgrade I/O
-   separate from the WebSocket codec.
+3. Add a metrics HTTP exporter and structured-log/trace sinks only after their
+   ownership contracts and ADRs are written; keep native upgrade I/O separate
+   from the WebSocket codec.
 
 ## Known blockers
 
-- No concrete credential provider, TLS, sessions, distributed rate-limit
-  coordination/telemetry or storage adapter is implemented; operational
-  exporters/alerting and automatic health route registration remain
-  application-owned.
+- JWT/OAuth/password identity providers, TLS, distributed rate-limit
+  coordination/telemetry and observability exporters remain application or
+  deployment-owned.
 - Native WebSocket HTTP upgrade/socket integration remains application-owned;
   only the bounded post-upgrade protocol adapter is implemented.
 - Query percent-decoding, dynamic route registration, non-PostgreSQL vendor
-  database drivers, TLS, backup/recovery and storage-specific retry policy remain
-  deferred by design. The compiled route index is ordered by route specificity;
-  it is not a mutable dynamic trie.
+  database drivers, production backup/recovery and storage-specific retry
+  policy remain deferred by design. The compiled route index is ordered by
+  route specificity; it is not a mutable dynamic trie.
 
 The production completion sequence is tracked in
-`docs/PRODUCTION_CHECKLIST.md`; the next framework batch should add portable
-OS signal wiring, then a concrete credential provider/TLS and storage adapter.
+`docs/PRODUCTION_CHECKLIST.md`; public identity, TLS and deployment drills are
+remaining application/deployment work rather than hidden core dependencies.
 - Cross-platform CI results are not inferred from local macOS tests.
 - Browser E2E requires a compatible Chromium executable.

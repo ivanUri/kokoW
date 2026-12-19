@@ -61,12 +61,12 @@
       "module_id": "core",
       "path": "src/core",
       "responsibility": "composition, configuration, lifecycle and shared framework contracts",
-      "public_api": ["Application", "ApplicationBuilder", "Runtime", "Config", "Environment", "LifecycleHook", "Environment.loadProcess", "Environment.secret"],
-      "allowed_dependencies": ["core", "services", "contract", "http", "routing", "middleware", "runtime"],
+      "public_api": ["Application", "RouteGroup", "CorsPolicy", "ApplicationBuilder", "Runtime", "Config", "Environment", "LifecycleHook", "Application.group", "Application.*Named", "Application.withCors", "Application.withHealthState", "Application.withObservability", "Application.withMetrics", "Environment.loadProcess", "Environment.secret"],
+      "allowed_dependencies": ["core", "services", "contract", "http", "routing", "middleware", "runtime", "observability"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["No application or transport implementation is owned by core", "Composition and lifecycle contracts are independently testable"],
-      "actual_evidence": ["src/core/high_level.zig", "src/core/builder.zig", "src/core/config.zig", "src/core/env.zig", "src/core/core.zig", "src/core/lifecycle.zig", "src/core/module.zig", "docs/architecture/adr/0015-high-level-application-facade.md", "src/core/env.zig", "docs/architecture/adr/0025-production-secret-and-restore-drill.md", "examples/koko-api/restore-smoke.ts"],
+      "actual_evidence": ["src/core/high_level.zig", "src/core/builder.zig", "src/core/config.zig", "src/core/env.zig", "src/core/core.zig", "src/core/lifecycle.zig", "src/core/module.zig", "src/root.zig", "docs/architecture/adr/0015-high-level-application-facade.md", "docs/architecture/adr/0033-high-level-route-groups.md", "docs/architecture/adr/0034-high-level-cors-policy.md", "docs/architecture/adr/0036-high-level-openapi-explorer.md", "docs/architecture/adr/0037-high-level-database-and-health-dx.md", "docs/architecture/adr/0038-high-level-observability-wiring.md", "src/core/env.zig", "docs/architecture/adr/0025-production-secret-and-restore-drill.md", "examples/koko-api/restore-smoke.ts"],
       "blockers": []
     },
     {
@@ -174,8 +174,8 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Observability is injectable and cannot own request or business state"],
-      "actual_evidence": ["src/observability/events.zig", "src/observability/root.zig", "src/runtime/server.zig", "src/runtime/health.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0010-operational-core-instrumentation.md"],
-      "blockers": ["Structured log/trace exporters, alerting and automatic probe route registration remain deferred"]
+      "actual_evidence": ["src/observability/events.zig", "src/observability/root.zig", "src/runtime/server.zig", "src/runtime/health.zig", "src/core/high_level.zig", "src/root.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0010-operational-core-instrumentation.md", "docs/architecture/adr/0038-high-level-observability-wiring.md"],
+      "blockers": ["Structured log/trace exporters and alerting remain deferred"]
     },
     {
       "module_id": "integrations",
@@ -294,7 +294,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Dispatch seams and resource lifecycle are covered without relying only on examples"],
-      "actual_evidence": ["tests/integration/http_server.zig", "scripts/smoke.ts"],
+      "actual_evidence": ["tests/integration/http_server.zig", "src/testing/client.zig", "docs/architecture/adr/0035-testing-client.md", "scripts/smoke.ts"],
       "blockers": []
     },
     {

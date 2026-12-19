@@ -1,8 +1,0 @@
-.{
-    .name = .minimal,
-    .version = "0.1.0",
-    .fingerprint = 0x4037f28a6268f4a7,
-    .minimum_zig_version = "0.17.1",
-    .dependencies = .{ .kokow = .{ .path = "../.." } },
-    .paths = .{ "build.zig", "build.zig.zon", "src", "README.md" },
-}

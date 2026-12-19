@@ -9,7 +9,10 @@ const config_mod = @import("config.zig");
 const http = @import("../http/root.zig");
 const lifecycle = @import("lifecycle.zig");
 const module = @import("module.zig");
+const observability = @import("../observability/events.zig");
+const routing = @import("../routing/routing.zig");
 const runtime_server = @import("../runtime/server.zig");
+const health = @import("../runtime/health.zig");
 
 pub const Options = struct {
     host: []const u8 = "127.0.0.1",
@@ -20,6 +23,10 @@ pub const Options = struct {
 pub const Application = struct {
     builder: builder_mod.Builder,
     options: Options,
+    cors: ?http.CorsPolicy = null,
+    health_state: ?*health.State = null,
+    observability_hooks: observability.Hooks = .{},
+    external_observability: ?*observability.Hooks = null,
 
     pub fn init(allocator: std.mem.Allocator) !Application {
         return initWithOptions(allocator, .{});
@@ -57,6 +64,26 @@ pub const Application = struct {
         });
     }
 
+    pub fn getNamed(self: *Application, pattern: []const u8, handler: application.Handler, name: []const u8, operation_id: ?[]const u8) !void {
+        return self.routeNamed(.GET, pattern, handler, name, operation_id);
+    }
+
+    pub fn postNamed(self: *Application, pattern: []const u8, handler: application.Handler, name: []const u8, operation_id: ?[]const u8) !void {
+        return self.routeNamed(.POST, pattern, handler, name, operation_id);
+    }
+
+    pub fn putNamed(self: *Application, pattern: []const u8, handler: application.Handler, name: []const u8, operation_id: ?[]const u8) !void {
+        return self.routeNamed(.PUT, pattern, handler, name, operation_id);
+    }
+
+    pub fn patchNamed(self: *Application, pattern: []const u8, handler: application.Handler, name: []const u8, operation_id: ?[]const u8) !void {
+        return self.routeNamed(.PATCH, pattern, handler, name, operation_id);
+    }
+
+    pub fn deleteNamed(self: *Application, pattern: []const u8, handler: application.Handler, name: []const u8, operation_id: ?[]const u8) !void {
+        return self.routeNamed(.DELETE, pattern, handler, name, operation_id);
+    }
+
     pub fn get(self: *Application, pattern: []const u8, handler: application.Handler) !void {
         return self.route(.GET, pattern, handler);
     }
@@ -77,8 +104,43 @@ pub const Application = struct {
         return self.route(.DELETE, pattern, handler);
     }
 
+    /// Creates a compile-time route group. The group owns no routes; each
+    /// helper forwards one immutable route to the canonical builder and
+    /// attaches only the group's middleware to that route.
+    pub fn group(self: *Application, comptime prefix: []const u8, comptime scoped: []const application.Middleware) RouteGroup(prefix, scoped) {
+        return .{ .application = self };
+    }
+
     pub fn use(self: *Application, middleware: application.Middleware) !void {
         return self.builder.use(middleware);
+    }
+
+    /// Installs the same transport-independent CORS policy used by the
+    /// low-level App. Policy validation happens during configuration and the
+    /// immutable runtime receives the policy before it can dispatch traffic.
+    pub fn withCors(self: *Application, policy: http.CorsPolicy) !void {
+        try policy.validate();
+        self.cors = policy;
+    }
+
+    /// Registers an application-owned health state for runtime lifecycle
+    /// transitions. Route exposure is provided by the stable-root
+    /// `mountHealthProbes` helper so core does not own endpoint policy.
+    pub fn withHealthState(self: *Application, state: *health.State) !void {
+        try self.builder.provide(health.State, state);
+        self.health_state = state;
+    }
+
+    /// Uses an application-owned observability hook for requests served by
+    /// `run`. The hook and its sink/metrics owners must outlive the runtime.
+    pub fn withObservability(self: *Application, hooks: *observability.Hooks) void {
+        self.external_observability = hooks;
+    }
+
+    /// Enables the canonical process-local metrics counters for `run`.
+    pub fn withMetrics(self: *Application, metrics: *observability.Metrics) void {
+        self.observability_hooks.metrics = metrics;
+        self.external_observability = &self.observability_hooks;
     }
 
     pub fn provide(self: *Application, comptime T: type, value: *T) !void {
@@ -98,7 +160,10 @@ pub const Application = struct {
     }
 
     pub fn build(self: *Application) !builder_mod.Runtime {
-        return self.builder.build();
+        var runtime = try self.builder.build();
+        errdefer runtime.deinit() catch {};
+        if (self.cors) |policy| runtime.app = try runtime.app.withCors(policy);
+        return runtime;
     }
 
     /// Build, start, serve and shut down the canonical runtime with localhost
@@ -131,12 +196,15 @@ pub const Application = struct {
         defer runtime.shutdown() catch {};
 
         const address = try std.Io.net.IpAddress.parse(self.options.host, self.options.port);
+        var server_options = runtime_server.Options.fromConfig(runtime.config);
+        server_options.health = self.health_state;
+        server_options.observability = self.external_observability;
         try runtime_server.serveWithShutdown(
             process_init.io,
             process_init.gpa,
             address,
             .{ .context = @ptrCast(@constCast(&runtime.app)), .dispatch = dispatch },
-            runtime_server.Options.fromConfig(runtime.config),
+            server_options,
             shutdown,
         );
     }
@@ -153,6 +221,48 @@ pub const Application = struct {
         return app.handleWithRuntime(allocator, request, token, request_deadline, io);
     }
 };
+
+pub fn RouteGroup(comptime prefix: []const u8, comptime scoped: []const application.Middleware) type {
+    return struct {
+        application: *Application,
+
+        pub fn route(self: @This(), method: http.Method, comptime suffix: []const u8, handler: application.Handler) !void {
+            return self.application.builder.addRoute((routing.Group{ .prefix = prefix, .middleware = scoped }).route(method, suffix, handler, null));
+        }
+
+        pub fn routeNamed(self: @This(), method: http.Method, comptime suffix: []const u8, handler: application.Handler, name: []const u8, operation_id: ?[]const u8) !void {
+            return self.application.builder.addRoute((routing.Group{ .prefix = prefix, .middleware = scoped }).namedRoute(method, suffix, handler, name, operation_id));
+        }
+
+        pub fn get(self: @This(), comptime suffix: []const u8, handler: application.Handler) !void {
+            return self.route(.GET, suffix, handler);
+        }
+
+        pub fn post(self: @This(), comptime suffix: []const u8, handler: application.Handler) !void {
+            return self.route(.POST, suffix, handler);
+        }
+
+        pub fn put(self: @This(), comptime suffix: []const u8, handler: application.Handler) !void {
+            return self.route(.PUT, suffix, handler);
+        }
+
+        pub fn patch(self: @This(), comptime suffix: []const u8, handler: application.Handler) !void {
+            return self.route(.PATCH, suffix, handler);
+        }
+
+        pub fn delete(self: @This(), comptime suffix: []const u8, handler: application.Handler) !void {
+            return self.route(.DELETE, suffix, handler);
+        }
+
+        pub fn getNamed(self: @This(), comptime suffix: []const u8, handler: application.Handler, name: []const u8, operation_id: ?[]const u8) !void {
+            return self.routeNamed(.GET, suffix, handler, name, operation_id);
+        }
+
+        pub fn postNamed(self: @This(), comptime suffix: []const u8, handler: application.Handler, name: []const u8, operation_id: ?[]const u8) !void {
+            return self.routeNamed(.POST, suffix, handler, name, operation_id);
+        }
+    };
+}
 
 test "high-level facade forwards registration and preserves runtime ownership" {
     const handler = struct {
@@ -179,4 +289,61 @@ test "high-level defaults bind to loopback" {
     const options = Options{};
     try std.testing.expectEqualStrings("127.0.0.1", options.host);
     try std.testing.expectEqual(@as(u16, 8080), options.port);
+}
+
+test "high-level route groups compose prefixes, middleware and named URLs" {
+    const handler = struct {
+        fn run(ctx: *application.Context) !http.Response {
+            return http.Response.text(ctx.param("id") orelse "group");
+        }
+    }.run;
+    const scoped = struct {
+        fn run(ctx: *application.Context, next: application.Next) !http.Response {
+            const response = try next.run(ctx);
+            return response.withStatus(.accepted);
+        }
+    }.run;
+
+    var app = try Application.init(std.testing.allocator);
+    defer app.deinit();
+    const api = app.group("/api", &.{scoped});
+    try api.getNamed("/users/:id", handler, "user.show", "user_show");
+    try api.post("/users", handler);
+    try api.put("/users/:id", handler);
+    try api.patch("/users/:id", handler);
+    try api.delete("/users/:id", handler);
+
+    var runtime = try app.build();
+    defer runtime.deinit() catch unreachable;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const response = runtime.app.handle(arena.allocator(), try http.Request.init(.GET, "/api/users/42", &.{}, ""));
+    try std.testing.expectEqual(http.Status.accepted, response.status);
+    try std.testing.expectEqualStrings("42", response.body);
+    var values: routing.Params = .{};
+    values.values[0] = .{ .name = "id", .value = "42" };
+    values.len = 1;
+    const url = try runtime.app.urlFor(arena.allocator(), "user.show", values);
+    try std.testing.expectEqualStrings("/api/users/42", url);
+}
+
+test "high-level facade installs the canonical CORS policy" {
+    const handler = struct {
+        fn run(_: *application.Context) !http.Response {
+            return http.Response.text("ok");
+        }
+    }.run;
+
+    var app = try Application.init(std.testing.allocator);
+    defer app.deinit();
+    try app.withCors(.{ .allow_origin = "https://example.test" });
+    try app.get("/", handler);
+    var runtime = try app.build();
+    defer runtime.deinit() catch unreachable;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+
+    const response = runtime.app.handle(arena.allocator(), try http.Request.init(.GET, "/", &.{.{ .name = "Origin", .value = "https://example.test" }}, ""));
+    try std.testing.expectEqual(http.Status.ok, response.status);
+    try std.testing.expectEqualStrings("https://example.test", response.headers[0].value);
 }
