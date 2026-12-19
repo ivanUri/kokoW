@@ -193,3 +193,61 @@ test "rejected response closes keep-alive and metrics reflect wire status" {
     try expectWire("GET / HTTP/1.1\r\n\r\n", .{ .observability = &hooks }, &.{"400"}, null);
     try std.testing.expectEqual(@as(u64, 1), metrics.snapshot().status_4xx);
 }
+
+test "opaque bearer and session middleware enforce expiry, authorization and CSRF over HTTP" {
+    const credentials = w.security.credentials;
+    const fixture = struct {
+        fn now() u64 {
+            return 100;
+        }
+        fn authorize(_: w.Request, principal: []const u8) bool {
+            return std.mem.eql(u8, principal, "alice");
+        }
+        fn identity(ctx: *w.Context) !w.Response {
+            return w.Response.text(ctx.principal orelse "missing");
+        }
+        fn request(app: w.App, method: []const u8, headers: []const u8, status: []const u8, body: ?[]const u8) !void {
+            const raw = try std.fmt.allocPrint(std.testing.allocator, "{s} /private HTTP/1.1\r\nHost: localhost\r\n{s}\r\n", .{ method, headers });
+            defer std.testing.allocator.free(raw);
+            var input = std.Io.Reader.fixed(raw);
+            var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+            defer output.deinit();
+            try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{});
+            try std.testing.expect(std.mem.find(u8, output.written(), status) != null);
+            if (body) |expected| {
+                try std.testing.expect(std.mem.endsWith(u8, output.written(), expected));
+                try std.testing.expect(std.mem.find(u8, output.written(), "cache-control: no-store") != null);
+            }
+        }
+    };
+    var entries: [4]credentials.Entry = undefined;
+    var store = try credentials.Store.init(&entries);
+    const bearer = try store.issue(std.testing.io, .bearer, "alice", 90, 20);
+    const expired = try store.issue(std.testing.io, .bearer, "alice", 80, 10);
+    const denied = try store.issue(std.testing.io, .bearer, "bob", 90, 20);
+    const browser = try store.issue(std.testing.io, .session, "alice", 90, 20);
+    var policy = credentials.Policy{ .store = &store, .kind = .bearer, .now_ms = fixture.now, .authorize = fixture.authorize };
+    var registry = w.services.Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.provide(credentials.Policy, &policy);
+    const routes = [_]w.Route{
+        .{ .method = .GET, .pattern = "/private", .handler = fixture.identity, .middleware = &.{credentials.require} },
+        .{ .method = .POST, .pattern = "/private", .handler = fixture.identity, .middleware = &.{credentials.require} },
+    };
+    const app = (try w.App.init(&routes, &.{})).withServices(&registry);
+    var buffer: [512]u8 = undefined;
+    try fixture.request(app, "GET", "", "401 Unauthorized", null);
+    try fixture.request(app, "GET", try std.fmt.bufPrint(&buffer, "Authorization: Bearer {s}\r\n", .{bearer.token}), "200 OK", "alice");
+    try fixture.request(app, "GET", try std.fmt.bufPrint(&buffer, "Authorization: Bearer {s}\r\nauthorization: Bearer {s}\r\n", .{ bearer.token, bearer.token }), "401 Unauthorized", null);
+    try fixture.request(app, "GET", try std.fmt.bufPrint(&buffer, "Authorization: Bearer {s}\r\n", .{expired.token}), "401 Unauthorized", null);
+    try fixture.request(app, "GET", try std.fmt.bufPrint(&buffer, "Authorization: Bearer {s}\r\n", .{denied.token}), "403 Forbidden", null);
+
+    policy.kind = .session; // No concurrent requests during policy replacement in this fixture.
+    try fixture.request(app, "GET", try std.fmt.bufPrint(&buffer, "Cookie: " ++ credentials.cookie_name ++ "={s}\r\n", .{browser.token}), "200 OK", "alice");
+    try fixture.request(app, "POST", try std.fmt.bufPrint(&buffer, "Cookie: " ++ credentials.cookie_name ++ "={s}\r\n", .{browser.token}), "403 Forbidden", null);
+    try fixture.request(app, "POST", try std.fmt.bufPrint(&buffer, "Cookie: " ++ credentials.cookie_name ++ "={s}\r\nX-CSRF-Token: {s}\r\n", .{ browser.token, browser.csrf.? }), "200 OK", "alice");
+    try fixture.request(app, "POST", try std.fmt.bufPrint(&buffer, "Cookie: " ++ credentials.cookie_name ++ "={s}\r\nX-CSRF-Token: {s}\r\nX-CSRF-Token: {s}\r\n", .{ browser.token, browser.csrf.?, browser.csrf.? }), "403 Forbidden", null);
+    try fixture.request(app, "GET", try std.fmt.bufPrint(&buffer, "Cookie: " ++ credentials.cookie_name ++ "={s}; " ++ credentials.cookie_name ++ "={s}\r\n", .{ browser.token, browser.token }), "401 Unauthorized", null);
+    try std.testing.expect(store.revoke(browser.token));
+    try fixture.request(app, "GET", try std.fmt.bufPrint(&buffer, "Cookie: " ++ credentials.cookie_name ++ "={s}\r\n", .{browser.token}), "401 Unauthorized", null);
+}

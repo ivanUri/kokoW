@@ -155,3 +155,11 @@ PostgreSQL service in a separate CI job.
 Connection establishment is outside the pool mutex, cancellation is checked
 before acquisition, and optional idle-health checking retires dead handles.
 The PostgreSQL example opts into bounded connect, statement and lock timeouts.
+
+## Opaque credential provider
+
+The security subsystem now offers a native bounded process-local bearer and
+browser session adapter, keeping the generic Guard API unchanged. Explicit
+per-route credential mode, expiration, revocation and CSRF checks precede
+handler execution. Password and distributed identity integration are outside
+the adapter boundary.

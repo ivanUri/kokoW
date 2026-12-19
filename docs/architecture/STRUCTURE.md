@@ -187,3 +187,9 @@ Database pool connection growth reserves slots without holding the pool
 lock across network dialing; optional driver health checks retire idle
 handles without replaying SQL. Connection and server-side query budgets are
 owned by the optional driver. See ADR-0021.
+
+The optional `security.credentials` provider owns opaque bearer/session
+credential parsing, bounded process-local storage, revocation and CSRF
+enforcement. It depends only on HTTP and middleware contracts and standard
+library cryptography. Applications own issuance after identity verification,
+monotonic clock and store lifetime.

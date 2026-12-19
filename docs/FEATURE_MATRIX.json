@@ -294,7 +294,7 @@
       "acceptance_criteria": "Missing/invalid credentials fail with 401, denied authorization fails with 403, absent policy fails closed, and only authorized principals reach handlers",
       "evidence": ["src/security/auth.zig", "src/security/root.zig", "src/middleware/context.zig", "docs/architecture/adr/0008-auth-authorization-gate.md"],
       "platform": "Windows x64, Zig 0.17.1",
-      "blocker": "Concrete credential provider, password hashing, sessions, TLS, distributed rate-limit coordination and telemetry remain deferred",
+      "blocker": "Password verification, federated identity, TLS and distributed session/rate-limit coordination remain outside this generic gate",
       "commit": null
     },
     {
@@ -351,6 +351,27 @@
       "evidence": ["tests/unit/contracts.zig", "tests/conformance/http1.zig", "tests/security/boundaries.zig", "tests/fuzz/http_targets.zig", "benchmarks/http.ts", "docs/PROGRESS.md"],
       "platform": "Windows x64, Zig 0.17.1, Node 22.23.5",
       "blocker": "No fixed performance SLA or native fuzzing engine is claimed",
+      "commit": null
+    },
+    {
+      "id": "A3-SEC-004",
+      "architecture_status": "IMPLEMENTED",
+      "scope": "Bounded opaque bearer and browser session credentials, revocation and CSRF",
+      "dependencies": [
+        "A3-SEC-002"
+      ],
+      "public_api": "security.credentials.Store, Policy, requireBearer, requireSession",
+      "implementation_status": "IMPLEMENTED",
+      "test_status": "VERIFIED",
+      "acceptance_criteria": "Secure random issuance, hashed storage, bounded capacity, expiry/revocation, credential-kind isolation and CSRF enforcement on non-safe browser methods",
+      "evidence": [
+        "src/security/credentials.zig",
+        "tests/integration/http_server.zig",
+        "docs/SECURITY.md",
+        "docs/architecture/adr/0022-opaque-credentials-and-csrf.md"
+      ],
+      "platform": "Linux x64, Zig 0.17.1",
+      "blocker": "Password verification, persistent/distributed sessions and TLS deployment remain application-owned",
       "commit": null
     }
   ]

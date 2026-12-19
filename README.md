@@ -151,3 +151,10 @@ zig build -Dwith-idl=true idl-check
 
 See the [progress ledger](docs/PROGRESS.md) for what has actually been tested.
 No performance or production-readiness claims are made.
+
+### Optional opaque credentials
+
+`security.credentials` provides fixed-capacity bearer/API-key and browser
+session authentication, explicit expiry/revocation and CSRF enforcement.
+See [credential integration](docs/SECURITY.md) for the native API and
+deployment limits. No mandatory identity provider or Node dependency.

@@ -45,11 +45,11 @@ và test timeout/close được ghi nhận trên các target hỗ trợ.
 - [x] Generic authentication/authorization gate fail-closed: missing/invalid
   credentials return 401, denied policy returns 403, and handlers receive only
   an authorized principal.
-- [ ] Concrete authentication adapter: bearer/session/API key theo policy ứng
+- [x] Concrete authentication adapter: bearer/session/API key theo policy ứng
   dụng.
 - [ ] Password hashing hoặc external identity provider; không tự lưu plaintext
   credential.
-- [ ] Session/cookie policy, CSRF protection cho browser flows và secure cookie
+- [x] Session/cookie policy, CSRF protection cho browser flows và secure cookie
   defaults.
 - [x] Framework limits cho body, headers, connections, workers, queue và
   request/write timeout.
