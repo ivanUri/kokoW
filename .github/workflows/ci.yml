@@ -34,16 +34,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24.24.0"
+      - name: Clean-project CLI onboarding smoke
+        run: |
+          zig build
+          node scripts/cli-smoke.ts
       - run: zig build fmt
       - run: zig build test --summary all
       - run: zig build test -Doptimize=ReleaseSafe --summary all
-      - run: zig build
       - run: node scripts/smoke.ts
       - run: node scripts/shutdown-smoke.ts
       - run: node scripts/progress.ts
-      - name: CLI contract scaffolding smoke
-        if: runner.os == 'Linux'
-        run: node scripts/cli-smoke.ts
       - name: Build minimal example
         working-directory: examples/minimal
         run: zig build

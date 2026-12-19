@@ -35,6 +35,7 @@ pub fn build(b: *std.Build) void {
     }) });
     b.installArtifact(app);
     const run = b.addRunArtifact(app);
+    run.addPassthruArgs();
     run.step.dependOn(b.getInstallStep());
     b.step("run", "Run the application").dependOn(&run.step);
     const tests = b.addTest(.{ .root_module = app.root_module });

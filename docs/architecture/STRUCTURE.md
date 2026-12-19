@@ -210,3 +210,7 @@ Core environment owns bounded process-only and mounted-file secret loading.
 Application config owns which secret to read and release-migration policy;
 the PostgreSQL adapter wipes its owned connection-string copy. Backup and
 restore remain deployment tooling in the example/CI, not runtime dependencies.
+
+Scaffold source lives only under `tools/cli/src/templates/project` (see
+[ADR 0026](adr/0026-starter-project-layout.md)). HTTP generator templates remain
+under `tools/templates`.

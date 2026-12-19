@@ -20,7 +20,11 @@ kokow generate [zig build options]
 The default dependency is the pinned KokoW repository revision. Pass
 `--framework-path PATH` to develop against a local checkout. Both modes resolve
 the generators through Zig's dependency path and pin the host Koko-IDL compiler.
-The API and fullstack templates compile and test the generated health route.
+Each starter separates process startup, application composition, local config,
+route handlers and tests. API and fullstack compile and test an IDL-backed
+health route; minimal uses a handwritten route. Node.js 24 is used for code
+generation, not for serving the native app. See the [Quickstart](QUICKSTART.md)
+for shell-specific instructions and the folder map.
 `dev` starts `zig build run`, watches Zig/IDL/JSON inputs and restarts the
 child after a change. Child processes inherit standard handles and are killed
 before restart. `build` and `test` forward extra options to Zig. `generate`

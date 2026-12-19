@@ -1,13 +1,13 @@
 const std = @import("std");
-const w = @import("kokow");
-
-fn health(ctx: *w.Context) !w.Response {
-    return w.Response.json(ctx.allocator, .{ .status = "ok" });
-}
+const app_module = @import("app.zig");
+const config = @import("config.zig");
 
 pub fn main(init: std.process.Init) !void {
-    var app = try w.Application.init(init.gpa);
+    var app = try app_module.create(init.gpa, try config.port(init));
     defer app.deinit();
-    try app.get("/health", health);
     try app.run(init);
+}
+
+test {
+    _ = @import("tests/routes.zig");
 }

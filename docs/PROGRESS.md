@@ -771,3 +771,14 @@ requires verified HTTPS, supervisor hard timeout for uncooperative code,
 persistent identity if required, production backup/rotation/rollback drills,
 security review and load evidence. No assertion of production readiness at
 an untested deployment.
+
+### Starter onboarding and listener follow-up
+
+- Linux x86_64, Zig 0.17.1 and Node 24.24.0: clean project scaffold, build,
+  tests and live HTTP passed for minimal, API, fullstack and fullstack with
+  the pinned remote dependency resolved from a package cache. The minimal
+  quickstart edit served /ready; the fullstack SDK called the native server.
+- Framework Debug and ReleaseSafe: 126/126 each. Root HTTP smoke: 7/7.
+  SIGTERM drain smoke and architecture/format checks passed.
+- Windows x64 cross-build and test typecheck passed. Native Windows and
+  macOS CLI onboarding are configured in CI, not verified locally.

@@ -35,15 +35,15 @@ The example listens on loopback only. Do not expose it directly to the public
 Internet: TLS, distributed rate limiting and a concrete application identity
 provider are still outside the verified framework scope.
 
-## Actual web application example
+## Start a project
 
-`examples/koko-api` is the active PostgreSQL-backed API example. It includes
-bounded native benchmark routes and the contract-first proof under
-`examples/koko-api/contracts`. The previous Taskboard tree is currently a
-pre-existing uncommitted deletion and is not claimed as verified in this
-working tree.
+Follow the [Quickstart](docs/QUICKSTART.md) to create a minimal, API or
+fullstack starter with a clear folder layout and a runnable health route.
 
-Open http://127.0.0.1:8081. The demo is loopback-only and resets on restart.
+For larger examples, [Taskboard](examples/taskboard) serves a TypeScript UI and
+an in-memory task API from one executable. [Koko API](examples/koko-api) shows
+PostgreSQL CRUD with native bindings and a generated TypeScript client. Both
+examples default to loopback; the Taskboard state resets on restart.
 
 ## Application API
 
@@ -105,8 +105,8 @@ The optional Koko WebSocket adapter is verified with:
 zig build -Dwith-websocket=true websocket-check
 ```
 
-It handles bounded post-upgrade protocol state; socket upgrade, TLS and the
-application-owned credential provider remain caller-owned.
+It handles bounded protocol state after the native HTTP upgrade. TLS remains
+a reverse-proxy concern; application identity policy is caller-owned.
 
 Production completion is tracked in
 [`docs/PRODUCTION_CHECKLIST.md`](docs/PRODUCTION_CHECKLIST.md). It separates
@@ -119,11 +119,11 @@ deployment gates that still require implementation.
 |---|---|
 | Transport-independent dispatch, concurrent serving, keep-alive and deadlines | TLS, distributed rate limiting and observability exporters/alerting |
 | Static/parameterized/wildcard routes, safe path normalization, bounded query parsing, compiled route ordering, named reverse generation, precedence and method matching | Dynamic route registry and richer query decoding |
-| Middleware pipeline, route groups, error mapping, fail-closed auth and bounded rate-limit gates | Concrete credential provider, sessions and CSRF |
+| Middleware, fail-closed auth, opaque sessions, CSRF and bounded rate-limit gates | External identity providers and distributed sessions/rate limits |
 | Typed JSON inputs and outputs, generated HTTP bindings and OpenAPI/TypeScript client | Frontend framework integration |
-| Vendor-neutral database pool, PostgreSQL libpq adapter, typed values/results, transactions, migrations, lifecycle DI and curl API example | MySQL/SQLite/Mongo drivers, backup/recovery and retry policy |
-| Bounded HTTP/1 head/body, chunked body, streaming response and optional WebSocket protocol adapter | HTTP/2, native upgrade I/O, TLS |
-| HEAD fallback, 404/405 and Allow | Static assets, multipart and file streaming |
+| Vendor-neutral database pool, PostgreSQL libpq adapter, typed values/results, transactions, migrations, lifecycle DI and curl API example | Additional database drivers and application-specific recovery policy |
+| Bounded HTTP/1 head/body, chunked body, streaming response and optional WebSocket upgrade and adapter | HTTP/2, native TLS |
+| HEAD fallback, 404/405, embedded assets, bounded multipart and ranged file streaming | Streaming multipart parser |
 | Loopback demo, wire tests, request/trace instrumentation, health probes, CI and benchmark baseline | Production hardening and enforced performance SLA |
 
 The transport uses Zig's standard HTTP/1 implementation rather than introducing

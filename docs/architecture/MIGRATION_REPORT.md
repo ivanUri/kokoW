@@ -185,3 +185,7 @@ The PostgreSQL application now supports process-only configuration,
 mounted-file secrets and a migration-only release command. The isolated CI
 restore drill validates a fresh restored database through the generated SDK;
 no native runtime dependency on external backup tooling is added.
+
+Scaffold source lives only under `tools/cli/src/templates/project` (see
+[ADR 0026](adr/0026-starter-project-layout.md)). HTTP generator templates remain
+under `tools/templates`.

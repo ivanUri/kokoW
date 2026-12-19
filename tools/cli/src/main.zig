@@ -8,6 +8,11 @@ const Template = struct {
 };
 
 const minimal = [_]Template{
+    .{ .path = ".gitignore", .contents = @embedFile("templates/project/common/gitignore") },
+    .{ .path = "src/config.zig", .contents = @embedFile("templates/project/minimal/src/config.zig") },
+    .{ .path = "src/app.zig", .contents = @embedFile("templates/project/minimal/src/app.zig") },
+    .{ .path = "src/routes/health.zig", .contents = @embedFile("templates/project/minimal/src/routes/health.zig") },
+    .{ .path = "src/tests/routes.zig", .contents = @embedFile("templates/project/minimal/src/tests/routes.zig") },
     .{ .path = "build.zig", .contents = @embedFile("templates/project/minimal/build.zig") },
     .{ .path = "build.zig.zon", .contents = @embedFile("templates/project/minimal/build.zig.zon") },
     .{ .path = "src/main.zig", .contents = @embedFile("templates/project/minimal/src/main.zig") },
@@ -17,6 +22,12 @@ const minimal = [_]Template{
 };
 
 const api = [_]Template{
+    .{ .path = ".gitignore", .contents = @embedFile("templates/project/common/gitignore") },
+    .{ .path = "src/config.zig", .contents = @embedFile("templates/project/api/src/config.zig") },
+    .{ .path = "src/app.zig", .contents = @embedFile("templates/project/api/src/app.zig") },
+    .{ .path = "src/routes/health.zig", .contents = @embedFile("templates/project/api/src/routes/health.zig") },
+    .{ .path = "src/tests/routes.zig", .contents = @embedFile("templates/project/api/src/tests/routes.zig") },
+    .{ .path = "src/routes/greeting.zig", .contents = @embedFile("templates/project/api/src/routes/greeting.zig") },
     .{ .path = "build.zig", .contents = @embedFile("templates/project/api/build.zig") },
     .{ .path = "build.zig.zon", .contents = @embedFile("templates/project/api/build.zig.zon") },
     .{ .path = "src/main.zig", .contents = @embedFile("templates/project/api/src/main.zig") },
@@ -26,6 +37,11 @@ const api = [_]Template{
 };
 
 const fullstack = [_]Template{
+    .{ .path = ".gitignore", .contents = @embedFile("templates/project/common/gitignore") },
+    .{ .path = "src/config.zig", .contents = @embedFile("templates/project/fullstack/src/config.zig") },
+    .{ .path = "src/app.zig", .contents = @embedFile("templates/project/fullstack/src/app.zig") },
+    .{ .path = "src/routes/health.zig", .contents = @embedFile("templates/project/fullstack/src/routes/health.zig") },
+    .{ .path = "src/tests/routes.zig", .contents = @embedFile("templates/project/fullstack/src/tests/routes.zig") },
     .{ .path = "build.zig", .contents = @embedFile("templates/project/fullstack/build.zig") },
     .{ .path = "build.zig.zon", .contents = @embedFile("templates/project/fullstack/build.zig.zon") },
     .{ .path = "src/main.zig", .contents = @embedFile("templates/project/fullstack/src/main.zig") },
@@ -132,7 +148,7 @@ fn newProject(io: std.Io, allocator: std.mem.Allocator, args: []const []const u8
         defer allocator.free(dependency_contents);
         try file.writeStreamingAll(io, dependency_contents);
     }
-    std.debug.print("Created {s} ({s} template).\n", .{ name, template_name });
+    std.debug.print("Created {s} ({s} template).\n\n  cd {s}\n  zig build run\n\nOpen http://127.0.0.1:8080/health. Run zig build test to verify.\n", .{ name, template_name, name });
 }
 
 fn localDependencyPath(io: std.Io, allocator: std.mem.Allocator, project_name: []const u8, framework_path: []const u8) ![]u8 {
