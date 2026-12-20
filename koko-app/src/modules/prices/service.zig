@@ -9,10 +9,10 @@ pub const Service = struct {
     pub fn record(self: *Service, ctx: *w.Context, input: contract.RecordPrice) !contract.Price {
         const product_id = try numericId(input.product_id);
         _ = product_id;
-        if (input.listed_minor < 0 or input.current_minor < 0) return error.InvalidField;
+        if (input.listed_minor < 0 or input.current_minor < 0 or !validDate(input.observed_at)) return error.InvalidField;
         const id = stableId(input);
-        try self.repository.save(id, input.product_id, input.variant_id, input.currency, input.listed_minor, input.current_minor, input.availability);
-        return toContract(ctx.allocator, .{ .id = id, .product_id = input.product_id, .variant_id = input.variant_id, .currency = input.currency, .listed_minor = input.listed_minor, .current_minor = input.current_minor, .availability = input.availability });
+        try self.repository.save(id, input.product_id, input.variant_id, input.currency, input.listed_minor, input.current_minor, input.availability, input.observed_at);
+        return toContract(ctx.allocator, .{ .id = id, .product_id = input.product_id, .variant_id = input.variant_id, .currency = input.currency, .listed_minor = input.listed_minor, .current_minor = input.current_minor, .availability = input.availability, .observed_at = input.observed_at });
     }
 
     pub fn history(self: *const Service, ctx: *w.Context, input: contract.ProductId) !contract.PriceList {
@@ -41,7 +41,7 @@ fn stableId(input: contract.RecordPrice) u64 {
     hasher.update(input.currency);
     hasher.update("|");
     var numbers: [64]u8 = undefined;
-    const encoded = std.fmt.bufPrint(&numbers, "{d}|{d}|{s}", .{ input.listed_minor, input.current_minor, input.availability }) catch unreachable;
+    const encoded = std.fmt.bufPrint(&numbers, "{d}|{d}|{s}|{s}", .{ input.listed_minor, input.current_minor, input.availability, input.observed_at }) catch unreachable;
     hasher.update(encoded);
     var digest: [32]u8 = undefined;
     hasher.final(&digest);
@@ -57,5 +57,12 @@ fn toContract(allocator: std.mem.Allocator, row: anytype) !contract.Price {
         .listed_minor = row.listed_minor,
         .current_minor = row.current_minor,
         .availability = try allocator.dupe(u8, row.availability),
+        .observed_at = try allocator.dupe(u8, row.observed_at),
     };
+}
+
+fn validDate(value: []const u8) bool {
+    if (value.len != 10 or value[4] != '-' or value[7] != '-') return false;
+    for (value, 0..) |byte, index| if (index != 4 and index != 7 and (byte < '0' or byte > '9')) return false;
+    return true;
 }

@@ -6,6 +6,7 @@ __pycache__/
 *.tsbuildinfo
 zig-pkg/
 koko-app/data/
+koko-app/mock/
 node_modules/
 .next/
 .env

@@ -99,7 +99,8 @@
         { "name": "currency", "required": true, "schema_type": "string" },
         { "name": "listed_minor", "required": true, "schema_type": "integer" },
         { "name": "current_minor", "required": true, "schema_type": "integer" },
-        { "name": "availability", "required": true, "schema_type": "string" }
+        { "name": "availability", "required": true, "schema_type": "string" },
+        { "name": "observed_at", "required": true, "schema_type": "string" }
       ],
       "response_fields": [
         { "name": "id", "required": true, "schema_type": "string" },
@@ -108,7 +109,8 @@
         { "name": "currency", "required": true, "schema_type": "string" },
         { "name": "listed_minor", "required": true, "schema_type": "integer" },
         { "name": "current_minor", "required": true, "schema_type": "integer" },
-        { "name": "availability", "required": true, "schema_type": "string" }
+        { "name": "availability", "required": true, "schema_type": "string" },
+        { "name": "observed_at", "required": true, "schema_type": "string" }
       ],
       "additional_error_statuses": ["internal_server_error", "unauthorized", "service_unavailable"],
       "bearer_auth": true

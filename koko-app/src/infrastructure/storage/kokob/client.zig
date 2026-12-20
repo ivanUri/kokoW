@@ -10,6 +10,7 @@ pub const Client = struct {
     root: ?[]u8 = null,
     store: ?kb.Store = null,
     namespace: kb.ids.NamespaceId = undefined,
+    gate: std.Io.Mutex = .init,
 
     pub fn configure(self: *Client, allocator: std.mem.Allocator, io: std.Io, root: ?[]const u8) !void {
         self.* = .{ .allocator = allocator, .io = io };
@@ -18,15 +19,22 @@ pub const Client = struct {
     }
 
     pub fn start(self: *Client) !void {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         if (self.store != null or self.root == null) return;
         self.store = try kb.Store.open(self.allocator, self.io, self.root.?, .{
             .checkpoint_every_transactions = 32,
             .reuse_wal_handle = true,
         });
-        self.namespace = try self.store.?.namespace("kokowatch");
+        self.namespace = self.store.?.namespace("kokowatch") catch |err| switch (err) {
+            error.NamespaceExists => kb.Store.namespaceId("kokowatch"),
+            else => return err,
+        };
     }
 
     pub fn stop(self: *Client) !void {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         if (self.store) |*store| {
             try store.tryClose();
             self.store = null;
@@ -38,36 +46,50 @@ pub const Client = struct {
     }
 
     pub fn putRevision(self: *Client, key: []const u8, payload: []const u8, metadata: []const u8) !kb.ids.RevisionId {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         const store = if (self.store) |*value| value else return error.StorageUnavailable;
         return store.putRevisionBytes(self.namespace, key, payload, metadata);
     }
 
-    pub fn head(self: *const Client, key: []const u8) !kb.OwnedRevision {
+    pub fn head(self: *Client, key: []const u8) !kb.OwnedRevision {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         const store = if (self.store) |*value| value else return error.StorageUnavailable;
         return store.getHead(self.namespace, key);
     }
 
-    pub fn history(self: *const Client, key: []const u8) ![]kb.ids.RevisionId {
+    pub fn history(self: *Client, key: []const u8) ![]kb.ids.RevisionId {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         const store = if (self.store) |*value| value else return error.StorageUnavailable;
         return store.revisionHistory(self.namespace, key);
     }
 
-    pub fn getRevision(self: *const Client, id: kb.ids.RevisionId) !kb.OwnedRevision {
+    pub fn getRevision(self: *Client, id: kb.ids.RevisionId) !kb.OwnedRevision {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         const store = if (self.store) |*value| value else return error.StorageUnavailable;
         return store.getRevision(id);
     }
 
     pub fn snapshot(self: *Client, name: []const u8, metadata: []const u8) !kb.ids.SnapshotId {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         const store = if (self.store) |*value| value else return error.StorageUnavailable;
         return store.snapshot(self.namespace, name, null, metadata);
     }
 
     pub fn verify(self: *Client) !kb.IntegrityReport {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         const store = if (self.store) |*value| value else return error.StorageUnavailable;
         return store.verify();
     }
 
-    pub fn objects(self: *const Client, request: kb.query.Request) !kb.query.Page(kb.query.Object) {
+    pub fn objects(self: *Client, request: kb.query.Request) !kb.query.Page(kb.query.Object) {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
         const store = if (self.store) |*value| value else return error.StorageUnavailable;
         return store.listObjects(self.namespace, request);
     }

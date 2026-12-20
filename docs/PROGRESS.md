@@ -938,6 +938,16 @@ Docker execution, Linux/macOS native runs, live Shopee access, production
 backup/restore and target SLA benchmarks remain unverified or blocked as
 described in `koko-app/docs/PROGRESS.md`.
 
+### KokoWatch mock load and KokoB pagination - 2026-12-20
+
+The local fixture generator now creates 100 shops, 100 products and 9,000
+dated price observations over 90 days. The bounded loader completed 9,200 HTTP
+mutations in 79.82 seconds at 115.3 requests/second on Windows x64 with Zig
+0.17.1 and Node 22. After a process restart, the backend returned all 100
+shops, all 100 products and 90 history records for one product. KokoB access is
+serialized at the adapter boundary and list/history queries paginate across
+KokoB's 1,024-object page size.
+
 ### Separate Next.js frontend - 2026-12-20
 
 The KokoWatch UI is now isolated in `frontend/` as a normal Next.js

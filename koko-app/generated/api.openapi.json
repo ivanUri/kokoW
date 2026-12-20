@@ -1065,6 +1065,9 @@
           },
           "availability": {
             "type": "string"
+          },
+          "observed_at": {
+            "type": "string"
           }
         },
         "required": [
@@ -1073,7 +1076,8 @@
           "currency",
           "listed_minor",
           "current_minor",
-          "availability"
+          "availability",
+          "observed_at"
         ],
         "additionalProperties": false
       },
@@ -1100,6 +1104,9 @@
           },
           "availability": {
             "type": "string"
+          },
+          "observed_at": {
+            "type": "string"
           }
         },
         "required": [
@@ -1109,7 +1116,8 @@
           "currency",
           "listed_minor",
           "current_minor",
-          "availability"
+          "availability",
+          "observed_at"
         ],
         "additionalProperties": false
       },

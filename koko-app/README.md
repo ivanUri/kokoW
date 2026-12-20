@@ -73,6 +73,10 @@ The product and price operations are `POST /api/v1/products`,
 `GET /api/v1/products/:product_id/prices`. Use the generated
 `generated/api.ts` client for typed calls.
 
+For a local load test, see `docs/MOCK_LOAD.md`. It generates 100 shops and 90
+days of explicit mock observations without mixing fixtures into production
+startup.
+
 The source adapter currently normalizes public Shopee URLs only. Live
 collection returns an explicit permission error; it does not bypass CAPTCHA or
 access controls and does not generate fake data. See `docs/` for the storage,

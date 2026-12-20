@@ -11,6 +11,8 @@
   hosts.
 - Shop register/list routes are generated from Koko IDL and persisted in KokoB.
 - Docker and Compose persist the KokoB directory with a non-root runtime user.
+- Mock load tooling generates 100 shops, 100 products and 9,000 dated price
+  observations; bounded loading and paginated history are verified.
 
 ## Verification
 
@@ -22,6 +24,8 @@ The following was run on Windows x64 with Zig 0.17.1:
 | `zig build generate` in `koko-app` | PASS |
 | `zig build test --summary all` in `koko-app` | PASS: 13/13 |
 | `zig build test -Doptimize=ReleaseSafe --summary all` in `koko-app` | PASS: 13/13 |
+| `node scripts/load-mock.mjs --concurrency 8` | PASS: 9,200 requests in 79.82s, 115.3 req/s on Windows x64 |
+| Reload/list/history after mock load | PASS: 100 shops, 100 products, 90 price records |
 
 ## Explicitly blocked or remaining
 

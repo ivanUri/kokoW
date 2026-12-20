@@ -11,7 +11,7 @@ export default function Dashboard() {
   const [selectedProduct, setSelectedProduct] = useState<string>("");
   const [shopUrl, setShopUrl] = useState("");
   const [productForm, setProductForm] = useState({ shop_id: "", name: "", url: "" });
-  const [priceForm, setPriceForm] = useState({ product_id: "", variant_id: "", currency: "VND", listed_minor: "", current_minor: "", availability: "in_stock" });
+  const [priceForm, setPriceForm] = useState({ product_id: "", variant_id: "", currency: "VND", listed_minor: "", current_minor: "", availability: "in_stock", observed_at: new Date().toISOString().slice(0, 10) });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -83,9 +83,10 @@ export default function Dashboard() {
         <form className="stack" onSubmit={recordPrice}>
           <div className="form-row"><select required value={priceForm.product_id} onChange={(event) => setPriceForm({ ...priceForm, product_id: event.target.value })}><option value="">Chọn product</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select><input required placeholder="Variant/model ID" value={priceForm.variant_id} onChange={(event) => setPriceForm({ ...priceForm, variant_id: event.target.value })} /></div>
           <div className="form-row"><input required placeholder="Listed minor" inputMode="numeric" value={priceForm.listed_minor} onChange={(event) => setPriceForm({ ...priceForm, listed_minor: event.target.value })} /><input required placeholder="Current minor" inputMode="numeric" value={priceForm.current_minor} onChange={(event) => setPriceForm({ ...priceForm, current_minor: event.target.value })} /></div>
-          <div className="form-row"><select value={priceForm.availability} onChange={(event) => setPriceForm({ ...priceForm, availability: event.target.value })}><option value="in_stock">in_stock</option><option value="out_of_stock">out_of_stock</option><option value="unknown">unknown</option></select><button disabled={!priceForm.product_id}>Ghi nhận giá</button></div>
+          <div className="form-row"><input required type="date" value={priceForm.observed_at} onChange={(event) => setPriceForm({ ...priceForm, observed_at: event.target.value })} /><select value={priceForm.availability} onChange={(event) => setPriceForm({ ...priceForm, availability: event.target.value })}><option value="in_stock">in_stock</option><option value="out_of_stock">out_of_stock</option><option value="unknown">unknown</option></select></div>
+          <button disabled={!priceForm.product_id}>Ghi nhận giá</button>
         </form>
-        <div className="list">{selectedProduct && history.length === 0 ? <div className="empty">Chưa có history cho product này.</div> : history.map((price) => <div className="list-item price" key={price.id}><span><strong>{price.current_minor.toLocaleString()} {price.currency}</strong><br /><small className="muted">listed {price.listed_minor.toLocaleString()} · variant {price.variant_id}</small></span><small>{price.availability}</small></div>)}</div>
+        <div className="list">{selectedProduct && history.length === 0 ? <div className="empty">Chưa có history cho product này.</div> : history.map((price) => <div className="list-item price" key={price.id}><span><strong>{price.current_minor.toLocaleString()} {price.currency}</strong><br /><small className="muted">{price.observed_at} · listed {price.listed_minor.toLocaleString()} · variant {price.variant_id}</small></span><small>{price.availability}</small></div>)}</div>
       </article>
     </section>
   </main>;

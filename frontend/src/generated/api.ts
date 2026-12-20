@@ -67,6 +67,7 @@ export interface RecordPrice {
   listed_minor: number;
   current_minor: number;
   availability: string;
+  observed_at: string;
 }
 
 export interface Price {
@@ -77,6 +78,7 @@ export interface Price {
   listed_minor: number;
   current_minor: number;
   availability: string;
+  observed_at: string;
 }
 
 export interface ProductId {

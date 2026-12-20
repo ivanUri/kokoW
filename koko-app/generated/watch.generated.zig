@@ -66,7 +66,7 @@ pub const mapping = w.contract.http.Mapping{
         .error_status = .bad_request,
         .request_type = "RecordPrice",
         .response_type = "Price",
-        .request_fields = &.{.{ .name = "product_id", .required = true }, .{ .name = "variant_id", .required = true }, .{ .name = "currency", .required = true }, .{ .name = "listed_minor", .required = true }, .{ .name = "current_minor", .required = true }, .{ .name = "availability", .required = true }},
+        .request_fields = &.{.{ .name = "product_id", .required = true }, .{ .name = "variant_id", .required = true }, .{ .name = "currency", .required = true }, .{ .name = "listed_minor", .required = true }, .{ .name = "current_minor", .required = true }, .{ .name = "availability", .required = true }, .{ .name = "observed_at", .required = true }},
         .path_params = &.{},
         .query_params = &.{},
     },

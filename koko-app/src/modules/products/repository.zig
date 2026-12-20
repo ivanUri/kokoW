@@ -14,33 +14,39 @@ pub const Repository = struct {
     }
 
     pub fn list(self: *const Repository, allocator: std.mem.Allocator) ![]ProductRecord {
-        var page = try self.client.objects(.{ .limit = 1024 });
-        defer page.deinit(self.client.allocator);
-        var rows = try allocator.alloc(ProductRecord, page.items.len);
-        var used: usize = 0;
+        var rows: std.ArrayList(ProductRecord) = .empty;
         errdefer {
-            for (rows[0..used]) |row| row.deinit(allocator);
-            allocator.free(rows);
+            for (rows.items) |row| row.deinit(allocator);
+            rows.deinit(allocator);
         }
-        for (page.items) |object| {
-            const object_name = object.name.slice();
-            if (!std.mem.startsWith(u8, object_name, "product-")) continue;
-            const id = std.fmt.parseInt(u64, object_name[8..], 10) catch continue;
-            var revision = self.client.head(object_name) catch continue;
-            defer revision.deinit(self.client.allocator);
-            const separator = std.mem.indexOfScalar(u8, revision.metadata, '|') orelse continue;
-            const rest = revision.metadata[separator + 1 ..];
-            const name_separator = std.mem.indexOfScalar(u8, rest, '|') orelse continue;
-            const shop_id = std.fmt.parseInt(u64, revision.metadata[0..separator], 10) catch continue;
-            rows[used] = .{
-                .id = id,
-                .shop_id = shop_id,
-                .name = try allocator.dupe(u8, rest[0..name_separator]),
-                .url = try allocator.dupe(u8, rest[name_separator + 1 ..]),
-            };
-            used += 1;
+        var request: @import("kokob").query.Request = .{ .limit = 1024 };
+        while (true) {
+            var page = try self.client.objects(request);
+            defer page.deinit(self.client.allocator);
+            for (page.items) |object| {
+                const object_name = object.name.slice();
+                if (!std.mem.startsWith(u8, object_name, "product-")) continue;
+                const id = std.fmt.parseInt(u64, object_name[8..], 10) catch continue;
+                var revision = self.client.head(object_name) catch continue;
+                defer revision.deinit(self.client.allocator);
+                const separator = std.mem.indexOfScalar(u8, revision.metadata, '|') orelse continue;
+                const rest = revision.metadata[separator + 1 ..];
+                const name_separator = std.mem.indexOfScalar(u8, rest, '|') orelse continue;
+                const shop_id = std.fmt.parseInt(u64, revision.metadata[0..separator], 10) catch continue;
+                const name = try allocator.dupe(u8, rest[0..name_separator]);
+                const url = allocator.dupe(u8, rest[name_separator + 1 ..]) catch |err| {
+                    allocator.free(name);
+                    return err;
+                };
+                rows.append(allocator, .{ .id = id, .shop_id = shop_id, .name = name, .url = url }) catch |err| {
+                    allocator.free(name);
+                    allocator.free(url);
+                    return err;
+                };
+            }
+            if (page.next) |cursor| request.cursor = cursor else break;
         }
-        return rows[0..used];
+        return rows.toOwnedSlice(allocator);
     }
 };
 

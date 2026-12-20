@@ -29,6 +29,7 @@ dictionary Price {
     required long long listed_minor;
     required long long current_minor;
     required DOMString availability;
+    required DOMString observed_at;
 };
 typedef sequence<Price> PriceList;
 dictionary RecordPrice {
@@ -38,6 +39,7 @@ dictionary RecordPrice {
     required long long listed_minor;
     required long long current_minor;
     required DOMString availability;
+    required DOMString observed_at;
 };
 dictionary ProductId {
     required DOMString product_id;

@@ -11,25 +11,33 @@ pub const Repository = struct {
     }
 
     pub fn list(self: *const Repository, allocator: std.mem.Allocator) ![]ShopRecord {
-        var page = try self.client.objects(.{ .limit = 1024 });
-        defer page.deinit(self.client.allocator);
-        var rows = try allocator.alloc(ShopRecord, page.items.len);
-        var used: usize = 0;
-        errdefer allocator.free(rows[0..used]);
-        for (page.items) |object| {
-            const name = object.name.slice();
-            if (!std.mem.startsWith(u8, name, "shop-")) continue;
-            const id = std.fmt.parseInt(u64, name[5..], 10) catch continue;
-            var revision = self.client.head(name) catch continue;
-            const url = allocator.dupe(u8, revision.metadata) catch |err| {
-                revision.deinit(self.client.allocator);
-                return err;
-            };
-            revision.deinit(self.client.allocator);
-            rows[used] = .{ .id = id, .url = url };
-            used += 1;
+        var rows: std.ArrayList(ShopRecord) = .empty;
+        errdefer {
+            for (rows.items) |row| allocator.free(row.url);
+            rows.deinit(allocator);
         }
-        return rows[0..used];
+        var request: @import("kokob").query.Request = .{ .limit = 1024 };
+        while (true) {
+            var page = try self.client.objects(request);
+            defer page.deinit(self.client.allocator);
+            for (page.items) |object| {
+                const name = object.name.slice();
+                if (!std.mem.startsWith(u8, name, "shop-")) continue;
+                const id = std.fmt.parseInt(u64, name[5..], 10) catch continue;
+                var revision = self.client.head(name) catch continue;
+                const url = allocator.dupe(u8, revision.metadata) catch |err| {
+                    revision.deinit(self.client.allocator);
+                    return err;
+                };
+                revision.deinit(self.client.allocator);
+                rows.append(allocator, .{ .id = id, .url = url }) catch |err| {
+                    allocator.free(url);
+                    return err;
+                };
+            }
+            if (page.next) |cursor| request.cursor = cursor else break;
+        }
+        return rows.toOwnedSlice(allocator);
     }
 };
 

@@ -11,6 +11,7 @@ pub const Envelope = struct {
 };
 
 pub fn handle(ctx: *w.Context, err: anyerror) !w.Response {
+    std.log.err("request failed: {s}", .{@errorName(err)});
     return response(ctx.allocator, err);
 }
 

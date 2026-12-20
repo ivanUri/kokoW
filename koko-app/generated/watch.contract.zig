@@ -6,46 +6,46 @@ pub const __koko_idl_manifest = [_]struct { kind: []const u8, name: []const u8, 
     .{ .kind = "dictionary", .name = "CreateShop", .related = null, .id = 4748139145831494591, .source_order = 3 },
     .{ .kind = "dictionary", .name = "Product", .related = null, .id = 14791136235062044020, .source_order = 4 },
     .{ .kind = "dictionary", .name = "CreateProduct", .related = null, .id = 17341793978628671027, .source_order = 5 },
-    .{ .kind = "dictionary", .name = "Price", .related = null, .id = 8741946560307570163, .source_order = 6 },
-    .{ .kind = "dictionary", .name = "RecordPrice", .related = null, .id = 7049585988017554747, .source_order = 7 },
+    .{ .kind = "dictionary", .name = "Price", .related = null, .id = 1382889979411304700, .source_order = 6 },
+    .{ .kind = "dictionary", .name = "RecordPrice", .related = null, .id = 14373502983215621334, .source_order = 7 },
     .{ .kind = "dictionary", .name = "ProductId", .related = null, .id = 17404196753784669033, .source_order = 8 },
     .{ .kind = "typedef", .name = "ShopList", .related = null, .id = 11931362534024269855, .source_order = 9 },
     .{ .kind = "typedef", .name = "ProductList", .related = null, .id = 838100353998410007, .source_order = 10 },
     .{ .kind = "typedef", .name = "PriceList", .related = null, .id = 9708308173400998271, .source_order = 11 },
 };
 // idl-source-order=0
-// idl-span=1153:1480:45:1
+// idl-span=1225:1552:47:1
 pub const KokoWatchService = struct {
-    // idl-span=1186:1222:46:5
+    // idl-span=1258:1294:48:5
     pub const registerShop = *const fn (
-        // idl-span=1204:1220:46:23
+        // idl-span=1276:1292:48:23
         input: CreateShop,
     ) Shop;
-    // idl-span=1227:1278:47:5
+    // idl-span=1299:1350:49:5
     pub const listShops = *const fn (
-        // idl-span=1246:1276:47:24
+        // idl-span=1318:1348:49:24
         // idl-default=\x7B\x7D
         input: ?EmptyInput,
     ) []const Shop;
-    // idl-span=1283:1328:48:5
+    // idl-span=1355:1400:50:5
     pub const registerProduct = *const fn (
-        // idl-span=1307:1326:48:29
+        // idl-span=1379:1398:50:29
         input: CreateProduct,
     ) Product;
-    // idl-span=1333:1390:49:5
+    // idl-span=1405:1462:51:5
     pub const listProducts = *const fn (
-        // idl-span=1358:1388:49:30
+        // idl-span=1430:1460:51:30
         // idl-default=\x7B\x7D
         input: ?EmptyInput,
     ) []const Product;
-    // idl-span=1395:1432:50:5
+    // idl-span=1467:1504:52:5
     pub const recordPrice = *const fn (
-        // idl-span=1413:1430:50:23
+        // idl-span=1485:1502:52:23
         input: RecordPrice,
     ) Price;
-    // idl-span=1437:1477:51:5
+    // idl-span=1509:1549:53:5
     pub const priceHistory = *const fn (
-        // idl-span=1460:1475:51:28
+        // idl-span=1532:1547:53:28
         input: ProductId,
     ) []const Price;
 };
@@ -104,25 +104,29 @@ pub const Price = struct {
     current_minor: i64,
     // idl-span=778:810:31:5
     availability: []const u8,
+    // idl-span=815:846:32:5
+    observed_at: []const u8,
 };
 // idl-source-order=7
 pub const RecordPrice = struct {
-    // idl-span=878:908:35:5
+    // idl-span=914:944:36:5
     product_id: []const u8,
-    // idl-span=913:943:36:5
+    // idl-span=949:979:37:5
     variant_id: []const u8,
-    // idl-span=948:976:37:5
+    // idl-span=984:1012:38:5
     currency: []const u8,
-    // idl-span=981:1013:38:5
+    // idl-span=1017:1049:39:5
     listed_minor: i64,
-    // idl-span=1018:1051:39:5
+    // idl-span=1054:1087:40:5
     current_minor: i64,
-    // idl-span=1056:1088:40:5
+    // idl-span=1092:1124:41:5
     availability: []const u8,
+    // idl-span=1129:1160:42:5
+    observed_at: []const u8,
 };
 // idl-source-order=8
 pub const ProductId = struct {
-    // idl-span=1119:1149:43:5
+    // idl-span=1191:1221:45:5
     product_id: []const u8,
 };
 // idl-source-order=9
