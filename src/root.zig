@@ -73,6 +73,7 @@ pub const RequestScope = runtime.transport.RequestScope;
 pub const HealthState = runtime.health.State;
 pub const ObservabilityHooks = observability.events.Hooks;
 pub const Metrics = observability.events.Metrics;
+pub const StructuredLogWriter = observability.structured.Writer;
 pub const TestClient = testing.TestClient;
 pub const TestResponse = testing.TestResponse;
 pub const ApplicationBuilder = core.builder.Builder;

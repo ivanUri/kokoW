@@ -289,6 +289,45 @@ test "asset manifest serves only registered paths with conditional GET and HEAD"
     }
 }
 
+test "embedded gzip negotiates representation, validators and HEAD over HTTP" {
+    const compressed = [_]u8{ 31, 139, 8, 0, 0, 0, 0, 0, 0, 10, 75, 44, 46, 78, 45, 209, 77, 202, 79, 169, 4, 0, 213, 125, 222, 188, 10, 0, 0, 0 };
+    const handler = w.web.assets.handler(&.{.{
+        .path = "/a.txt",
+        .content_type = "text/plain",
+        .bytes = "asset-body",
+        .gzip = &compressed,
+        .cache = .revalidate,
+    }});
+    const app = try w.App.init(&.{.{ .method = .GET, .pattern = "/a.txt", .handler = handler }}, &.{});
+    const client = w.TestClient.init(std.testing.allocator, app);
+    const accept: w.Header = .{ .name = "accept-encoding", .value = "gzip" };
+    var plain = try client.get("/a.txt", &.{});
+    defer plain.deinit();
+    try std.testing.expectEqualStrings("asset-body", plain.body);
+    try std.testing.expectEqualStrings("Accept-Encoding", plain.header("vary").?);
+    var gzip = try client.get("/a.txt", &.{accept});
+    defer gzip.deinit();
+    try std.testing.expectEqualSlices(u8, &compressed, gzip.body);
+    try std.testing.expectEqualStrings("gzip", gzip.header("content-encoding").?);
+    try std.testing.expect(!std.mem.eql(u8, plain.header("etag").?, gzip.header("etag").?));
+
+    var conditional = try client.get("/a.txt", &.{ accept, .{ .name = "if-none-match", .value = gzip.header("etag").? } });
+    defer conditional.deinit();
+    try std.testing.expectEqual(w.Status.not_modified, conditional.status);
+    try std.testing.expectEqualStrings("Accept-Encoding", conditional.header("vary").?);
+    try std.testing.expectEqualStrings("", conditional.body);
+    var fallback = try client.get("/a.txt", &.{.{ .name = "accept-encoding", .value = "gzip;q=0.2" }});
+    defer fallback.deinit();
+    try std.testing.expectEqualStrings("asset-body", fallback.body);
+    var head = try client.head("/a.txt", &.{accept});
+    defer head.deinit();
+    try std.testing.expectEqualStrings("30", head.header("content-length").?);
+    try std.testing.expectEqualStrings("", head.body);
+    var rejected = try client.get("/a.txt", &.{.{ .name = "accept-encoding", .value = "gzip;q=0, *;q=0" }});
+    defer rejected.deinit();
+    try std.testing.expectEqual(w.Status.not_acceptable, rejected.status);
+}
+
 test "multipart browser form reaches a native route and malformed input is rejected" {
     const upload = struct {
         fn handle(ctx: *w.Context) !w.Response {

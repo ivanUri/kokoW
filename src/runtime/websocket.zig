@@ -51,6 +51,12 @@ pub const Session = struct {
         return self.driver.written(count);
     }
 
+    /// The serialized transport owner must call tick during idle intervals.
+    pub fn enableHeartbeat(self: *Session, now_ms: u64, interval_ms: u64, timeout_ms: u64) !void {
+        if (self.driver.heartbeat != null) return error.HeartbeatAlreadyEnabled;
+        self.driver.heartbeat = try ws.Heartbeat.init(now_ms, interval_ms, timeout_ms);
+    }
+
     pub fn tick(self: *Session, now: u64, nonce: [8]u8, mask_key: ?[4]u8) !void {
         return self.driver.tick(now, nonce, mask_key);
     }
@@ -62,6 +68,7 @@ pub const Session = struct {
     /// pong/close and protocol limits. The socket owner enforces I/O budgets.
     pub fn serve(self: *Session, io: std.Io, input: *std.Io.Reader, output: *std.Io.Writer, context: *anyopaque, on_event: OnEvent) !void {
         if (self.driver.conn.peer != .client) return error.InvalidPeer;
+        if (self.driver.heartbeat != null) return error.HeartbeatRequiresPolling;
         while (!self.finished()) {
             try self.flush(output);
             if (self.finished()) break;
@@ -128,4 +135,30 @@ test "optional adapter rejects zero close timeout before allocation" {
     var output: [256]u8 = undefined;
     var scratch: [256]u8 = undefined;
     try @import("std").testing.expectError(error.InvalidCloseTimeout, Session.init(.client, &message, &output, &scratch, .{ .close_timeout_ms = 0 }));
+}
+
+test "poll-driven heartbeat acknowledges a matching pong and expires an unanswered ping" {
+    var message: [64]u8 = undefined;
+    var output: [256]u8 = undefined;
+    var scratch: [256]u8 = undefined;
+    var session = try Session.init(.client, &message, &output, &scratch, .{});
+    try session.enableHeartbeat(100, 10, 5);
+    const nonce = "12345678".*;
+    try session.tick(109, nonce, null);
+    try std.testing.expectEqual(@as(usize, 0), session.pending().len);
+    try session.tick(110, nonce, null);
+    const ping = (try ws.frame.parse(session.pending(), .server, 64)).?;
+    try std.testing.expectEqual(Opcode.ping, ping.opcode);
+    try std.testing.expectEqualStrings(&nonce, ping.payload);
+    try session.written(session.pending().len);
+
+    var wire: [64]u8 = undefined;
+    const length = try ws.frame.encode(&wire, .pong, true, &nonce, .{ 1, 2, 3, 4 });
+    var input: []const u8 = wire[0..length];
+    _ = try session.receive(&input, null, 113);
+    try session.tick(122, nonce, null);
+    try std.testing.expectEqual(@as(usize, 0), session.pending().len);
+    try session.tick(123, nonce, null);
+    try session.written(session.pending().len);
+    try std.testing.expectError(error.HeartbeatTimeout, session.tick(128, nonce, null));
 }

@@ -25,3 +25,18 @@ should not be mixed into the CPU/HTTP hot-path baseline.
 The command prints JSON containing the exact workload, platform, toolchain,
 throughput and latency percentiles. It is a measurement harness, not a fixed
 performance promise; compare results only with the same build mode and host.
+
+## High-level versus low-level API
+
+```sh
+zig build facade-bench -Doptimize=ReleaseFast
+node benchmarks/facade.ts --iterations 250 --concurrency 16 --warmup 32 --repeats 4
+```
+
+Both modes use the same handlers, body budget, workers and loopback
+workload. Runs alternate mode order and report throughput, p50/p95/p99,
+working-set/RSS, timeouts and errors per run. The functional gate requires
+all measured responses to succeed and the oversized request to return 413.
+Use `--output path.json` to save the raw report to a new file. CI captures
+its own report as an artifact. Set throughput budgets using representative
+workload and a controlled target host.

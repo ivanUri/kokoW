@@ -25,8 +25,8 @@ The module graph calls back into the builder only during configuration; after
 | Koko Core | none | no | intentionally not imported |
 | Koko WebSocket | optional post-upgrade transport adapter | no | pinned and verified |
 | KokoB / storage | database driver integration | no | framework driver contract plus optional PostgreSQL adapter implemented; other vendors deferred |
-| PostgreSQL libpq | optional `examples/koko-api` driver | no | linked through Zig translate-c; local credentialed migration/CRUD smoke passed |
-| Node.js / TypeScript | Taskboard build and tooling only | no | optional example tooling |
+| PostgreSQL libpq | optional adapter used by `examples/koko-api` and `koko-app` | no | linked through Zig translate-c; isolated migration and generated SDK CRUD passed |
+| Node.js / TypeScript | CLI contract generation, repository tooling and browser smoke | no | build and verification tooling |
 
 The core package remains buildable without Node.js, Python, a JVM, Koko Core,
 Koko WebSocket or KokoB.

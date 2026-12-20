@@ -10,6 +10,10 @@ pub const Envelope = struct {
     @"error": Detail,
 };
 
+pub fn handle(ctx: *w.Context, err: anyerror) !w.Response {
+    return response(ctx.allocator, err);
+}
+
 pub fn response(allocator: std.mem.Allocator, err: anyerror) !w.Response {
     const detail: Detail = switch (err) {
         error.InvalidJson, error.InvalidJsonObject, error.UnexpectedToken => .{ .code = "invalid_json", .message = "The request body must be a JSON object" },
@@ -20,6 +24,11 @@ pub fn response(allocator: std.mem.Allocator, err: anyerror) !w.Response {
         error.DatabaseUnavailable => .{ .code = "database_unavailable", .message = "The database is unavailable" },
         else => .{ .code = "internal_error", .message = "The request could not be completed" },
     };
-    const status: w.Status = if (std.mem.eql(u8, detail.code, "not_found")) .not_found else if (std.mem.eql(u8, detail.code, "invalid_json") or std.mem.eql(u8, detail.code, "invalid_field") or std.mem.eql(u8, detail.code, "missing_field") or std.mem.eql(u8, detail.code, "unknown_field")) .bad_request else .internal_server_error;
+    const status: w.Status = switch (err) {
+        error.NotFound => .not_found,
+        error.DatabaseUnavailable => .service_unavailable,
+        error.InvalidJson, error.InvalidJsonObject, error.UnexpectedToken, error.MissingField, error.RequiredFieldMissing, error.UnknownField, error.InvalidField, error.InvalidName => .bad_request,
+        else => .internal_server_error,
+    };
     return (try w.Response.json(allocator, Envelope{ .@"error" = detail })).withStatus(status);
 }

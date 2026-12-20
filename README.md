@@ -40,10 +40,8 @@ provider are still outside the verified framework scope.
 Follow the [Quickstart](docs/QUICKSTART.md) to create a minimal, API or
 fullstack starter with a clear folder layout and a runnable health route.
 
-For larger examples, [Taskboard](examples/taskboard) serves a TypeScript UI and
-an in-memory task API from one executable. [Koko API](examples/koko-api) shows
-PostgreSQL CRUD with native bindings and a generated TypeScript client. Both
-examples default to loopback; the Taskboard state resets on restart. Koko API
+For a larger example, [Koko API](examples/koko-api) shows PostgreSQL CRUD with
+native bindings and a generated TypeScript client. It defaults to loopback and
 also has an [optional Swagger UI explorer](examples/koko-api/README.md#optional-swagger-ui)
 served from the generated OpenAPI contract.
 

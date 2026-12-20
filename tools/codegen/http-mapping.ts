@@ -209,7 +209,8 @@ function main(): void {
     fail("usage: --input mapping.json --output generated.zig");
   const output = resolve(process.argv[outputIndex + 1]);
   mkdirSync(dirname(output), { recursive: true });
-  writeFileSync(output, render(readMapping(resolve(process.argv[inputIndex + 1]))), "utf8");
+  const source = render(readMapping(resolve(process.argv[inputIndex + 1])));
+  writeFileSync(output, source.replaceAll("\r\n", "\n").trimEnd() + "\n", "utf8");
 }
 
 main();

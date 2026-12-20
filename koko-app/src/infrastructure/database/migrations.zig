@@ -5,7 +5,22 @@ pub const all = [_]w.database.Migration{
     .{
         .version = 1,
         .name = "create_app_metadata",
-        .up_sql = "CREATE TABLE IF NOT EXISTS kokow_app_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
+        .up_sql = @embedFile("metadata_migration"),
+    },
+    .{
+        .version = 2,
+        .name = "create_items",
+        .up_sql = @embedFile("items_migration"),
+    },
+    .{
+        .version = 3,
+        .name = "create_item_audit",
+        .up_sql = @embedFile("audit_migration"),
+    },
+    .{
+        .version = 4,
+        .name = "index_item_audit_retention",
+        .up_sql = @embedFile("audit_retention_migration"),
     },
 };
 

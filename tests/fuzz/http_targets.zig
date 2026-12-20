@@ -1,8 +1,4 @@
-//! Bounded deterministic fuzz smoke target.
-//!
-//! This is intentionally runnable as a normal Zig test so CI does not depend
-//! on a platform-specific fuzzing engine. The seed and input bound are fixed;
-//! a native fuzzing job can call the same `exercise` function later.
+//! Bounded request target fuzzing, including deterministic smoke cases.
 const std = @import("std");
 const w = @import("kokow");
 
@@ -35,4 +31,13 @@ test "fuzz target is bounded for empty and maximal inputs" {
     var maximal: [255]u8 = undefined;
     @memset(&maximal, 'a');
     exercise(&maximal);
+}
+
+fn coverageInput(_: void, smith: *std.testing.Smith) !void {
+    var bytes: [255]u8 = undefined;
+    exercise(bytes[0..smith.slice(&bytes)]);
+}
+
+test "coverage-guided request target parsing" {
+    try std.testing.fuzz({}, coverageInput, .{});
 }

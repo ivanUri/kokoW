@@ -1,4 +1,7 @@
 # End-to-end tests
 
-Node loopback smoke tests are currently in `scripts/smoke.ts` and the
-Taskboard example. New application-level suites belong here.
+Run `node scripts/smoke.ts` for the native demo and
+`node scripts/cli-smoke.ts --local-only` for generated starters and the
+dev watcher. Run `node koko-app/sdk-smoke.ts` against a dedicated PostgreSQL
+test database as described in the application README. The PostgreSQL example
+has separate SDK, restore and optional browser smoke suites.

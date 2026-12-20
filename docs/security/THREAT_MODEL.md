@@ -15,19 +15,21 @@ opaque credentials, not TLS, password verification or a public deployment profil
 
 ## Existing controls
 
-- Target length and syntax validation; no implicit URL decoding.
+- Target length and syntax validation with normalization limited to
+  unreserved path bytes.
 - Bounded headers, route parameters, middleware count and request body.
 - Ambiguous framing, unsupported transfer encoding and upgrades are rejected.
 - Header names/values are checked before response serialization.
 - Reserved framing headers cannot be injected by handlers.
-- Taskboard uses CSP, `nosniff` and `no-store` headers.
+- The public asset manifest emits `nosniff` and defaults to `no-store`.
+  The example OpenAPI explorer applies its own CSP.
 - Handler failures become opaque 500 responses.
 
 ## Known gaps
 
 | Threat | State | Required next evidence |
 |---|---|---|
-| Slow clients / resource exhaustion | MISSING | Deadline, cancellation and concurrent connection tests |
+| Slow clients / resource exhaustion | IMPLEMENTED | Native deadline and failure-path checks on target backends, including the two Windows skips |
 | TLS and certificate policy | DEFERRED | Transport adapter contract and integration tests |
 | Authentication / authorization boundary | IMPLEMENTED | `security.auth` 401/403 and absent-policy fixtures |
 | Concrete bearer/API-key/session policy | IMPLEMENTED | Expiry, revocation, duplicate credential and kind-isolation tests; password verification and distributed identity remain deferred |

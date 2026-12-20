@@ -7,13 +7,13 @@ import { join } from "node:path";
 
 export type Reply = { status: number; headers: IncomingHttpHeaders; body: string };
 export type Call = (method: string, path: string, body?: string, headers?: OutgoingHttpHeaders) => Promise<Reply>;
-export type ServerOptions = { cwd?: string; quiet?: boolean; readyStatus?: number; env?: NodeJS.ProcessEnv; requireCleanExit?: boolean };
+export type ServerOptions = { cwd?: string; quiet?: boolean; readyStatus?: number; env?: NodeJS.ProcessEnv; requireCleanExit?: boolean; args?: readonly string[] };
 
 export function executable(project: string, name: string): string {
   return join(project, "zig-out", "bin", name + (process.platform === "win32" ? ".exe" : ""));
 }
 
-async function freePort(): Promise<number> {
+export async function freePort(): Promise<number> {
   const probe = createServer();
   return new Promise((resolve, reject) => {
     probe.once("error", reject);
@@ -54,11 +54,11 @@ function call(port: number): Call {
   });
 }
 
-export async function withServer<T>(binary: string, run: (request: Call, port: number) => Promise<T>, options: ServerOptions = {}): Promise<T> {
+export async function withServer<T>(binary: string, run: (request: Call, port: number, pid: number) => Promise<T>, options: ServerOptions = {}): Promise<T> {
   const port = await freePort();
   const request = call(port);
   let failed: Error | undefined;
-  const child = spawn(binary, [String(port)], {
+  const child = spawn(binary, [String(port), ...options.args ?? []], {
     stdio: options.quiet ? "ignore" : ["ignore", "ignore", "pipe"],
     cwd: options.cwd,
     env: options.env,
@@ -84,7 +84,7 @@ export async function withServer<T>(binary: string, run: (request: Call, port: n
       if (Date.now() >= deadline) throw new Error(`Server readiness timeout: ${stderr}`);
       await delay(100);
     }
-    const result = await run(request, port);
+    const result = await run(request, port, child.pid!);
     passed = true;
     return result;
   } finally {

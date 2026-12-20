@@ -1,5 +1,5 @@
-FROM alpine:3.21 AS runtime
-RUN apk add --no-cache libpq
+FROM ubuntu:24.04 AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY zig-out/bin/api /app/api
 COPY .env.example /app/.env.example

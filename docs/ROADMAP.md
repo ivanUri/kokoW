@@ -1,41 +1,37 @@
 # Delivery roadmap
 
-Each phase is measured by tests and evidence, not source-file presence.
+This file keeps only roadmap work that is still open. Completed framework
+contracts and their evidence are recorded in `docs/PROGRESS.md`,
+`docs/FEATURE_MATRIX.json` and the architecture ADRs.
 
-## P0 — reliable native foundation
+## P0 — verification and release gates
 
-- Initial dispatch, HTTP adapter, generated-contract smoke slice (this base).
-- Deadline/cancellation ownership, concurrent bounded connections and backpressure.
-- Streaming request/response bodies, strict chunked framing and keep-alive.
-- Route groups, deterministic route index, request limits and hostile input tests.
-- Cross-platform and load regression, allocator-failure tests, fuzzing.
-- Record real throughput/p50/p99 and memory, compare with a minimal Zig HTTP
-  baseline under identical workload and toolchain.
-- Exit: native integration and failure-path gates green, documented limits and
-  measured budgets; no public-production claim earlier.
+- Run native runtime tests on Linux and macOS and resolve the two
+  backend-dependent Windows deadline skips.
+- Observe the configured coverage-guided fuzz campaign on a Linux runner.
+- Establish load budgets on representative workloads and target hardware.
+- Exit: native integration and failure-path gates are green, limits and budgets
+  are documented, and no public-production claim is made without deployment
+  evidence.
 
-## P1 — contract-first framework
+## P1 — developer tooling follow-up
 
-- Versioned HTTP mapping metadata separate from WebIDL.
-- Generate typed endpoint adapters from pinned Koko IDL canonical evidence.
-- Required/default/optional validation and consistent structured error responses.
-- Routing groups, middleware policies, application service registration.
-- Integrate Koko WebSocket via transport contract, test event lifetimes.
-- Exit: real application calls generated endpoints and generated clients;
-  missing capabilities fail explicitly. No hand-written generated files.
+- Verify `kokow dev` watch/restart and process cleanup natively on Linux and macOS.
+- Verify the `koko-app` container on its target runner.
+- Exit: a clean project can use `kokow new`, `dev`, `generate`, `build` and
+  `test` with the documented native target matrix.
 
-## P2 — broader application platform
+## P2 — optional application-facing work
 
-- Sessions, concrete authentication adapters, authorization policies and
-  distributed rate-limit coordination.
-- Static assets, multipart, streaming/SSR hooks, metrics, signal wiring and hard
-  graceful-shutdown deadline.
-- Vendor-neutral storage engine contracts; optional KokoB and external database
-  drivers remain application integrations.
-- Coingloo local integration as a real application, with a documented benchmark.
-- Stable package/CLI docs, release and compatibility policy.
-- Exit: supported features tested across the published target matrix;
-  security and performance reviews before production release.
+- Provide concrete identity providers only as optional integrations; keep
+  password policy and credential storage out of the core runtime.
+- Add SSR hooks when an application defines their requirements.
+- Add non-PostgreSQL drivers, retry policy and backup/recovery tooling as
+  optional integrations when an application needs them.
+- Complete the Coingloo local integration and record a reproducible benchmark
+  if that application remains in scope.
+- Publish release and compatibility policy after the native target matrix is
+  verified.
 
-HTTP/2, HTTP/3, distributed jobs and other features are separate scope decisions.
-Do not add them just to increase feature counts.
+HTTP/2, HTTP/3, distributed jobs and other features remain separate scope
+decisions. Do not add them only to increase feature counts.

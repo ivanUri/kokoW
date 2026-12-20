@@ -40,6 +40,8 @@ pub const File = struct {
     content_type: []const u8,
     bytes: []const u8,
     cache: Cache = .no_store,
+    /// Prebuilt gzip representation owned by the same manifest as bytes.
+    gzip: ?[]const u8 = null,
 };
 
 /// Public files explicitly registered by the application. No path is ever
@@ -53,6 +55,7 @@ pub const Bundle = struct {
             try (Asset{ .path = file.path, .content_type = file.content_type }).validate();
             if (file.path.len > http.max_target_bytes or !http.isHeaderValue(file.content_type)) return error.InvalidAsset;
             if (!canonicalPath(file.path)) return error.InvalidAssetPath;
+            if (file.gzip) |bytes| if (bytes.len == 0) return error.InvalidAsset;
             for (files[0..i]) |previous| if (std.mem.eql(u8, previous.path, file.path)) return error.DuplicateAsset;
         }
         return .{ .files = files };
@@ -67,23 +70,78 @@ pub const Bundle = struct {
         if (!canonicalPath(request.path)) return http.Response.text("Not found").withStatus(.not_found);
         for (self.files) |file| {
             if (!std.mem.eql(u8, file.path, request.path)) continue;
-            const headers = try allocator.alloc(http.Header, if (file.cache == .no_store) 2 else 3);
+            const encoded = if (file.gzip != null) negotiate(request) orelse return .{
+                .status = .not_acceptable,
+                .headers = &.{ .{ .name = "vary", .value = "Accept-Encoding" }, .{ .name = "cache-control", .value = "no-store" } },
+            } else false;
+            const bytes = if (encoded) file.gzip.? else file.bytes;
+            const count: usize = 2 + @as(usize, @intFromBool(file.cache != .no_store)) +
+                @as(usize, @intFromBool(file.gzip != null)) + @as(usize, @intFromBool(encoded));
+            const headers = try allocator.alloc(http.Header, count);
             errdefer allocator.free(headers);
             headers[0] = .{ .name = "cache-control", .value = file.cache.value() };
             headers[1] = .{ .name = "x-content-type-options", .value = "nosniff" };
+            var next: usize = 2;
+            if (file.gzip != null) {
+                headers[next] = .{ .name = "vary", .value = "Accept-Encoding" };
+                next += 1;
+            }
+            if (encoded) {
+                headers[next] = .{ .name = "content-encoding", .value = "gzip" };
+                next += 1;
+            }
             if (file.cache != .no_store) {
                 var hash: [32]u8 = undefined;
-                std.crypto.hash.sha2.Sha256.hash(file.bytes, &hash, .{});
+                std.crypto.hash.sha2.Sha256.hash(bytes, &hash, .{});
                 const hex = std.fmt.bytesToHex(hash, .lower);
-                const tag = try std.fmt.allocPrint(allocator, "\"{s}\"", .{&hex});
-                headers[2] = .{ .name = "etag", .value = tag };
+                const tag = try std.fmt.allocPrint(allocator, "\"{s}{s}\"", .{ &hex, if (encoded) "-gzip" else "" });
+                headers[next] = .{ .name = "etag", .value = tag };
                 if (matches(request, tag)) return .{ .status = .not_modified, .content_type = file.content_type, .headers = headers };
             }
-            return .{ .content_type = file.content_type, .body = file.bytes, .headers = headers };
+            return .{ .content_type = file.content_type, .body = bytes, .headers = headers };
         }
         return http.Response.text("Not found").withStatus(.not_found);
     }
 };
+
+fn quality(raw: []const u8) u16 {
+    const trimmed = std.mem.trim(u8, raw, " \t");
+    if (trimmed.len < 3 or trimmed.len > 7 or std.ascii.toLower(trimmed[0]) != 'q' or trimmed[1] != '=') return 0;
+    const value = trimmed[2..];
+    if (value[0] != '0' and value[0] != '1') return 0;
+    if (value.len > 1 and value[1] != '.') return 0;
+    var result: u16 = if (value[0] == '1') 1000 else 0;
+    var scale: u16 = 100;
+    if (value.len > 2) for (value[2..]) |digit| {
+        if (!std.ascii.isDigit(digit) or (value[0] == '1' and digit != '0')) return 0;
+        result += (digit - '0') * scale;
+        scale /= 10;
+    };
+    return result;
+}
+
+/// Null means all supported representations are excluded.
+fn negotiate(request: http.Request) ?bool {
+    var gzip: ?u16 = null;
+    var identity: ?u16 = null;
+    var wildcard: ?u16 = null;
+    for (request.headers) |header| {
+        if (!std.ascii.eqlIgnoreCase(header.name, "accept-encoding")) continue;
+        var list = std.mem.splitScalar(u8, header.value, ',');
+        while (list.next()) |entry| {
+            var parts = std.mem.splitScalar(u8, entry, ';');
+            const coding = std.mem.trim(u8, parts.first(), " \t");
+            const score = if (parts.next()) |parameter| quality(parameter) else 1000;
+            const slot = if (std.ascii.eqlIgnoreCase(coding, "gzip")) &gzip else if (std.ascii.eqlIgnoreCase(coding, "identity")) &identity else if (std.mem.eql(u8, coding, "*")) &wildcard else continue;
+            const value = if (parts.next() == null) score else 0;
+            slot.* = if (slot.*) |previous| @min(previous, value) else value;
+        }
+    }
+    const plain_score = identity orelse if (wildcard == 0) @as(u16, 0) else 1000;
+    const gzip_score = gzip orelse wildcard orelse 0;
+    if (gzip_score != 0 and gzip_score >= plain_score) return true;
+    return if (plain_score != 0) false else null;
+}
 
 fn canonicalPath(path: []const u8) bool {
     if (path.len == 0 or path[0] != '/') return false;

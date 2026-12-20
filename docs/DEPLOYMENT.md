@@ -18,8 +18,8 @@ keep-alive request. At the deadline the runtime cancels cooperative request
 tokens and socket I/O and disposes queued connections, then joins workers.
 Arbitrary handler code, blocking external libraries and unsupported I/O
 backends cannot be forcibly killed safely; configure an outer supervisor
-deadline longer than the application's drain budget. The demo, Taskboard
-and PostgreSQL example now use this signal-aware entry point.
+deadline longer than the application's drain budget. The demo, PostgreSQL
+example and `koko-app` use the signal-aware entry point.
 
 Production configuration should come from process environment or a bounded
 `.env` file during local development. Never commit `.env`, database passwords,

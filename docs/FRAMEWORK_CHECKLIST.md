@@ -11,15 +11,12 @@ architecture ADR tương ứng.
 
 ## P1 — developer experience và vận hành
 
-- [ ] Structured logging exporter.
-- [ ] CLI `dev` watch/rebuild/restart ổn định trên Windows, Linux và macOS với diagnostics rõ ràng.
-- [ ] Production template hoàn chỉnh: module/controller/service/repository/DTO, database, auth, tests, Docker và contract workflow.
+- [ ] Xác minh native CLI `dev` và cleanup trên Linux/macOS.
+- [ ] Xác minh Docker build và chạy `koko-app` trên target container.
 
 ## P2 — product-facing extensions
 
-- [ ] Pagination, filtering, sorting và API version/deprecation policy.
-- [ ] Compression, upload persistence và bounded file workflows.
-- [ ] WebSocket heartbeat, reconnect, authentication và application event lifecycle.
-- [ ] Audit log, retention, privacy/deletion policy và security redaction audit.
-- [ ] Repeatable load/performance gate so sánh high-level với low-level cùng workload.
-- [ ] Native Linux/macOS verification, dependency audit, coverage/fuzz campaign và E2E deployment suite.
+- [ ] Xác định quota tổng và retention cho kho upload khi triển khai ứng dụng.
+- [ ] WebSocket heartbeat cho vòng đọc blocking, reconnect/resubscription và lifecycle sự kiện.
+- [ ] Xác định chính sách privacy/deletion và kiểm tra redaction trên hệ thống đích.
+- [ ] Xác minh native Linux/macOS, quan sát CI coverage-guided fuzz và chạy E2E deployment.

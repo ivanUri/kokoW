@@ -1,6 +1,7 @@
 //! KokoW developer CLI. This executable is build-time tooling only; it is not
 //! imported by the native framework runtime.
 const std = @import("std");
+const dev_process = @import("dev_process.zig");
 
 const Template = struct {
     path: []const u8,
@@ -96,7 +97,7 @@ fn usage() !void {
 
 fn printHelp() void {
     std.debug.print(
-        "KokoW native CLI {s}\n\nUsage:\n  kokow new <name> [--template minimal|api|fullstack] [--framework-path PATH]\n  kokow dev\n  kokow build [zig build options]\n  kokow test [zig build options]\n  kokow generate [zig build options]\n  kokow --help\n  kokow --version\n",
+        "KokoW native CLI {s}\n\nUsage:\n  kokow new <name> [--template minimal|api|fullstack] [--framework-path PATH]\n  kokow dev [--no-generate] [zig build options] [-- app arguments]\n  kokow build [zig build options]\n  kokow test [zig build options]\n  kokow generate [zig build options]\n  kokow --help\n  kokow --version\n",
         .{cli_version},
     );
 }
@@ -177,6 +178,10 @@ fn localDependencyPath(io: std.Io, allocator: std.mem.Allocator, project_name: [
     defer allocator.free(framework_absolute);
     const relative_path = try std.fs.path.relativeAlloc(allocator, cwd_path, null, project_path, framework_absolute);
     errdefer allocator.free(relative_path);
+    if (std.fs.path.isAbsolute(relative_path)) {
+        std.debug.print("kokow new: --framework-path must be on the project volume\n", .{});
+        return error.CrossVolumeFrameworkPath;
+    }
     const normalized = try std.mem.replaceOwned(u8, allocator, relative_path, "\\", "/");
     allocator.free(relative_path);
     return if (normalized.len == 0) blk: {
@@ -208,50 +213,112 @@ fn runProjectCommand(io: std.Io, allocator: std.mem.Allocator, command: ProjectC
 }
 
 fn dev(io: std.Io, allocator: std.mem.Allocator, extra: []const []const u8) !void {
-    var argv: std.ArrayList([]const u8) = .empty;
-    defer argv.deinit(allocator);
-    try argv.append(allocator, "zig");
-    try argv.append(allocator, "build");
-    try argv.append(allocator, "run");
-    try argv.appendSlice(allocator, extra);
+    const auto_generate = extra.len == 0 or !std.mem.eql(u8, extra[0], "--no-generate");
+    const flags = if (auto_generate) extra else extra[1..];
+    const build_flags = flags[0..for (flags, 0..) |arg, index| {
+        if (std.mem.eql(u8, arg, "--")) break index;
+    } else flags.len];
+    const run_args = try std.mem.concat(allocator, []const u8, &.{ &.{ "zig", "build", "run" }, flags });
+    defer allocator.free(run_args);
+    const generate_args = try std.mem.concat(allocator, []const u8, &.{ &.{ "zig", "build", "generate" }, build_flags });
+    defer allocator.free(generate_args);
 
-    var child = try std.process.spawn(io, .{ .argv = argv.items });
-    const initial = try projectFingerprint(io, allocator);
-    var previous = initial;
-    while (true) {
-        try std.Io.Clock.Duration.sleep(.{
-            .clock = .awake,
-            .raw = .{ .nanoseconds = 500 * std.time.ns_per_ms },
-        }, io);
-        const current = try projectFingerprint(io, allocator);
-        if (current != previous) {
-            child.kill(io);
-            std.debug.print("source changed; rebuilding and restarting\n", .{});
+    const interrupt = try dev_process.Interrupt.install();
+    defer interrupt.deinit();
+    var previous = try scanProject(io, allocator);
+    var generate = auto_generate and previous.contract_count != 0;
+    var restart = true;
+    const Phase = enum { generate, run };
+    var phase: ?Phase = null;
+    var process: dev_process.Process = undefined;
+    defer if (phase != null) {
+        _ = process.finish(io) catch {};
+    };
+    std.debug.print("kokow dev: watching Zig, IDL and HTTP mappings\n", .{});
+    while (!dev_process.Interrupt.requested()) {
+        if (restart) {
+            const next: Phase = if (generate) .generate else .run;
+            process.start(io, if (generate) generate_args else run_args) catch |err| {
+                std.debug.print("kokow dev: could not start zig build {t}: {s}\n", .{ next, @errorName(err) });
+                return err;
+            };
+            phase = next;
+            restart = false;
+        }
+        try std.Io.sleep(io, .fromMilliseconds(250), .awake);
+        if (dev_process.Interrupt.requested()) break;
+        const current = try scanProject(io, allocator);
+        if (!std.meta.eql(current, previous)) {
+            const contract_changed = current.contract_count != previous.contract_count or current.contracts != previous.contracts;
+            generate = auto_generate and (generate or contract_changed);
             previous = current;
-            child = try std.process.spawn(io, .{ .argv = argv.items });
+            if (phase != null) {
+                phase = null;
+                _ = try process.finish(io);
+            }
+            std.debug.print("kokow dev: inputs changed; rebuilding\n", .{});
+            restart = true;
+        } else if (phase != null and process.done.load(.acquire)) {
+            const finished = phase.?;
+            phase = null;
+            const term = try process.finish(io);
+            if (finished == .generate and term.success()) {
+                generate = false;
+                restart = true;
+            } else {
+                std.debug.print("kokow dev: zig build {t} {f}; waiting for edits\n", .{ finished, term });
+            }
         }
     }
 }
 
-fn projectFingerprint(io: std.Io, allocator: std.mem.Allocator) !u64 {
-    var walker = try std.Io.Dir.cwd().walk(allocator);
-    defer walker.deinit();
-    var hash: u64 = 0;
-    while (try walker.next(io)) |entry| {
-        if (entry.kind != .file) continue;
-        if (!isWatched(entry.path)) continue;
-        const stat = try entry.dir.statFile(io, entry.basename, .{});
-        hash = std.hash.Wyhash.hash(hash, entry.path);
-        hash = std.hash.Wyhash.hash(hash, std.mem.asBytes(&stat.mtime));
-        hash +%= @as(u64, @intCast(stat.size));
-    }
-    return hash;
+const Fingerprint = struct {
+    source: u64 = 0,
+    contracts: u64 = 0,
+    contract_count: usize = 0,
+};
+
+fn scanProject(io: std.Io, allocator: std.mem.Allocator) !Fingerprint {
+    return projectFingerprint(io, allocator) catch |err| {
+        std.debug.print("kokow dev: source scan failed: {s}\n", .{@errorName(err)});
+        return err;
+    };
 }
 
-fn isWatched(path: []const u8) bool {
-    return std.mem.eql(u8, path, "build.zig") or std.mem.eql(u8, path, "build.zig.zon") or
-        std.mem.startsWith(u8, path, "src\\") or std.mem.startsWith(u8, path, "src/") or
-        std.mem.endsWith(u8, path, ".idl") or std.mem.endsWith(u8, path, ".json");
+fn projectFingerprint(io: std.Io, allocator: std.mem.Allocator) !Fingerprint {
+    var root = try std.Io.Dir.cwd().openDir(io, ".", .{ .iterate = true });
+    defer root.close(io);
+    var walker = try root.walkSelectively(allocator);
+    defer walker.deinit();
+    var fingerprint: Fingerprint = .{};
+    while (try walker.next(io)) |entry| {
+        if (entry.kind == .directory) {
+            const source_dir = std.mem.eql(u8, entry.basename, "src") or std.mem.eql(u8, entry.basename, "contracts");
+            if (entry.depth() <= 32 and (entry.depth() > 1 or source_dir)) {
+                walker.enter(io, entry) catch |err| switch (err) {
+                    error.FileNotFound => continue,
+                    else => return err,
+                };
+            }
+            continue;
+        }
+        if (entry.kind != .file) continue;
+        const contract = std.mem.endsWith(u8, entry.basename, ".idl") or std.mem.endsWith(u8, entry.basename, ".http.json");
+        if (!contract and entry.depth() == 1 and !std.mem.eql(u8, entry.path, "build.zig") and
+            !std.mem.eql(u8, entry.path, "build.zig.zon")) continue;
+        const stat = entry.dir.statFile(io, entry.basename, .{}) catch |err| switch (err) {
+            error.FileNotFound => continue,
+            else => return err,
+        };
+        var entry_hash = std.hash.Wyhash.hash(0, entry.path);
+        entry_hash = std.hash.Wyhash.hash(entry_hash, std.mem.asBytes(&stat.mtime));
+        entry_hash = std.hash.Wyhash.hash(entry_hash, std.mem.asBytes(&stat.size));
+        if (contract) {
+            fingerprint.contract_count += 1;
+            fingerprint.contracts +%= entry_hash;
+        } else fingerprint.source +%= entry_hash;
+    }
+    return fingerprint;
 }
 
 fn runChild(io: std.Io, argv: []const []const u8) !void {

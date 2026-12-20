@@ -7,6 +7,33 @@ export interface HealthOutput {
   status: string;
 }
 
+export interface ListItemsInput {
+
+}
+
+export interface CreateItem {
+  name: string;
+}
+
+export interface Item {
+  id: number;
+  name: string;
+}
+
+export interface ItemId {
+
+}
+
+export interface UpdateItem {
+  name: string;
+}
+
+export interface EmptyOutput {
+
+}
+
+export type ItemList = Item[];
+
 export interface StructuredError { error: { code: string; message: string } }
 
 export class KokoWApiError extends Error {
@@ -21,18 +48,21 @@ export class KokoWApiError extends Error {
   }
 }
 
-export interface HealthServiceClientOptions {
+export interface KokoAppServiceClientOptions {
   baseUrl: string;
   fetch?: typeof fetch;
+  bearerToken?: string | (() => string);
 }
 
-export class HealthServiceClient {
+export class KokoAppServiceClient {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
+  private readonly bearerToken: KokoAppServiceClientOptions["bearerToken"];
 
-  constructor(options: HealthServiceClientOptions) {
+  constructor(options: KokoAppServiceClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
     this.fetchImpl = options.fetch ?? globalThis.fetch;
+    this.bearerToken = options.bearerToken;
     if (!this.fetchImpl) throw new Error("A fetch implementation is required");
   }
 
@@ -40,12 +70,37 @@ export class HealthServiceClient {
     return this.request<HealthOutput>(("" + "/" + "health"), "GET");
   }
 
-  private async request<T>(path: string, method: string, input?: unknown): Promise<T> {
+  async listItems(query: { limit?: string; offset?: string; filter?: string; sort?: string } = {}): Promise<ItemList> {
+    return this.request<ItemList>(("" + "/" + "v1" + "/" + "items") + (() => { const params = new URLSearchParams(); if (query.limit !== undefined) params.set("limit", query.limit); if (query.offset !== undefined) params.set("offset", query.offset); if (query.filter !== undefined) params.set("filter", query.filter); if (query.sort !== undefined) params.set("sort", query.sort); const encoded = params.toString(); return encoded ? "?" + encoded : ""; })(), "GET", undefined, true);
+  }
+
+  async createItem(input: CreateItem): Promise<Item> {
+    return this.request<Item>(("" + "/" + "v1" + "/" + "items"), "POST", input, true);
+  }
+
+  async getItem(id: string): Promise<Item> {
+    return this.request<Item>(("" + "/" + "v1" + "/" + "items" + "/" + encodeURIComponent(id)), "GET", undefined, true);
+  }
+
+  async updateItem(id: string, input: UpdateItem): Promise<Item> {
+    return this.request<Item>(("" + "/" + "v1" + "/" + "items" + "/" + encodeURIComponent(id)), "PATCH", input, true);
+  }
+
+  async deleteItem(id: string): Promise<void> {
+    return this.request<void>(("" + "/" + "v1" + "/" + "items" + "/" + encodeURIComponent(id)), "DELETE", undefined, true);
+  }
+
+  private async request<T>(path: string, method: string, input?: unknown, authenticated = false): Promise<T> {
     const init: RequestInit = {
       method,
       headers: { "content-type": "application/json" },
     };
     if (input !== undefined) init.body = JSON.stringify(input);
+    if (authenticated) {
+      const token = typeof this.bearerToken === "function" ? this.bearerToken() : this.bearerToken;
+      if (token) init.headers = { ...init.headers, authorization: "Bearer " + token };
+      init.redirect = "error";
+    }
     const response = await this.fetchImpl(this.baseUrl + path, init);
     if (!response.ok) {
       let body: StructuredError = { error: { code: "http_error", message: "HTTP " + response.status } };

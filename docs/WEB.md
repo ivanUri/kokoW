@@ -21,9 +21,10 @@ GET and HEAD use the same representation. Cache policy defaults to no-store;
 weak tags and lists) with a bodyless 304. Use `.immutable` only for versioned
 public URLs. All served assets include nosniff. Applications own CSP and
 access policy; credential-protected responses are forced to no-store by the
-credential middleware. Taskboard now consumes this public API directly.
-This is a registered asset manifest, not directory browsing, range downloads,
-or runtime file streaming.
+credential middleware. An optional `.gzip = @embedFile("app.js.gz")` adds a
+prebuilt representation. The server selects it according to Accept-Encoding
+and sends Vary plus a representation-specific validator. Identity remains
+available to clients that omit compression support.
 
 ## Multipart forms and file uploads
 
@@ -59,6 +60,12 @@ types are untrusted metadata, not storage paths or verified content types.
 Generate storage keys independently, validate content and quota/authorization
 before persistence, and handle parser limit errors as appropriate (e.g. 413).
 
+For local disk persistence, `web.uploads.Store` borrows a private directory
+and I/O handle. Call `store.persist(part.data)` after application validation
+and quota checks. The store enforces its per-file cap, writes before
+publication, and returns an opaque key. Configure aggregate quotas,
+authorization and retention where the application's data policy lives.
+
 ## File downloads without buffering the whole file
 
 Open a trusted regular file as application-owned state; do not construct
@@ -84,5 +91,7 @@ optional adapter for frames. Run `zig build -Dwith-websocket=true
 websocket-check` and `node scripts/websocket-smoke.ts` for the actual TCP
 demo (fixture bearer token is not a real credential). Koko WebSocket
 handles RFC6455 data and control frames; the native blocking adapter uses
-one worker per session with finite I/O budgets. Heartbeat scheduling,
-compression negotiation and application reconnect policy remain separate.
+one worker per session with finite I/O budgets. Poll-driven transport owners
+can call `Session.enableHeartbeat` and advance `tick` even while idle. A
+matching pong clears the pending heartbeat, and a missed pong reports
+`HeartbeatTimeout`. The application owns reconnect and resubscription policy.

@@ -1,14 +1,14 @@
-const std = @import("std");
 const w = @import("kokow");
+const contract = @import("contract");
 const Service = @import("service.zig").Service;
 
-pub fn health(ctx: *w.Context) !w.Response {
+pub fn health(ctx: *w.Context, _: contract.HealthInput) !contract.HealthOutput {
     const service = ctx.service(Service) orelse return error.HealthServiceUnavailable;
-    return w.Response.json(ctx.allocator, service.check());
+    return service.check();
 }
 
 pub fn ready(ctx: *w.Context) !w.Response {
     const service = ctx.service(Service) orelse return w.Response.text("not ready").withStatus(.service_unavailable);
-    if (std.mem.eql(u8, service.check().status, "ok")) return w.Response.text("ready");
+    if (service.repository.ready(ctx)) return w.Response.text("ready");
     return w.Response.text("not ready").withStatus(.service_unavailable);
 }

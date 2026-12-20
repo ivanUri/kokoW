@@ -1,18 +1,30 @@
 const std = @import("std");
 const w = @import("kokow");
 
-pub fn install(app: *w.Application, guard: *w.security.auth.Guard) !void {
-    try app.provide(w.security.auth.Guard, guard);
-}
+const credentials = w.security.credentials;
 
-pub fn middleware() w.Middleware {
-    return w.security.auth.require;
-}
+pub const Policy = struct {
+    entries: [1]credentials.Entry = undefined,
+    store: credentials.Store = undefined,
+    policy: credentials.Policy = undefined,
 
-pub fn authenticate(request: w.Request) w.security.auth.Result {
-    const value = request.header("authorization") orelse return .missing;
-    if (!std.mem.startsWith(u8, value, "Bearer ")) return .invalid;
-    const token = value[7..];
-    if (token.len == 0) return .invalid;
-    return .{ .authenticated = token };
+    pub fn install(self: *Policy, app: *w.Application, token: ?[]const u8) !void {
+        self.store = try credentials.Store.init(&self.entries);
+        if (token) |value| try self.store.registerBearer(value, "operator", now(), std.time.ms_per_day);
+        self.policy = .{ .store = &self.store, .kind = .bearer, .now_ms = now };
+        try app.provide(credentials.Policy, &self.policy);
+    }
+
+    fn now() u64 {
+        return @intCast(@max(0, std.Io.Clock.awake.now(std.Io.Threaded.global_single_threaded.io()).toMilliseconds()));
+    }
+};
+
+pub fn require(ctx: *w.Context, next: w.Next) anyerror!w.Response {
+    var response = try credentials.requireBearer(ctx, next);
+    if (response.status == .unauthorized) {
+        response.content_type = "application/json";
+        response.body = "{\"error\":{\"code\":\"unauthorized\",\"message\":\"Valid bearer required\"}}";
+    }
+    return response;
 }

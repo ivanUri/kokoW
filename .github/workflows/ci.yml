@@ -44,17 +44,31 @@ jobs:
       - run: node scripts/smoke.ts
       - run: node scripts/shutdown-smoke.ts
       - run: node scripts/progress.ts
-      - name: Build minimal example
-        working-directory: examples/minimal
-        run: zig build
-      - name: Build and test Taskboard application
-        working-directory: examples/taskboard
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+      - name: Bounded native fuzz campaign
+        run: zig build taxonomy-test --fuzz=10K
+      - name: Audit pinned browser tooling
+        working-directory: examples/koko-api
+        run: npm audit --audit-level=high
+      - name: Compare facade and builder workloads
         run: |
-          zig build test --summary all
-          zig build
-      - name: Run Taskboard loopback smoke
-        working-directory: examples/taskboard
-        run: node smoke.ts
+          zig build facade-bench -Doptimize=ReleaseFast
+          node benchmarks/facade.ts --iterations 250 --warmup 32 --concurrency 16 --repeats 4 > facade-benchmark.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: facade-benchmark
+          path: facade-benchmark.json
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -71,26 +85,6 @@ jobs:
       - run: zig build -Dwith-idl=true idl-check --summary all
       - run: zig build -Dwith-websocket=true websocket-check --summary all
       - run: node scripts/websocket-smoke.ts
-  taskboard-browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: examples/taskboard
-    steps:
-      - uses: actions/checkout@v4
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.1
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24.24.0"
-      - run: zig build
-      - run: npm ci --ignore-scripts
-      - run: npm run typecheck
-      - run: npx playwright install --with-deps chromium --only-shell
-      - run: npm run browser
-
   postgres-crud:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -125,6 +119,18 @@ jobs:
           zig build generate
           zig build test --summary all
           zig build
+      - name: Verify production-layout application against a separate database
+        env:
+          PGPASSWORD: kokow_test
+          KOKOW_APP_TEST_DATABASE_URL: postgresql://kokow_test:kokow_test@127.0.0.1:5432/koko_app_test
+        run: |
+          createdb -h 127.0.0.1 -U kokow_test koko_app_test
+          (cd koko-app && zig build generate test --summary all && zig build -Doptimize=ReleaseSafe)
+          git diff --exit-code -- koko-app/generated
+          node koko-app/sdk-smoke.ts
+      - name: Build production-layout container image
+        working-directory: koko-app
+        run: docker build -t kokow-app-ci .
       - run: git diff --exit-code -- examples/koko-api/generated
       - name: Real generated SDK CRUD, errors, concurrency, reconnect and restart
         env:

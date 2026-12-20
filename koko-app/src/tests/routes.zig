@@ -17,5 +17,6 @@ test "OpenAPI document is exposed" {
     defer arena.deinit();
     const response = runtime.app.handle(arena.allocator(), try w.Request.init(.GET, "/openapi.json", &.{}, ""));
     try std.testing.expectEqual(w.Status.ok, response.status);
-    try std.testing.expect(std.mem.find(u8, response.body, "HealthService API") != null);
+    try std.testing.expect(std.mem.find(u8, response.body, "KokoAppService API") != null);
+    try std.testing.expect(std.mem.find(u8, response.body, "/v1/items/{id}") != null);
 }

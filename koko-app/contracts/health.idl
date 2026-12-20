@@ -2,6 +2,33 @@ dictionary HealthInput {};
 dictionary HealthOutput {
     required DOMString status;
 };
-interface HealthService {
+dictionary Item {
+    required long long id;
+    required DOMString name;
+};
+typedef sequence<Item> ItemList;
+dictionary ListItemsInput {
+    DOMString? limit = null;
+    DOMString? offset = null;
+    DOMString? filter = null;
+    DOMString? sort = null;
+};
+dictionary ItemId {
+    required DOMString id;
+};
+dictionary CreateItem {
+    required DOMString name;
+};
+dictionary UpdateItem {
+    required DOMString id;
+    required DOMString name;
+};
+dictionary EmptyOutput {};
+interface KokoAppService {
     HealthOutput health(optional HealthInput input = {});
+    ItemList listItems(optional ListItemsInput input = {});
+    Item createItem(CreateItem input);
+    Item getItem(ItemId input);
+    Item updateItem(UpdateItem input);
+    EmptyOutput deleteItem(ItemId input);
 };

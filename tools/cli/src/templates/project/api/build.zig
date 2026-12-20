@@ -53,6 +53,7 @@ pub fn build(b: *std.Build) void {
     const openapi_file = generate_client.addOutputFileArg("health.openapi.json");
     generate_client.addArg("--client");
     const client_file = generate_client.addOutputFileArg("health.ts");
+    app.root_module.addAnonymousImport("openapi_document", .{ .root_source_file = openapi_file });
     const publish = b.addUpdateSourceFiles();
     publish.addCopyFileToSource(contract_file, "generated/health.contract.zig");
     publish.addCopyFileToSource(mapping_file, "generated/health.generated.zig");

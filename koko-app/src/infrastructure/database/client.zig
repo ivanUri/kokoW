@@ -1,23 +1,66 @@
 const w = @import("kokow");
+const std = @import("std");
+const Postgres = @import("postgres").Postgres;
 const config = @import("config.zig");
+const migrations = @import("migrations.zig");
+const seed = @import("seed.zig");
 
-/// Application-owned database boundary. The concrete libpq connection is
-/// wired in the PostgreSQL phase; repositories depend on this boundary rather
-/// than on a vendor API.
+/// The composition root keeps the client at a stable address until Runtime
+/// has shut down. The driver context borrows the embedded Postgres instance.
 pub const Client = struct {
-    settings: config.Config,
-    database: ?*w.database.Database = null,
+    postgres: ?Postgres = null,
+    database: ?w.database.Database = null,
+    setup: w.DatabaseSetup = undefined,
 
-    pub fn init(settings: config.Config) !Client {
+    pub fn configure(self: *Client, allocator: std.mem.Allocator, settings: config.Config) !void {
         try settings.validate();
-        return .{ .settings = settings };
+        const url = settings.url orelse return;
+        self.postgres = try Postgres.initWithOptions(allocator, url, .{
+            .connect_timeout_seconds = settings.connect_timeout_seconds,
+            .statement_timeout_ms = settings.statement_timeout_ms,
+            .lock_timeout_ms = settings.lock_timeout_ms,
+        });
+        errdefer {
+            self.postgres.?.deinit();
+            self.postgres = null;
+        }
+        self.database = try w.database.Database.init(allocator, self.postgres.?.driver(), settings.min_connections, settings.max_connections);
     }
 
-    pub fn isConfigured(self: *const Client) bool {
-        return self.settings.enabled();
+    pub fn install(self: *Client, app: *w.Application, seed_enabled: bool) !void {
+        if (self.database) |*database| {
+            self.setup = .{ .database = database, .migrations = &migrations.all, .seed = if (seed_enabled) seed.apply else null };
+            try w.installDatabase(app, &self.setup);
+        }
     }
 
     pub fn isReady(self: *const Client) bool {
-        return self.database != null;
+        return if (self.database) |*database| database.started else false;
+    }
+
+    pub fn query(self: *Client, ctx: *w.Context, statement: w.database.Query) !w.database.Result {
+        try ctx.check();
+        const db = if (self.database) |*database| database else return error.DatabaseUnavailable;
+        const options: w.database.AcquireOptions = .{
+            .io = ctx.io,
+            .timeout_ms = if (ctx.io != null) 1000 else null,
+            .cancellation = .{ .context = ctx, .is_cancelled = cancelled },
+        };
+        return db.queryWithOptions(options, ctx.allocator, statement) catch |err| switch (err) {
+            error.OutOfMemory => error.OutOfMemory,
+            else => error.DatabaseUnavailable,
+        };
+    }
+
+    fn cancelled(raw: *anyopaque) bool {
+        const ctx: *const w.Context = @ptrCast(@alignCast(raw));
+        ctx.check() catch return true;
+        return false;
+    }
+
+    pub fn deinit(self: *Client) void {
+        if (self.database) |*database| database.deinit() catch unreachable;
+        if (self.postgres) |*postgres| postgres.deinit();
+        self.* = .{};
     }
 };

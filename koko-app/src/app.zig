@@ -2,7 +2,6 @@ const std = @import("std");
 const w = @import("kokow");
 const settings_mod = @import("config/settings.zig");
 const database_client = @import("infrastructure/database/client.zig");
-const database_lifecycle = @import("infrastructure/database/lifecycle.zig");
 const logger_mod = @import("infrastructure/logging/logger.zig");
 const auth = @import("infrastructure/auth/guard.zig");
 const request_id = @import("middleware/request_id.zig");
@@ -23,6 +22,7 @@ pub const App = struct {
 
     pub fn deinit(self: *App) void {
         self.http.deinit();
+        self.services.database.deinit();
         self.allocator.destroy(self.services);
         self.* = undefined;
     }
@@ -39,13 +39,12 @@ pub const App = struct {
 const Services = struct {
     logger: logger_mod.Logger,
     database: database_client.Client,
-    database_lifecycle: database_lifecycle.Lifecycle,
     health_repository: HealthRepository,
     health_service: HealthService,
     greeting_service: GreetingService,
     items_repository: ItemsRepository,
     items_service: ItemsService,
-    guard: w.security.auth.Guard,
+    guard: auth.Policy,
 };
 
 pub fn create(allocator: std.mem.Allocator, settings: *const settings_mod.Settings) !App {
@@ -67,16 +66,16 @@ pub fn create(allocator: std.mem.Allocator, settings: *const settings_mod.Settin
     errdefer allocator.destroy(services);
     services.* = .{
         .logger = .{},
-        .database = try database_client.Client.init(.{ .url = settings.database_url }),
-        .database_lifecycle = undefined,
+        .database = .{},
         .health_repository = undefined,
         .health_service = undefined,
         .greeting_service = .{},
         .items_repository = undefined,
         .items_service = undefined,
-        .guard = .{ .authenticate = auth.authenticate },
+        .guard = .{},
     };
-    services.database_lifecycle = .{ .client = &services.database };
+    try services.database.configure(allocator, .{ .url = settings.database_url });
+    errdefer services.database.deinit();
     services.health_repository = .{ .client = &services.database };
     services.health_service = .{ .repository = &services.health_repository };
     services.items_repository = .{ .client = &services.database };
@@ -86,14 +85,11 @@ pub fn create(allocator: std.mem.Allocator, settings: *const settings_mod.Settin
     try http.get("/openapi.json", openapi.handle);
     try http.provide(database_client.Client, &services.database);
     try http.provide(logger_mod.Logger, &services.logger);
-    try auth.install(&http, &services.guard);
-    try http.addLifecycleHook(services.database_lifecycle.hook());
+    try services.guard.install(&http, if (settings.bearer) |secret| secret.bytes else null);
+    try services.database.install(&http, settings.seed_enabled);
     try health.register(&http, &services.health_service);
     try greeting.register(&http, &services.greeting_service);
     try items.register(&http, &services.items_service);
 
-    // Auth is registered and ready for protected modules; no business route
-    // is protected until its authorization policy is defined in a later phase.
-    _ = auth.middleware;
     return .{ .allocator = allocator, .http = http, .services = services };
 }

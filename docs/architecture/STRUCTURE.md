@@ -72,7 +72,9 @@ engine or probe state machine.
 
 `mountMetricsEndpoint` and `Application.withMetrics` expose the existing
 transport-neutral atomic counters through an explicit bounded `/metrics`
-endpoint. Structured log and trace exporters remain application-owned.
+endpoint. `ObservabilityHooks.structured` formats redacted request metadata as
+bounded JSON lines through an application-owned writer; the framework never
+owns the destination stream.
 
 ## Responsibilities and contracts
 
@@ -237,6 +239,20 @@ restore remain deployment tooling in the example/CI, not runtime dependencies.
 Scaffold source lives only under `tools/cli/src/templates/project` (see
 [ADR 0026](adr/0026-starter-project-layout.md)). HTTP generator templates remain
 under `tools/templates`.
+
+The CLI owns the dev watcher and its process tree. Clean scaffolds and the
+PostgreSQL example provide live application evidence. See [ADR 0041](adr/0041-dev-watch-and-example-evidence.md).
+
+`koko-app` composes its own PostgreSQL pool, migrates app tables and implements
+versioned typed CRUD above the framework integrations. See [ADR 0042](adr/0042-production-layout-postgres-contract.md).
+
+The web asset manifest negotiates optional precompressed public bytes, and
+the upload store atomically publishes a validated blob in a borrowed private
+directory. See [ADR 0043](adr/0043-precompressed-public-assets.md).
+
+The optional WebSocket adapter can enable the existing codec heartbeat when
+the transport owner polls the session. The blocking serve loop has no timer
+wakeup. See [ADR 0044](adr/0044-websocket-poll-driven-heartbeat.md).
 
 Finite socket timeouts remain runtime-owned. The Windows deadline guard is
 joined before the operation releases its socket; see [ADR 0027](adr/0027-windows-socket-deadlines.md).

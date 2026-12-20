@@ -34,6 +34,18 @@ pub fn build(b: *std.Build) !void {
     b.installArtifact(cli);
     b.step("cli", "Build the KokoW developer CLI").dependOn(&cli.step);
 
+    const facade_bench = b.addExecutable(.{
+        .name = "kokow-facade-bench",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("benchmarks/facade.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "kokow", .module = mod }},
+        }),
+    });
+    const install_facade = b.addInstallArtifact(facade_bench, .{});
+    b.step("facade-bench", "Install the high-level versus low-level benchmark").dependOn(&install_facade.step);
+
     const tests = b.addTest(.{ .root_module = mod });
     const run_tests = b.addRunArtifact(tests);
     const integration_tests = b.addTest(.{
@@ -151,12 +163,14 @@ pub fn build(b: *std.Build) !void {
             "tests/integration/http_server.zig",
             "tests/taxonomy.zig",
             "tests/unit/contracts.zig",
+            "tests/unit/observability.zig",
             "tests/contract/http_mapping.zig",
             "tests/conformance/http1.zig",
             "tests/security/boundaries.zig",
             "tests/fuzz/http_targets.zig",
             "examples/server.zig",
             "examples/websocket.zig",
+            "benchmarks/facade.zig",
             "examples/koko-api/build.zig",
             "examples/koko-api/src",
             "examples/koko-api/contracts/echo_test.zig",

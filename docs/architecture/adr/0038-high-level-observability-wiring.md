@@ -34,9 +34,11 @@ configuration to `runtime.server.Options`.
 ## Consequences
 
 High-level applications can opt into request metrics and expose a stable,
-bounded text endpoint without manually constructing server options. Structured
-log and trace exporters remain application/deployment-owned. Applications must
-keep the hook and metrics owners alive for the runtime lifetime.
+bounded text endpoint without manually constructing server options. Durable log
+delivery, trace export and alerting remain application/deployment-owned;
+bounded structured request formatting is documented separately in ADR-0040.
+Applications must keep the hook and metrics owners alive for the runtime
+lifetime.
 
 ## Migration / rollback
 

@@ -241,3 +241,27 @@ The high-level facade now forwards the existing observability hook and metrics
 contracts into `Application.run`; the stable root can explicitly mount a
 bounded Prometheus-compatible `/metrics` endpoint. This adds no second counter
 or exporter implementation. See ADR-0038.
+
+The native CLI `dev` command now owns child cleanup on watcher exit and emits
+diagnostics for failed child startup and source scanning. Its polling/restart
+behavior remains intentionally small; complete native host verification is
+still a CLI checklist item. See ADR-0039.
+
+Observability hooks now provide bounded JSON-line formatting for redacted
+request records and framework events through a borrowed application writer.
+The framework owns escaping and the no-query/header/body contract; applications
+still own the output destination and lifecycle. See ADR-0040.
+
+The CLI supervises generation and build/run trees and refreshes contract
+artifacts on edits. CI and current evidence point to generated starter and
+PostgreSQL application smoke tests following the retirement of the old
+Taskboard and static minimal packages. See ADR-0041.
+
+The repository production layout now owns a live libpq-backed service, app
+migrations, opt-in seed, bearer authorization and generated versioned CRUD.
+Pagination and filter policy live in the application. See ADR-0042.
+
+The web subsystem now owns representation negotiation for optional prebuilt
+gzip assets and bounded atomic storage for validated blobs. The optional
+WebSocket adapter lets polling transports enable the existing codec heartbeat.
+See ADR-0043 and ADR-0044.

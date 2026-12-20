@@ -35,17 +35,21 @@ is installed as a typed service and lifecycle resource through the builder.
 
 ## Modules
 
-- http.zig: native request/response value types, raw target validation, JSON.
-- router.zig: path grammar, parameter extraction, ambiguity checks.
-- app.zig: route resolution, global and route-scoped middleware, route groups,
-  generic error mapping and typed service access through Context.
+- src/http/: native request/response value types, raw target validation, JSON,
+  HTTP/1 framing and multipart contracts.
+- src/routing/: path grammar, parameter extraction, ambiguity checks, compiled
+  route ordering and reverse URL generation.
+- src/core/application.zig: route resolution, global and route-scoped
+  middleware, generic error mapping and typed service access through Context.
 - core/config.zig: bounded application composition settings.
 - core/builder.zig: startup composition and Runtime ownership.
 - core/module.zig: dependency validation and ordered module configuration.
-- core/services.zig: typed, non-owning service registry.
+- src/services/registry.zig: typed, non-owning service registry.
 - core/lifecycle.zig: deterministic startup and reverse shutdown hooks.
-- server.zig: bounded HTTP/1 transport adapter using standard library primitives.
-- root.zig: stable entry point exposing the initial library API.
+- src/runtime/server.zig: bounded HTTP/1 transport adapter using standard
+  library primitives, worker-pool admission, deadlines and shutdown drain.
+- src/root.zig: stable entry point exposing the public library API and
+  high-level composition helpers.
 
 ## Ownership and routing
 
@@ -80,10 +84,12 @@ overrides of connection/framing headers. The request arena owns transient
 allocations through final response write. Handler failures are converted to an
 opaque 500 response. No request data is logged by default.
 
-The server intentionally accepts one request per connection and serves
-sequentially. HEAD body elision and HTTP framing are handled by std.http. Invalid
-heads that cannot be parsed are closed, not passed to handlers. There is no
-production deadline, TLS, concurrency or connection admission control yet.
+Each connection serves requests sequentially within a bounded keep-alive
+budget, while accepted connections run through the bounded worker pool. HEAD
+body elision and HTTP framing are handled by the HTTP/1 subsystem. Invalid
+heads that cannot be parsed are closed, not passed to handlers. Read/write and
+shutdown deadlines, cancellation and queue admission are runtime options;
+native TLS/QUIC and HTTP/2 remain edge/application deployment concerns.
 
 ## Performance and security rules
 

@@ -157,25 +157,25 @@
       "module_id": "web",
       "path": "src/web",
       "responsibility": "web-facing adapters and rendering integration points",
-      "public_api": ["Asset", "File", "Bundle", "assets.handler", "files.Download", "api_docs.handler"],
+      "public_api": ["Asset", "File", "File.gzip", "Bundle", "assets.handler", "files.Download", "uploads.Store", "api_docs.handler"],
       "allowed_dependencies": ["core", "http", "routing", "middleware", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Frontend integration is optional and does not enter the native runtime by default"],
-      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "examples/taskboard/src/web/app.ts", "tests/integration/http_server.zig", "examples/taskboard/src/main.zig", "examples/taskboard/smoke.ts", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "tests/integration/http_server.zig"],
+      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "tests/integration/http_server.zig", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
       "blockers": []
     },
     {
       "module_id": "observability",
       "path": "src/observability",
       "responsibility": "logging, metrics and tracing interfaces with optional sinks",
-      "public_api": ["Logger", "Metrics", "Tracer"],
+      "public_api": ["Logger", "Metrics", "Tracer", "StructuredWriter", "formatRequestJson", "formatEventJson"],
       "allowed_dependencies": ["core"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Observability is injectable and cannot own request or business state"],
-      "actual_evidence": ["src/observability/events.zig", "src/observability/root.zig", "src/runtime/server.zig", "src/runtime/health.zig", "src/core/high_level.zig", "src/root.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0010-operational-core-instrumentation.md", "docs/architecture/adr/0038-high-level-observability-wiring.md"],
-      "blockers": ["Structured log/trace exporters and alerting remain deferred"]
+      "actual_evidence": ["src/observability/events.zig", "src/observability/structured.zig", "src/observability/root.zig", "src/runtime/server.zig", "src/runtime/health.zig", "src/core/high_level.zig", "src/root.zig", "tests/integration/http_server.zig", "docs/architecture/adr/0010-operational-core-instrumentation.md", "docs/architecture/adr/0038-high-level-observability-wiring.md", "docs/architecture/adr/0040-bounded-structured-observability-writer.md"],
+      "blockers": ["Alerting and durable log delivery remain application/deployment-owned"]
     },
     {
       "module_id": "integrations",
@@ -210,7 +210,7 @@
       "implementation_status": "implemented",
       "test_status": "partial",
       "acceptance_criteria": ["CLI remains optional and does not become a native runtime dependency"],
-      "actual_evidence": ["tools/cli/src/main.zig", "build.zig", "tools/cli/src/templates/project", "docs/CLI.md", "docs/PROGRESS.md", "docs/architecture/adr/0016-native-cli-and-templates.md"],
+      "actual_evidence": ["tools/cli/src/main.zig", "tools/cli/src/dev_process.zig", "build.zig", "tools/cli/src/templates/project", "docs/CLI.md", "docs/PROGRESS.md", "docs/architecture/adr/0016-native-cli-and-templates.md", "docs/architecture/adr/0039-cli-dev-process-cleanup.md", "docs/architecture/adr/0041-dev-watch-and-example-evidence.md"],
       "blockers": ["Native CLI executable still needs host verification on Linux and macOS"]
     },
     {
@@ -265,13 +265,25 @@
       "module_id": "examples",
       "path": "examples",
       "responsibility": "consumer applications demonstrating public APIs",
-      "public_api": ["minimal example", "taskboard example", "contract example"],
+      "public_api": ["loopback demo", "PostgreSQL and IDL contract examples"],
       "allowed_dependencies": ["core", "runtime", "http", "routing", "middleware", "services", "contract", "web"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Examples consume public KokoW APIs and keep business logic outside framework modules"],
       "actual_evidence": ["examples/koko-api", "examples/koko-api/contracts", "examples/server.zig", "examples/koko-api/src/security/identities.zig", "docs/architecture/adr/0029-postgres-crud-owner-boundary.md", "docs/architecture/adr/0030-item-create-replay-and-write-admission.md", "docs/architecture/adr/0032-release-roles-and-probes.md", "examples/koko-api/deploy/grant-runtime.sql", "examples/koko-api/staging-smoke.ts"],
-      "blockers": ["Pre-existing uncommitted deletion of examples/minimal and examples/taskboard prevents smoke verification of those consumers"]
+      "blockers": []
+    },
+    {
+      "module_id": "koko-app",
+      "path": "koko-app",
+      "responsibility": "reference application owning its PostgreSQL and product policies",
+      "public_api": ["KokoAppService", "/v1/items", "api audit-prune"],
+      "allowed_dependencies": ["core", "contract", "integrations", "security", "scripts"],
+      "implementation_status": "implemented",
+      "test_status": "partial",
+      "acceptance_criteria": ["Generated SDK exercises application CRUD and bounded policies against an isolated PostgreSQL database"],
+      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "docs/architecture/adr/0042-production-layout-postgres-contract.md"],
+      "blockers": ["Docker image build awaits Linux CI verification"]
     },
     {
       "module_id": "tests-unit",
@@ -351,11 +363,11 @@
       "responsibility": "runnable application and browser-facing tests",
       "public_api": ["e2e test suites"],
       "allowed_dependencies": ["examples", "runtime", "testing"],
-      "implementation_status": "missing",
+      "implementation_status": "partial",
       "test_status": "partial",
-      "acceptance_criteria": ["Minimal and Taskboard behavior can be exercised outside example-local harnesses"],
-      "actual_evidence": ["examples/taskboard/smoke.ts", "examples/taskboard/browser_test.ts"],
-      "blockers": ["Directory exists but contains no migrated e2e suites"]
+      "acceptance_criteria": ["Generated starters and PostgreSQL applications have executable smoke coverage"],
+      "actual_evidence": ["scripts/cli-smoke.ts", "koko-app/sdk-smoke.ts", "examples/koko-api/sdk-smoke.ts", "examples/koko-api/api-docs-smoke.ts", "docs/architecture/adr/0042-production-layout-postgres-contract.md"],
+      "blockers": ["Deployment and optional browser tests still require the target platform and tooling"]
     },
     {
       "module_id": "benchmarks",
@@ -366,7 +378,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Performance claims include repeatable commands, platform and raw result context"],
-      "actual_evidence": ["benchmarks/http.ts", "benchmarks/README.md"],
+      "actual_evidence": ["benchmarks/http.ts", "benchmarks/facade.ts", "benchmarks/facade.zig", "benchmarks/README.md"],
       "blockers": []
     },
     {

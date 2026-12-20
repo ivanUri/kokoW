@@ -130,7 +130,7 @@ if (!isFile(matrixPath)) {
       else if ([".zig", ".ts", ".js"].includes(extname(entry.name))) sourceFiles.push(child);
     }
   };
-  for (const directory of ["src", "tools", "packages", "examples", "tests", "scripts"]) walk(repoPath(directory));
+  for (const directory of ["src", "tools", "packages", "examples", "koko-app", "tests", "benchmarks", "scripts"]) walk(repoPath(directory));
 
   const resolveLocalImport = (from: string, specifier: string): string | null => {
     const looksLocal = specifier.startsWith(".") || /\.(zig|ts|js)$/.test(specifier);

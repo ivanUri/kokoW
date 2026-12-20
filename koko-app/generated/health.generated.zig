@@ -11,11 +11,76 @@ pub const mapping = w.contract.http.Mapping{
         .method = .GET,
         .path = "/health",
         .success_status = .ok,
-        .error_status = .internal_server_error,
+        .error_status = .bad_request,
         .request_type = "HealthInput",
         .response_type = "HealthOutput",
         .request_fields = &.{},
         .path_params = &.{},
+        .query_params = &.{},
+    },
+    .{
+        .operation_id = "listItems",
+        .idl_operation = "listItems",
+        .method = .GET,
+        .path = "/v1/items",
+        .success_status = .ok,
+        .error_status = .bad_request,
+        .request_type = "ListItemsInput",
+        .response_type = "ItemList",
+        .request_fields = &.{},
+        .path_params = &.{},
+        .query_params = &.{"limit", "offset", "filter", "sort"},
+    },
+    .{
+        .operation_id = "createItem",
+        .idl_operation = "createItem",
+        .method = .POST,
+        .path = "/v1/items",
+        .success_status = .created,
+        .error_status = .bad_request,
+        .request_type = "CreateItem",
+        .response_type = "Item",
+        .request_fields = &.{.{ .name = "name", .required = true }},
+        .path_params = &.{},
+        .query_params = &.{},
+    },
+    .{
+        .operation_id = "getItem",
+        .idl_operation = "getItem",
+        .method = .GET,
+        .path = "/v1/items/:id",
+        .success_status = .ok,
+        .error_status = .bad_request,
+        .request_type = "ItemId",
+        .response_type = "Item",
+        .request_fields = &.{},
+        .path_params = &.{"id"},
+        .query_params = &.{},
+    },
+    .{
+        .operation_id = "updateItem",
+        .idl_operation = "updateItem",
+        .method = .PATCH,
+        .path = "/v1/items/:id",
+        .success_status = .ok,
+        .error_status = .bad_request,
+        .request_type = "UpdateItem",
+        .response_type = "Item",
+        .request_fields = &.{.{ .name = "name", .required = true }},
+        .path_params = &.{"id"},
+        .query_params = &.{},
+    },
+    .{
+        .operation_id = "deleteItem",
+        .idl_operation = "deleteItem",
+        .method = .DELETE,
+        .path = "/v1/items/:id",
+        .success_status = .no_content,
+        .error_status = .bad_request,
+        .request_type = "ItemId",
+        .response_type = "EmptyOutput",
+        .request_fields = &.{},
+        .path_params = &.{"id"},
         .query_params = &.{},
     }
     },
@@ -25,31 +90,221 @@ comptime {
     mapping.validate() catch |err| @compileError(@errorName(err));
 }
 
-pub fn endpoint_health(comptime native: contract.HealthService.health) type {
+pub fn endpoint_health(comptime native: anytype, comptime on_error: anytype) type {
+    // The contextual handler still implements the pinned IDL operation types.
+    const signature = @typeInfo(@typeInfo(contract.KokoAppService.health).pointer.child).@"fn";
+    if (signature.param_types.len != 1) @compileError("HTTP operation must have exactly one input");
+    const input_type = signature.param_types[0] orelse @compileError("IDL operation must have a concrete input");
+    if (input_type != contract.HealthInput and input_type != ?contract.HealthInput)
+        @compileError("Mapping request type does not match IDL operation");
+    if (signature.return_type != contract.HealthOutput)
+        @compileError("Mapping response type does not match IDL operation");
     return struct {
         pub fn handle(ctx: *w.Context) !w.Response {
             const input: contract.HealthInput = .{};
-            const result: contract.HealthOutput = native(input);
+            const result: contract.HealthOutput = native(ctx, input) catch |err| return on_error(ctx, err);
             return (try w.Response.json(ctx.allocator, result)).withStatus(.ok);
         }
     };
 }
 
-pub fn route_health(comptime native: contract.HealthService.health) w.Route {
+pub fn route_health(comptime native: anytype, comptime on_error: anytype) w.Route {
     return .{
         .method = .GET,
         .pattern = "/health",
-        .handler = endpoint_health(native).handle,
+        .handler = endpoint_health(native, on_error).handle,
         .operation_id = "health",
     };
 }
 
-pub fn routes(comptime natives: anytype) [1]w.Route {
-    return .{
-        route_health(natives[0])
+pub fn endpoint_listItems(comptime native: anytype, comptime on_error: anytype) type {
+    // The contextual handler still implements the pinned IDL operation types.
+    const signature = @typeInfo(@typeInfo(contract.KokoAppService.listItems).pointer.child).@"fn";
+    if (signature.param_types.len != 1) @compileError("HTTP operation must have exactly one input");
+    const input_type = signature.param_types[0] orelse @compileError("IDL operation must have a concrete input");
+    if (input_type != contract.ListItemsInput and input_type != ?contract.ListItemsInput)
+        @compileError("Mapping request type does not match IDL operation");
+    if (signature.return_type != contract.ItemList)
+        @compileError("Mapping response type does not match IDL operation");
+    return struct {
+        pub fn handle(ctx: *w.Context) !w.Response {
+            const parsed = w.contract.http.parseJsonWithTransport(
+                ctx.allocator,
+                contract.ListItemsInput,
+                "{}",
+                mapping.operations[1].request_fields,
+                &.{
+                .{ .name = "limit", .value = ctx.query("limit"), .required = false },
+                .{ .name = "offset", .value = ctx.query("offset"), .required = false },
+                .{ .name = "filter", .value = ctx.query("filter"), .required = false },
+                .{ .name = "sort", .value = ctx.query("sort"), .required = false },
+                },
+            ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
+            defer parsed.deinit();
+            const result: contract.ItemList = native(ctx, parsed.value) catch |err| return on_error(ctx, err);
+            return (try w.Response.json(ctx.allocator, result)).withStatus(.ok);
+        }
     };
 }
 
-pub fn route(comptime native: contract.HealthService.health) w.Route {
-    return route_health(native);
+pub fn route_listItems(comptime native: anytype, comptime on_error: anytype) w.Route {
+    return .{
+        .method = .GET,
+        .pattern = "/v1/items",
+        .handler = endpoint_listItems(native, on_error).handle,
+        .operation_id = "listItems",
+    };
+}
+
+pub fn endpoint_createItem(comptime native: anytype, comptime on_error: anytype) type {
+    // The contextual handler still implements the pinned IDL operation types.
+    const signature = @typeInfo(@typeInfo(contract.KokoAppService.createItem).pointer.child).@"fn";
+    if (signature.param_types.len != 1) @compileError("HTTP operation must have exactly one input");
+    const input_type = signature.param_types[0] orelse @compileError("IDL operation must have a concrete input");
+    if (input_type != contract.CreateItem and input_type != ?contract.CreateItem)
+        @compileError("Mapping request type does not match IDL operation");
+    if (signature.return_type != contract.Item)
+        @compileError("Mapping response type does not match IDL operation");
+    return struct {
+        pub fn handle(ctx: *w.Context) !w.Response {
+            const parsed = w.contract.http.parseJson(
+                ctx.allocator,
+                contract.CreateItem,
+                ctx.request.body,
+                mapping.operations[2].request_fields,
+            ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
+            defer parsed.deinit();
+            const result: contract.Item = native(ctx, parsed.value) catch |err| return on_error(ctx, err);
+            return (try w.Response.json(ctx.allocator, result)).withStatus(.created);
+        }
+    };
+}
+
+pub fn route_createItem(comptime native: anytype, comptime on_error: anytype) w.Route {
+    return .{
+        .method = .POST,
+        .pattern = "/v1/items",
+        .handler = endpoint_createItem(native, on_error).handle,
+        .operation_id = "createItem",
+    };
+}
+
+pub fn endpoint_getItem(comptime native: anytype, comptime on_error: anytype) type {
+    // The contextual handler still implements the pinned IDL operation types.
+    const signature = @typeInfo(@typeInfo(contract.KokoAppService.getItem).pointer.child).@"fn";
+    if (signature.param_types.len != 1) @compileError("HTTP operation must have exactly one input");
+    const input_type = signature.param_types[0] orelse @compileError("IDL operation must have a concrete input");
+    if (input_type != contract.ItemId and input_type != ?contract.ItemId)
+        @compileError("Mapping request type does not match IDL operation");
+    if (signature.return_type != contract.Item)
+        @compileError("Mapping response type does not match IDL operation");
+    return struct {
+        pub fn handle(ctx: *w.Context) !w.Response {
+            const parsed = w.contract.http.parseJsonWithTransport(
+                ctx.allocator,
+                contract.ItemId,
+                "{}",
+                mapping.operations[3].request_fields,
+                &.{
+                .{ .name = "id", .value = ctx.param("id"), .required = true },
+                },
+            ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
+            defer parsed.deinit();
+            const result: contract.Item = native(ctx, parsed.value) catch |err| return on_error(ctx, err);
+            return (try w.Response.json(ctx.allocator, result)).withStatus(.ok);
+        }
+    };
+}
+
+pub fn route_getItem(comptime native: anytype, comptime on_error: anytype) w.Route {
+    return .{
+        .method = .GET,
+        .pattern = "/v1/items/:id",
+        .handler = endpoint_getItem(native, on_error).handle,
+        .operation_id = "getItem",
+    };
+}
+
+pub fn endpoint_updateItem(comptime native: anytype, comptime on_error: anytype) type {
+    // The contextual handler still implements the pinned IDL operation types.
+    const signature = @typeInfo(@typeInfo(contract.KokoAppService.updateItem).pointer.child).@"fn";
+    if (signature.param_types.len != 1) @compileError("HTTP operation must have exactly one input");
+    const input_type = signature.param_types[0] orelse @compileError("IDL operation must have a concrete input");
+    if (input_type != contract.UpdateItem and input_type != ?contract.UpdateItem)
+        @compileError("Mapping request type does not match IDL operation");
+    if (signature.return_type != contract.Item)
+        @compileError("Mapping response type does not match IDL operation");
+    return struct {
+        pub fn handle(ctx: *w.Context) !w.Response {
+            const parsed = w.contract.http.parseJsonWithTransport(
+                ctx.allocator,
+                contract.UpdateItem,
+                ctx.request.body,
+                mapping.operations[4].request_fields,
+                &.{
+                .{ .name = "id", .value = ctx.param("id"), .required = true },
+                },
+            ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
+            defer parsed.deinit();
+            const result: contract.Item = native(ctx, parsed.value) catch |err| return on_error(ctx, err);
+            return (try w.Response.json(ctx.allocator, result)).withStatus(.ok);
+        }
+    };
+}
+
+pub fn route_updateItem(comptime native: anytype, comptime on_error: anytype) w.Route {
+    return .{
+        .method = .PATCH,
+        .pattern = "/v1/items/:id",
+        .handler = endpoint_updateItem(native, on_error).handle,
+        .operation_id = "updateItem",
+    };
+}
+
+pub fn endpoint_deleteItem(comptime native: anytype, comptime on_error: anytype) type {
+    // The contextual handler still implements the pinned IDL operation types.
+    const signature = @typeInfo(@typeInfo(contract.KokoAppService.deleteItem).pointer.child).@"fn";
+    if (signature.param_types.len != 1) @compileError("HTTP operation must have exactly one input");
+    const input_type = signature.param_types[0] orelse @compileError("IDL operation must have a concrete input");
+    if (input_type != contract.ItemId and input_type != ?contract.ItemId)
+        @compileError("Mapping request type does not match IDL operation");
+    if (signature.return_type != contract.EmptyOutput)
+        @compileError("Mapping response type does not match IDL operation");
+    return struct {
+        pub fn handle(ctx: *w.Context) !w.Response {
+            const parsed = w.contract.http.parseJsonWithTransport(
+                ctx.allocator,
+                contract.ItemId,
+                "{}",
+                mapping.operations[5].request_fields,
+                &.{
+                .{ .name = "id", .value = ctx.param("id"), .required = true },
+                },
+            ) catch |err| return w.contract.http.errorResponse(ctx.allocator, err);
+            defer parsed.deinit();
+            const result: contract.EmptyOutput = native(ctx, parsed.value) catch |err| return on_error(ctx, err);
+            _ = result;
+            return .{ .status = .no_content };
+        }
+    };
+}
+
+pub fn route_deleteItem(comptime native: anytype, comptime on_error: anytype) w.Route {
+    return .{
+        .method = .DELETE,
+        .pattern = "/v1/items/:id",
+        .handler = endpoint_deleteItem(native, on_error).handle,
+        .operation_id = "deleteItem",
+    };
+}
+
+pub fn routes(comptime natives: anytype, comptime on_error: anytype) [6]w.Route {
+    return .{
+        route_health(natives[0], on_error),
+        route_listItems(natives[1], on_error),
+        route_createItem(natives[2], on_error),
+        route_getItem(natives[3], on_error),
+        route_updateItem(natives[4], on_error),
+        route_deleteItem(natives[5], on_error)
+    };
 }

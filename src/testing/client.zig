@@ -143,6 +143,17 @@ fn parseResponse(allocator: std.mem.Allocator, raw: []u8) !Response {
     };
 }
 
+fn parseOwnedResponse(allocator: std.mem.Allocator) !void {
+    const raw = try allocator.dupe(u8, "HTTP/1.1 200 OK\r\nx-first: one\r\nx-second: two\r\n\r\nbody");
+    errdefer allocator.free(raw);
+    var response = try parseResponse(allocator, raw);
+    response.deinit();
+}
+
+test "TestResponse releases partial header allocations on allocator failure" {
+    try std.testing.checkAllAllocationFailures(std.testing.allocator, parseOwnedResponse, .{});
+}
+
 fn testApp(allocator: std.mem.Allocator) !application.App {
     _ = allocator;
     const handler = struct {

@@ -7,8 +7,8 @@ implementation và evidence được xóa khỏi checklist; lịch sử xác min
 ## P0 — deployment và identity
 
 - [ ] Xác minh DNS, public TLS, UDP 443 và certificate renewal trên target thật.
-- [ ] Chạy native test trên Windows, Linux và macOS; cross-build không được
-  tính là runtime verification.
+- [ ] Chạy native test trên Linux và macOS, xác minh lại hai case deadline
+  đang skip trên Windows.
 - [ ] Bổ sung identity provider/login flow nếu product yêu cầu; không lưu
   plaintext password.
 - [ ] Diễn tập production backup/restore, secret rotation và rollback trên
@@ -20,24 +20,20 @@ implementation và evidence được xóa khỏi checklist; lịch sử xác min
 ## P1 — observability và performance
 
 - [ ] Đặt performance budget/SLA theo workload thực tế.
-- [ ] Có load-test gate với payload size, timeout và rejection cases.
 - [ ] Hoàn thiện E2E suite cho API, auth, database, restart, graceful shutdown
   và browser flow nếu application có frontend.
-- [ ] Chạy dependency audit và coverage-guided fuzz campaign phù hợp trong CI.
+- [ ] Quan sát coverage-guided fuzz campaign trên CI Linux và xác minh
+  dependency audit trên revision phát hành.
 
 ## P2 — product-facing extensions
 
-- [ ] Compression, upload persistence và bounded upload workflow nếu product
-  cần.
-- [ ] WebSocket heartbeat, reconnect, authentication và application event
-  lifecycle.
-- [ ] Pagination, filtering, sorting và API version/deprecation policy.
-- [ ] Audit log, data retention và privacy/deletion policy.
+- [ ] Chọn quota tổng, nơi lưu và retention cho upload trên target.
+- [ ] Xác minh chính sách WebSocket reconnect, resubscription và lifecycle sự kiện.
+- [ ] Chốt thời hạn giữ audit và chính sách privacy/deletion trên target.
 
 ## Release gate còn lại
 
 - [ ] P0 không còn mục chưa có owner hoặc acceptance test.
-- [ ] `node scripts/architecture.ts` PASS với 0 lỗi trên working tree đầy đủ.
 - [ ] Dependency audit và production security gate PASS.
 - [ ] Load/performance gate PASS theo SLA đã công bố.
 - [ ] E2E auth/database/restart/shutdown PASS trên target deployment.

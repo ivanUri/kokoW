@@ -918,6 +918,70 @@ updated with ADR-0036.
 | `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
 | `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |
 
+### Backlog implementation and verification — 2026-12-20
+
+Windows x64, Zig 0.17.1 and Node 22.23.5. Local and origin/main started at
+`b3ba87e`. That revision had already removed the static minimal and Taskboard
+packages. The present batch retired the two orphan Taskboard files and pointed
+current governance and CI evidence to clean scaffolds and PostgreSQL examples.
+Taskboard results earlier in this ledger are historical.
+
+The native CLI supervises a POSIX process group or Windows Job Object, regenerates
+contract artifacts and recovers from broken edits. The repository production
+layout runs generated versioned CRUD, PostgreSQL migrations and development
+seed with an operator bearer. It implements bounded collection queries,
+transactional mutation audit and bounded operator-triggered retention.
+The framework also gains precompressed public assets, bounded atomic uploads
+and opt-in WebSocket heartbeat on polling transports. ADR-0041 through ADR-0044
+record process, application, web and transport ownership.
+
+| Check | Actual result |
+|---|---|
+| `node scripts/architecture.ts`, `node scripts/progress.ts` | PASS, architecture 0 errors and 0 warnings |
+| `zig build fmt`, `git diff --check` | PASS |
+| `zig build test --summary all`, ReleaseSafe equivalent | PASS, 147/149 each with two existing Windows deadline skips. Debug socket cancellation reports existing PIPE_DISCONNECTED diagnostics |
+| `zig build`, `node scripts/cli-smoke.ts --local-only` | PASS, all three templates, source and mapping reload, invalid Zig and IDL recovery, matching generated OpenAPI/client and port release |
+| `zig build -Dwith-idl=true idl-check`, `node tools/codegen/check.ts`, `node tools/codegen/client-check.ts` | PASS, 2/2 IDL fixture tests and drift/client compatibility |
+| `zig build -Dwith-websocket=true websocket-check`, `node scripts/websocket-smoke.ts` | PASS, 3/3 adapter tests and native loopback upgrade/frame checks |
+| `node scripts/smoke.ts`, `node scripts/shutdown-smoke.ts` | HTTP 7/7. POSIX supervisor smoke explicitly skipped on Windows |
+| `koko-app: zig build generate`, Debug and ReleaseSafe app tests, ReleaseSafe build | PASS, 7/7 in each app test mode |
+| `node koko-app/sdk-smoke.ts` on an isolated PostgreSQL 15 TCP instance | PASS, auth/CRUD, bounded queries, invalid JSON, HEAD/204, restart and retention. Four migration rows, zero remaining items, one seed record, and one expired audit event purged |
+| `examples/koko-api: zig build -Doptimize=ReleaseSafe test` and build | PASS, 11/11 app/driver tests |
+| `npm audit --audit-level=high --prefix examples/koko-api` | PASS, npm reported zero advisories for the pinned browser tooling |
+| `zig build taxonomy-test --fuzz=10K` | Windows Zig reports unsupported. Linux campaign configured in CI |
+| `zig build -Dtarget=x86_64-linux-gnu cli`, `zig build -Dtarget=aarch64-macos cli` | Cross-builds passed. WSL's Linux image is missing and native Linux/macOS verification remains open |
+
+`zig build facade-bench -Doptimize=ReleaseFast` and
+`node benchmarks/facade.ts --iterations 250 --warmup 32 --concurrency 16 --repeats 4`
+passed on the same Windows host. The 256-byte loopback workload succeeded for
+every measured request, each 1025-byte probe returned 413, and the delayed
+endpoint hit the intentional client timeout. Observed throughput ranges were
+2367–3120 req/s for high-level and 2500–2856 req/s for low-level. The raw
+local report is `.zig-cache/facade-benchmark-final.json`. CI can save its
+own raw artifact. Performance budgets for a target deployment remain open.
+
+Docker is unavailable locally. Hosted native CI, Docker, public TLS,
+target backup/rotation/rollback, the browser release gate and product
+retention/reconnect policies are still open.
+
+### Observability test taxonomy batch - 2026-12-20
+
+The structured observability tests now live in `tests/unit/observability.zig`
+and run through the repository taxonomy against the public `kokow` API. The
+implementation module keeps only production code; runtime behavior and public
+ownership are unchanged.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS: Zig 0.17.1 |
+| `zig build taxonomy-test --summary all` | PASS: 15/15 on Windows x64 |
+| `zig build -Doptimize=ReleaseSafe taxonomy-test --summary all` | PASS: 15/15 on Windows x64 |
+| `zig build test --summary all` | PASS: 2 explicit Windows skips; taxonomy step included and cached in this run |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 2 explicit Windows skips; taxonomy step included and cached in this run |
+| `zig build cli` | PASS on Windows x64, Zig 0.17.1 |
+| `git diff --check` and matrix JSON parse | PASS |
+| `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
+
 ### High-level database and health DX batch - 2026-12-19
 
 The stable root now exposes `installDatabase`/`DatabaseSetup` and
@@ -953,8 +1017,9 @@ matrix, prior progress entries and ADRs.
 `Application.withObservability` and `Application.withMetrics` now forward the
 existing observability contract into `Application.run`. The stable root helper
 `mountMetricsEndpoint` registers an explicit bounded Prometheus-compatible
-`/metrics` endpoint over the canonical atomic counters. Structured log and
-trace exporters remain outside the framework core and stay on the checklist.
+`/metrics` endpoint over the canonical atomic counters. At that point in the
+ledger, structured log and trace exporters were still open; the later
+structured-writer batch below closes the bounded JSON-line part of that work.
 
 | Command | Result |
 |---|---|
@@ -965,3 +1030,54 @@ trace exporters remain outside the framework core and stay on the checklist.
 | `zig build`, IDL/WebSocket checks, codegen/client checks | PASS |
 | `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
 | `git diff --check` and `MODULE_MATRIX.json` parse | PASS |
+
+### CLI dev cleanup batch - 2026-12-19
+
+`kokow dev` now cleans up its active `zig build run` child when the watcher
+exits or encounters an error, and reports child-start/source-scan failures with
+the failing boundary. The command remains a bounded polling watcher; complete
+native Windows/Linux/macOS verification and child-exit monitoring remain on
+the checklist.
+
+| Command | Result |
+|---|---|
+| `zig fmt tools/cli/src/main.zig` | PASS |
+| `zig build cli` | PASS on Windows x64, Zig 0.17.1 |
+| `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
+| `git diff --check` | PASS |
+
+### Continuation checkpoint reconciliation - 2026-12-19
+
+`docs/CONTINUE.md` now keeps only open work. Completed metrics, health,
+database, OpenAPI and CLI cleanup items were removed from its action list;
+their implementation evidence remains in this ledger and the related ADRs.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: cached Debug suite on Windows x64, Zig 0.17.1 |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: cached ReleaseSafe suite on Windows x64, Zig 0.17.1 |
+| `zig build cli` | PASS on Windows x64, Zig 0.17.1 |
+| `git diff --check` | PASS |
+| `docs/architecture/MODULE_MATRIX.json` and `docs/FEATURE_MATRIX.json` parse | PASS |
+| `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
+
+### Structured observability writer batch - 2026-12-19
+
+Observability hooks now optionally emit redacted request records as bounded
+JSON lines through a borrowed application-owned writer. Escaping is centralized
+in the framework; query strings, headers and bodies are excluded, and an
+oversized line is dropped without failing the request. The destination and its
+lifecycle remain outside core. See ADR-0040.
+
+| Command | Result |
+|---|---|
+| `zig fmt src/observability/events.zig src/observability/structured.zig src/observability/root.zig src/root.zig` | PASS |
+| `zig test src/observability/structured.zig` | PASS: 7/7 on Windows x64, Zig 0.17.1 |
+| `zig build test --summary all` | PASS: 139/141, with 2 explicit Windows skips, on Windows x64, Zig 0.17.1 |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 139/141, with 2 explicit Windows skips, on Windows x64, Zig 0.17.1 |
+| `zig build cli` | PASS on Windows x64, Zig 0.17.1 |
+| `git diff --check` | PASS |
+| `docs/architecture/MODULE_MATRIX.json` and `docs/FEATURE_MATRIX.json` parse | PASS |
+| `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
+| `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |

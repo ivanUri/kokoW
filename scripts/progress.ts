@@ -76,7 +76,7 @@ const visit = (id: string): void => {
 };
 for (const feature of matrix.features) visit(feature.id);
 
-const pathEvidence = /^(src|examples|docs|scripts|\.github|build\.zig(?:\.zon)?)(?:\/|$)/;
+const pathEvidence = /^(src|examples|koko-app|benchmarks|tests|tools|docs|scripts|\.github|build\.zig(?:\.zon)?)(?:\/|$)/;
 for (const feature of matrix.features) {
   const testStatus = feature.test_status as TestStatus;
   if (!testStatuses.includes(testStatus)) throw new Error(`Invalid test status: ${feature.id}`);

@@ -59,6 +59,81 @@ pub const RequestRecord = struct {
 
 pub const RequestSink = *const fn (RequestRecord) void;
 
+/// Application-owned structured output. The framework borrows the callback
+/// and never opens, flushes or closes a stream.
+pub const StructuredWriter = struct {
+    context: *anyopaque,
+    write: *const fn (context: *anyopaque, line: []const u8) void,
+
+    pub fn emit(self: StructuredWriter, line: []const u8) void {
+        self.write(self.context, line);
+    }
+};
+
+fn appendBytes(buffer: []u8, length: *usize, value: []const u8) !void {
+    if (value.len > buffer.len - length.*) return error.NoSpaceLeft;
+    @memcpy(buffer[length.* .. length.* + value.len], value);
+    length.* += value.len;
+}
+
+fn appendFormat(buffer: []u8, length: *usize, comptime format: []const u8, args: anytype) !void {
+    const written = std.fmt.bufPrint(buffer[length.*..], format, args) catch return error.NoSpaceLeft;
+    length.* += written.len;
+}
+
+fn appendJsonString(buffer: []u8, length: *usize, value: []const u8) !void {
+    try appendBytes(buffer, length, "\"");
+    for (value) |character| {
+        switch (character) {
+            '"' => try appendBytes(buffer, length, "\\\""),
+            '\\' => try appendBytes(buffer, length, "\\\\"),
+            '\n' => try appendBytes(buffer, length, "\\n"),
+            '\r' => try appendBytes(buffer, length, "\\r"),
+            '\t' => try appendBytes(buffer, length, "\\t"),
+            0...0x08, 0x0b...0x0c, 0x0e...0x1f => try appendFormat(buffer, length, "\\u00{x:0>2}", .{character}),
+            else => try appendBytes(buffer, length, &.{character}),
+        }
+    }
+    try appendBytes(buffer, length, "\"");
+}
+
+fn finishJsonLine(buffer: []u8, length: usize) ![]const u8 {
+    if (length >= buffer.len) return error.NoSpaceLeft;
+    buffer[length] = '\n';
+    return buffer[0 .. length + 1];
+}
+
+/// Formats safe request metadata as one JSON line. Query strings, headers and
+/// bodies are deliberately not part of the record.
+pub fn formatRequestJson(buffer: []u8, request: RequestRecord) ![]const u8 {
+    var length: usize = 0;
+    try appendBytes(buffer, &length, "{\"type\":\"request\",\"request_id\":");
+    try appendJsonString(buffer, &length, request.request_id);
+    try appendBytes(buffer, &length, ",\"method\":");
+    try appendJsonString(buffer, &length, request.method);
+    try appendBytes(buffer, &length, ",\"path\":");
+    try appendJsonString(buffer, &length, request.path);
+    try appendBytes(buffer, &length, ",\"trace_id\":");
+    try appendJsonString(buffer, &length, request.trace_id);
+    try appendBytes(buffer, &length, ",\"span_id\":");
+    try appendJsonString(buffer, &length, request.span_id);
+    try appendFormat(buffer, &length, ",\"status\":{d},\"duration_ns\":{d}}}", .{ request.status, request.duration_ns });
+    return finishJsonLine(buffer, length);
+}
+
+/// Formats a framework event as one JSON line.
+pub fn formatEventJson(buffer: []u8, event: Event) ![]const u8 {
+    var length: usize = 0;
+    try appendBytes(buffer, &length, "{\"type\":\"event\",\"level\":");
+    try appendJsonString(buffer, &length, @tagName(event.level));
+    try appendBytes(buffer, &length, ",\"name\":");
+    try appendJsonString(buffer, &length, event.name);
+    try appendBytes(buffer, &length, ",\"message\":");
+    try appendJsonString(buffer, &length, event.message);
+    try appendBytes(buffer, &length, "}");
+    return finishJsonLine(buffer, length);
+}
+
 pub const MetricsSnapshot = struct {
     requests: u64,
     status_2xx: u64,
@@ -74,7 +149,7 @@ pub const MetricsSnapshot = struct {
 };
 
 /// Lock-free counters suitable for process-local request instrumentation.
-/// Exporters remain application-owned; counters never retain request data.
+/// Counters never retain request data; applications choose their export path.
 pub const Metrics = struct {
     requests: std.atomic.Value(u64) = .init(0),
     status_2xx: std.atomic.Value(u64) = .init(0),
@@ -145,6 +220,7 @@ pub const Metrics = struct {
 /// value and sink lifetime; the runtime only borrows it during serving.
 pub const Hooks = struct {
     sink: ?RequestSink = null,
+    structured: ?StructuredWriter = null,
     metrics: ?*Metrics = null,
     sequence: std.atomic.Value(u64) = .init(0),
 
@@ -156,6 +232,11 @@ pub const Hooks = struct {
     pub fn record(self: *Hooks, request: RequestRecord) void {
         if (self.metrics) |metrics| metrics.observe(request.status, request.duration_ns);
         if (self.sink) |sink| sink(request);
+        if (self.structured) |writer| {
+            var buffer: [2048]u8 = undefined;
+            const line = formatRequestJson(&buffer, request) catch return;
+            writer.emit(line);
+        }
     }
 };
 
