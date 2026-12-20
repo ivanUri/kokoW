@@ -6,6 +6,7 @@ pub const Settings = struct {
     host: []const u8,
     port: u16,
     database_url: ?[]u8,
+    storage_path: ?[]u8 = null,
     environment: []const u8,
     bearer: ?w.env.Secret = null,
     seed_enabled: bool = false,
@@ -43,6 +44,8 @@ pub const Settings = struct {
             std.crypto.secureZero(u8, value);
             init.gpa.free(value);
         };
+        const storage_path = try init.gpa.dupe(u8, env.get("KOKOW_STORAGE_PATH") orelse "data/kokowatch");
+        errdefer init.gpa.free(storage_path);
         if (std.mem.eql(u8, environment, "production") and !maintenance) {
             if (database_url == null or database_url.?.len == 0) return error.DatabaseUrlRequiredInProduction;
             if (bearer == null) return error.BearerRequiredInProduction;
@@ -52,6 +55,7 @@ pub const Settings = struct {
             .host = host,
             .port = port,
             .database_url = database_url,
+            .storage_path = storage_path,
             .environment = environment,
             .bearer = bearer,
             .seed_enabled = seed_enabled,
@@ -67,6 +71,7 @@ pub const Settings = struct {
             std.crypto.secureZero(u8, value);
             self.allocator.free(value);
         }
+        if (self.storage_path) |value| self.allocator.free(value);
         if (self.owns_names) {
             self.allocator.free(self.host);
             self.allocator.free(self.environment);

@@ -1,4 +1,18 @@
-.{ .name = .api, .version = "0.1.0", .fingerprint = 0xad05d80f5e6f7081, .minimum_zig_version = "0.17.1", .dependencies = .{ .kokow = .{ .path = ".." }, .koko_idl = .{
-    .url = "git+https://github.com/ivanUri/koko-idl#1a238faf5827dce34d6dbd7dffa839b1c3ff459f",
-    .hash = "koko_idl-0.1.0-En5AspfYGACxE2STKC5ipd7KqubUTjt_e2nJVpsLFV4o",
-} }, .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated", "migrations", "seed" } }
+.{
+    .name = .api,
+    .version = "0.1.0",
+    .fingerprint = 0xad05d80f5e6f7081,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .kokow = .{ .path = ".." },
+        .koko_idl = .{
+            .url = "git+https://github.com/ivanUri/koko-idl#1a238faf5827dce34d6dbd7dffa839b1c3ff459f",
+            .hash = "koko_idl-0.1.0-En5AspfYGACxE2STKC5ipd7KqubUTjt_e2nJVpsLFV4o",
+        },
+        .koko_b = .{
+            .url = "git+https://github.com/ivanUri/kokob.git#bfd959213991fd0679b29bb80510891b5fec1fee",
+            .hash = "kokob-0.2.0-W7_JnFKhEQB5ncDJ4LC0qu1WHpGOHTv8YNE5cKBd7GAR",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated", "migrations", "seed" },
+}

@@ -1,0 +1,52 @@
+dictionary EmptyInput {};
+dictionary Shop {
+    required DOMString id;
+    required DOMString url;
+    required DOMString status;
+};
+typedef sequence<Shop> ShopList;
+dictionary CreateShop {
+    required DOMString url;
+};
+dictionary Product {
+    required DOMString id;
+    required DOMString shop_id;
+    required DOMString name;
+    required DOMString url;
+    required DOMString status;
+};
+typedef sequence<Product> ProductList;
+dictionary CreateProduct {
+    required DOMString shop_id;
+    required DOMString name;
+    required DOMString url;
+};
+dictionary Price {
+    required DOMString id;
+    required DOMString product_id;
+    required DOMString variant_id;
+    required DOMString currency;
+    required long long listed_minor;
+    required long long current_minor;
+    required DOMString availability;
+};
+typedef sequence<Price> PriceList;
+dictionary RecordPrice {
+    required DOMString product_id;
+    required DOMString variant_id;
+    required DOMString currency;
+    required long long listed_minor;
+    required long long current_minor;
+    required DOMString availability;
+};
+dictionary ProductId {
+    required DOMString product_id;
+};
+interface KokoWatchService {
+    Shop registerShop(CreateShop input);
+    ShopList listShops(optional EmptyInput input = {});
+    Product registerProduct(CreateProduct input);
+    ProductList listProducts(optional EmptyInput input = {});
+    Price recordPrice(RecordPrice input);
+    PriceList priceHistory(ProductId input);
+};

@@ -276,14 +276,14 @@
     {
       "module_id": "koko-app",
       "path": "koko-app",
-      "responsibility": "reference application owning its PostgreSQL and product policies",
-      "public_api": ["KokoAppService", "/v1/items", "api audit-prune", "api migrate", "KOKOW_MIGRATE_ONLY=1"],
+      "responsibility": "reference application and KokoWatch composition root owning application policies",
+      "public_api": ["KokoAppService", "KokoWatchService", "/v1/items", "/api/v1/shops", "api audit-prune", "api migrate", "KOKOW_MIGRATE_ONLY=1"],
       "allowed_dependencies": ["core", "contract", "integrations", "security", "scripts"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Generated SDK exercises application CRUD and bounded policies against an isolated PostgreSQL database"],
-      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "docs/architecture/adr/0042-production-layout-postgres-contract.md", "docs/architecture/adr/0045-explicit-database-migration-mode.md", "koko-app/Dockerfile", "koko-app/docker-compose.yml", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
-      "blockers": ["Target deployment policy and production environment remain application-owned"]
+      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "koko-app/contracts/watch.idl", "koko-app/contracts/watch.http.json", "koko-app/src/infrastructure/storage/kokob/client.zig", "koko-app/src/infrastructure/sources/shopee", "docs/architecture/adr/0042-production-layout-postgres-contract.md", "docs/architecture/adr/0045-explicit-database-migration-mode.md", "docs/architecture/adr/0046-kokowatch-kokob-temporal-storage.md", "koko-app/Dockerfile", "koko-app/docker-compose.yml", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
+      "blockers": ["KokoWatch variant/snapshot APIs, collection scheduler, alerts, dashboard and metrics remain incomplete; live Shopee collection requires explicit permission; target deployment policy and production environment remain application-owned"]
     },
     {
       "module_id": "tests-unit",

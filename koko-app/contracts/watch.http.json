@@ -1,0 +1,136 @@
+{
+  "mapping_version": 1,
+  "idl": { "interface": "KokoWatchService" },
+  "operations": [
+    {
+      "operation_id": "registerShop",
+      "idl_operation": "registerShop",
+      "contextual": true,
+      "method": "POST",
+      "path": "/api/v1/shops",
+      "request_type": "CreateShop",
+      "response_type": "Shop",
+      "success_status": "created",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [{ "name": "url", "required": true, "schema_type": "string" }],
+      "response_fields": [
+        { "name": "id", "required": true, "schema_type": "string" },
+        { "name": "url", "required": true, "schema_type": "string" },
+        { "name": "status", "required": true, "schema_type": "string" }
+      ],
+      "additional_error_statuses": ["internal_server_error", "unauthorized", "service_unavailable"],
+      "bearer_auth": true
+    },
+    {
+      "operation_id": "listShops",
+      "idl_operation": "listShops",
+      "contextual": true,
+      "method": "GET",
+      "path": "/api/v1/shops",
+      "request_type": "EmptyInput",
+      "response_type": "ShopList",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "response_fields": [],
+      "response_items_type": "Shop",
+      "additional_error_statuses": ["internal_server_error", "unauthorized", "service_unavailable"],
+      "bearer_auth": true
+    },
+    {
+      "operation_id": "registerProduct",
+      "idl_operation": "registerProduct",
+      "contextual": true,
+      "method": "POST",
+      "path": "/api/v1/products",
+      "request_type": "CreateProduct",
+      "response_type": "Product",
+      "success_status": "created",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [
+        { "name": "shop_id", "required": true, "schema_type": "string" },
+        { "name": "name", "required": true, "schema_type": "string" },
+        { "name": "url", "required": true, "schema_type": "string" }
+      ],
+      "response_fields": [
+        { "name": "id", "required": true, "schema_type": "string" },
+        { "name": "shop_id", "required": true, "schema_type": "string" },
+        { "name": "name", "required": true, "schema_type": "string" },
+        { "name": "url", "required": true, "schema_type": "string" },
+        { "name": "status", "required": true, "schema_type": "string" }
+      ],
+      "additional_error_statuses": ["internal_server_error", "unauthorized", "service_unavailable"],
+      "bearer_auth": true
+    },
+    {
+      "operation_id": "listProducts",
+      "idl_operation": "listProducts",
+      "contextual": true,
+      "method": "GET",
+      "path": "/api/v1/products",
+      "request_type": "EmptyInput",
+      "response_type": "ProductList",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "response_fields": [],
+      "response_items_type": "Product",
+      "additional_error_statuses": ["internal_server_error", "unauthorized", "service_unavailable"],
+      "bearer_auth": true
+    },
+    {
+      "operation_id": "recordPrice",
+      "idl_operation": "recordPrice",
+      "contextual": true,
+      "method": "POST",
+      "path": "/api/v1/prices",
+      "request_type": "RecordPrice",
+      "response_type": "Price",
+      "success_status": "created",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [
+        { "name": "product_id", "required": true, "schema_type": "string" },
+        { "name": "variant_id", "required": true, "schema_type": "string" },
+        { "name": "currency", "required": true, "schema_type": "string" },
+        { "name": "listed_minor", "required": true, "schema_type": "integer" },
+        { "name": "current_minor", "required": true, "schema_type": "integer" },
+        { "name": "availability", "required": true, "schema_type": "string" }
+      ],
+      "response_fields": [
+        { "name": "id", "required": true, "schema_type": "string" },
+        { "name": "product_id", "required": true, "schema_type": "string" },
+        { "name": "variant_id", "required": true, "schema_type": "string" },
+        { "name": "currency", "required": true, "schema_type": "string" },
+        { "name": "listed_minor", "required": true, "schema_type": "integer" },
+        { "name": "current_minor", "required": true, "schema_type": "integer" },
+        { "name": "availability", "required": true, "schema_type": "string" }
+      ],
+      "additional_error_statuses": ["internal_server_error", "unauthorized", "service_unavailable"],
+      "bearer_auth": true
+    },
+    {
+      "operation_id": "priceHistory",
+      "idl_operation": "priceHistory",
+      "contextual": true,
+      "method": "GET",
+      "path": "/api/v1/products/:product_id/prices",
+      "request_type": "ProductId",
+      "response_type": "PriceList",
+      "success_status": "ok",
+      "error_status": "bad_request",
+      "encoding": "json",
+      "request_fields": [],
+      "response_fields": [],
+      "response_items_type": "Price",
+      "path_params": ["product_id"],
+      "native_input_fields": { "product_id": "product_id" },
+      "additional_error_statuses": ["internal_server_error", "unauthorized", "service_unavailable"],
+      "bearer_auth": true
+    }
+  ]
+}

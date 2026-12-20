@@ -9,7 +9,7 @@ test "OpenAPI document is exposed" {
         .database_url = null,
         .environment = "test",
     };
-    var app = try @import("../app.zig").create(std.testing.allocator, &settings);
+    var app = try @import("../app.zig").create(std.testing.allocator, std.testing.io, &settings);
     defer app.deinit();
     var runtime = try app.build();
     defer runtime.deinit() catch unreachable;

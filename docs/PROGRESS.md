@@ -918,6 +918,26 @@ updated with ADR-0036.
 | `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
 | `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |
 
+### KokoWatch foundation and temporal API - 2026-12-20
+
+KokoWatch now links the pinned KokoB store into `koko-app`, owns its lifecycle,
+and persists shop, product and price records as bounded temporal revisions.
+Shopee URL normalization is explicit and live collection remains blocked until
+permission and a compliant source integration exist. The combined OpenAPI
+artifact includes the current health/items and KokoWatch mappings.
+
+| Command | Result |
+|---|---|
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `zig build generate` in `koko-app` | PASS |
+| `zig build test --summary all` in `koko-app` | PASS: 13/13 on Windows x64, Zig 0.17.1 |
+| `zig build test -Doptimize=ReleaseSafe --summary all` in `koko-app` | PASS: 13/13 on Windows x64, Zig 0.17.1 |
+| ReleaseSafe HTTP smoke | PASS: shop/product/price/history 201/201/201/200; KokoB-backed |
+
+Docker execution, Linux/macOS native runs, live Shopee access, production
+backup/restore and target SLA benchmarks remain unverified or blocked as
+described in `koko-app/docs/PROGRESS.md`.
+
 ### CI failure diagnosis and workflow hardening - 2026-12-20
 
 GitHub Actions run `50580491364` for `fced59c` was inspected before changing

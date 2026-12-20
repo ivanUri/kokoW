@@ -29,7 +29,7 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("koko-app migrations applied: {d}\n", .{applied});
         return;
     }
-    var app = try app_module.create(init.gpa, &configuration);
+    var app = try app_module.create(init.gpa, init.io, &configuration);
     defer app.deinit();
     try app.run(init);
 }
@@ -40,4 +40,9 @@ test {
     _ = @import("infrastructure/database/migrations.zig");
     _ = @import("infrastructure/database/seed.zig");
     _ = @import("modules/items/dto.zig");
+    _ = @import("infrastructure/storage/kokob/repository.zig");
+    _ = @import("infrastructure/sources/shopee/url.zig");
+    _ = @import("infrastructure/sources/shopee/source.zig");
+    _ = @import("modules/products/repository.zig");
+    _ = @import("modules/prices/repository.zig");
 }

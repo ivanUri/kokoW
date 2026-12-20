@@ -1,0 +1,36 @@
+# KokoWatch progress
+
+## Implemented in the foundation batch
+
+- KokoB is pinned and linked into `koko-app`.
+- KokoB lifecycle, namespace, revision write, head/history and object listing
+  are wrapped by the application storage client.
+- Domain model boundaries exist for shops, products, variants, prices and
+  snapshots.
+- Shopee URL normalization extracts public identifiers and rejects unsupported
+  hosts.
+- Shop register/list routes are generated from Koko IDL and persisted in KokoB.
+- Docker and Compose persist the KokoB directory with a non-root runtime user.
+
+## Verification
+
+The following was run on Windows x64 with Zig 0.17.1:
+
+| Command | Result |
+|---|---|
+| `zig fmt` | PASS |
+| `zig build generate` in `koko-app` | PASS |
+| `zig build test --summary all` in `koko-app` | PASS: 13/13 |
+| `zig build test -Doptimize=ReleaseSafe --summary all` in `koko-app` | PASS: 13/13 |
+
+## Explicitly blocked or remaining
+
+- Live Shopee collection is BLOCKED until permission and a compliant source
+  integration are supplied. The adapter returns an explicit error.
+- Variant/snapshot APIs, discovery pagination, scheduler/jobs, alerts,
+  dashboard and metrics are not complete. Generated product/price client
+  coverage still needs an application smoke script.
+- Docker execution was not verified locally because Docker is unavailable in
+  this environment.
+- Linux/macOS native runs, production backup/restore and target SLA benchmarks
+  remain unverified.

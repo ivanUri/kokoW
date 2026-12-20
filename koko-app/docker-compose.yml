@@ -21,6 +21,7 @@ services:
       KOKOW_AUTO_MIGRATE: 1
       KOKOW_HOST: 0.0.0.0
       KOKOW_PORT: 8080
+      KOKOW_STORAGE_PATH: /var/lib/kokowatch
       DATABASE_URL: ${KOKOW_COMPOSE_DATABASE_URL:?set the libpq URL for the postgres service}
       KOKOW_APP_BEARER: ${KOKOW_APP_BEARER:?set a random 64-character hex token}
     ports:
@@ -28,6 +29,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    volumes:
+      - kokow-storage:/var/lib/kokowatch
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
       interval: 10s
@@ -37,3 +40,4 @@ services:
 
 volumes:
   kokow-postgres:
+  kokow-storage:

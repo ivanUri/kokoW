@@ -33,7 +33,8 @@ configuration denies item access. The in-process credential expires 24 hours
 after provisioning. The operator can work with all items in this app database.
 Integrate a product identity and resource authorization policy before using
 the app for multiple tenants. `/openapi.json` serves the build-generated
-contract and `generated/health.ts` provides `KokoAppServiceClient`.
+contract. `generated/health.ts` preserves the reference client and
+`generated/api.ts` includes KokoWatch routes.
 
 Collection reads accept `limit` (1–100, default 25), `offset` (0–10000),
 `filter` (literal, case-sensitive name substring) and `sort`
@@ -48,6 +49,34 @@ database statement. To remove up to 1000 records older than a chosen retention
 window, run `zig build run -- audit-prune 30` with the designated database
 maintenance credential. Agree on the production retention and deletion policy
 before scheduling this command.
+
+## KokoWatch foundation
+
+KokoWatch data is stored in KokoB, not PostgreSQL. Set `KOKOW_STORAGE_PATH`
+(default `data/kokowatch`) to a persistent writable directory. The first
+contract slice registers/lists normalized Shopee shops and products, then
+records integer minor-unit prices with a KokoB-backed product history:
+
+```sh
+zig build generate
+zig build run
+curl -H "Authorization: Bearer $KOKOW_APP_BEARER" \
+  -H "content-type: application/json" \
+  -d '{"url":"https://shopee.vn/example-shop"}' \
+  http://127.0.0.1:8080/api/v1/shops
+curl -H "Authorization: Bearer $KOKOW_APP_BEARER" \
+  http://127.0.0.1:8080/api/v1/shops
+```
+
+The product and price operations are `POST /api/v1/products`,
+`GET /api/v1/products`, `POST /api/v1/prices` and
+`GET /api/v1/products/:product_id/prices`. Use the generated
+`generated/api.ts` client for typed calls.
+
+The source adapter currently normalizes public Shopee URLs only. Live
+collection returns an explicit permission error; it does not bypass CAPTCHA or
+access controls and does not generate fake data. See `docs/` for the storage,
+collection, API, security and deployment boundaries.
 
 ## Verification and containers
 
