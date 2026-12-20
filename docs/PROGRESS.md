@@ -918,6 +918,33 @@ updated with ADR-0036.
 | `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
 | `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |
 
+### CI failure diagnosis and workflow hardening - 2026-12-20
+
+GitHub Actions run `50580491364` for `fced59c` was inspected before changing
+the workflow. Framework, contracts, PostgreSQL/CRUD, edge-release and
+architecture jobs passed. The two failures were infrastructure/toolchain
+boundaries, not framework test failures:
+
+- The Linux quality job ran Zig 0.17.1 fuzzing in Debug and failed with
+  `corrupted coverage file ... pcs_len was zero`. The campaign now runs in
+  `ReleaseSafe`, which keeps safety checks enabled and avoids the known Debug
+  coverage-table failure.
+- The containerized staged-rollout job failed at `git worktree add` with
+  `dubious ownership` because the checkout is mounted from the host. The job
+  now registers `$GITHUB_WORKSPACE` as a safe directory inside the container
+  before creating the detached worktree.
+
+| Command | Result |
+|---|---|
+| `node scripts/architecture.ts`, `node scripts/progress.ts` | PASS: architecture 0 errors and 0 warnings |
+| `zig build fmt` | PASS: Windows x64, Zig 0.17.1 |
+| `zig build test --summary all` | PASS: 147/149, with 2 explicit Windows deadline skips |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 147/149, with 2 explicit Windows deadline skips |
+| `zig build -Doptimize=ReleaseFast test --summary all` | PASS: 147/149, with 2 explicit Windows deadline skips |
+| `zig build taxonomy-test --summary all` and ReleaseSafe equivalent | PASS: deterministic taxonomy suite |
+| `zig build taxonomy-test --fuzz=10K -Doptimize=ReleaseSafe` | BLOCKED locally: Windows Zig reports fuzz mode is not implemented; Linux CI rerun is required |
+| `node tools/codegen/check.ts` and `git diff --check` | PASS |
+
 ### Backlog implementation and verification — 2026-12-20
 
 Windows x64, Zig 0.17.1 and Node 22.23.5. Local and origin/main started at

@@ -56,7 +56,10 @@ jobs:
         with:
           node-version: "24.24.0"
       - name: Bounded native fuzz campaign
-        run: zig build taxonomy-test --fuzz=10K
+        # Zig 0.17.1's debug instrumentation can emit an empty coverage table
+        # on Linux (pcs_len was zero). ReleaseSafe keeps safety checks enabled
+        # while using the supported fuzz instrumentation path.
+        run: zig build taxonomy-test --fuzz=10K -Doptimize=ReleaseSafe
       - name: Audit pinned browser tooling
         working-directory: examples/koko-api
         run: npm audit --audit-level=high
@@ -196,6 +199,10 @@ jobs:
       - name: Build previous compatible and candidate API binaries
         shell: bash
         run: |
+          # The job runs inside a Docker container while the checkout is
+          # mounted from the host. Git therefore sees a different owner than
+          # the checkout action's host-side safe.directory entry.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           previous="$RUNNER_TEMP/kokow-previous"
           git worktree add --detach "$previous" a68664efa3acf9b00b84fdeb5f78c32620973047
           (cd "$previous/examples/koko-api" && zig build -Doptimize=ReleaseSafe)
