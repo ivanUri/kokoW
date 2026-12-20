@@ -73,6 +73,7 @@ var setup = kokow.DatabaseSetup{
     .database = &database,
     .migrations = migrations,
     .seed = seed,
+    .migrate_on_start = true,
 };
 try kokow.installDatabase(&app, &setup);
 
@@ -85,6 +86,18 @@ The database connects first, then ordered migrations and seed run as lifecycle
 hooks. A preparation failure rolls back started resources. `/live` and `/ready`
 are explicit routes backed by the runtime health state; no probe endpoint is
 exposed unless `mountHealthProbes` is called.
+
+For production, run migrations as a release action and disable preparation in
+the serving process:
+
+```zig
+setup.migrate_on_start = false;
+```
+
+`koko-app` exposes the corresponding command as `api migrate` (or
+`KOKOW_MIGRATE_ONLY=1`). The command starts a bounded pool, applies the ordered
+migrations, closes the pool and exits; the serving process can then run with
+`KOKOW_AUTO_MIGRATE=0`.
 
 Concrete drivers are intentionally a separate integration package. A driver
 must implement `connect`, `close`, `execute` and `query`; transaction and

@@ -69,6 +69,9 @@ The stable root also exposes `installDatabase` and `mountHealthProbes` for
 high-level applications. They compose the existing database lifecycle/migration
 contract and runtime health state; they do not add a second pool, lifecycle
 engine or probe state machine.
+`DatabaseSetup.migrate_on_start` lets a release job own migrations while the
+serving process still owns the pool lifecycle; the default remains enabled for
+development. See ADR-0045.
 
 `mountMetricsEndpoint` and `Application.withMetrics` expose the existing
 transport-neutral atomic counters through an explicit bounded `/metrics`

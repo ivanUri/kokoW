@@ -61,12 +61,12 @@
       "module_id": "core",
       "path": "src/core",
       "responsibility": "composition, configuration, lifecycle and shared framework contracts",
-      "public_api": ["Application", "RouteGroup", "CorsPolicy", "ApplicationBuilder", "Runtime", "Config", "Environment", "LifecycleHook", "Application.group", "Application.*Named", "Application.withCors", "Application.withHealthState", "Application.withObservability", "Application.withMetrics", "Environment.loadProcess", "Environment.secret"],
+      "public_api": ["Application", "RouteGroup", "CorsPolicy", "ApplicationBuilder", "Runtime", "Config", "Environment", "LifecycleHook", "Application.group", "Application.*Named", "Application.withCors", "Application.withHealthState", "Application.withObservability", "Application.withMetrics", "Environment.loadProcess", "Environment.secret", "DatabaseSetup.migrate_on_start"],
       "allowed_dependencies": ["core", "services", "contract", "http", "routing", "middleware", "runtime", "observability"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["No application or transport implementation is owned by core", "Composition and lifecycle contracts are independently testable"],
-      "actual_evidence": ["src/core/high_level.zig", "src/core/builder.zig", "src/core/config.zig", "src/core/env.zig", "src/core/core.zig", "src/core/lifecycle.zig", "src/core/module.zig", "src/root.zig", "docs/architecture/adr/0015-high-level-application-facade.md", "docs/architecture/adr/0033-high-level-route-groups.md", "docs/architecture/adr/0034-high-level-cors-policy.md", "docs/architecture/adr/0036-high-level-openapi-explorer.md", "docs/architecture/adr/0037-high-level-database-and-health-dx.md", "docs/architecture/adr/0038-high-level-observability-wiring.md", "src/core/env.zig", "docs/architecture/adr/0025-production-secret-and-restore-drill.md", "examples/koko-api/restore-smoke.ts"],
+      "actual_evidence": ["src/core/high_level.zig", "src/core/builder.zig", "src/core/config.zig", "src/core/env.zig", "src/core/core.zig", "src/core/lifecycle.zig", "src/core/module.zig", "src/root.zig", "docs/architecture/adr/0015-high-level-application-facade.md", "docs/architecture/adr/0033-high-level-route-groups.md", "docs/architecture/adr/0034-high-level-cors-policy.md", "docs/architecture/adr/0036-high-level-openapi-explorer.md", "docs/architecture/adr/0037-high-level-database-and-health-dx.md", "docs/architecture/adr/0038-high-level-observability-wiring.md", "docs/architecture/adr/0045-explicit-database-migration-mode.md", "src/core/env.zig", "docs/architecture/adr/0025-production-secret-and-restore-drill.md", "examples/koko-api/restore-smoke.ts"],
       "blockers": []
     },
     {
@@ -277,12 +277,12 @@
       "module_id": "koko-app",
       "path": "koko-app",
       "responsibility": "reference application owning its PostgreSQL and product policies",
-      "public_api": ["KokoAppService", "/v1/items", "api audit-prune"],
+      "public_api": ["KokoAppService", "/v1/items", "api audit-prune", "api migrate", "KOKOW_MIGRATE_ONLY=1"],
       "allowed_dependencies": ["core", "contract", "integrations", "security", "scripts"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Generated SDK exercises application CRUD and bounded policies against an isolated PostgreSQL database"],
-      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "docs/architecture/adr/0042-production-layout-postgres-contract.md", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
+      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "docs/architecture/adr/0042-production-layout-postgres-contract.md", "docs/architecture/adr/0045-explicit-database-migration-mode.md", "koko-app/Dockerfile", "koko-app/docker-compose.yml", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
       "blockers": ["Target deployment policy and production environment remain application-owned"]
     },
     {

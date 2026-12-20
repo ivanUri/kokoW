@@ -18,6 +18,7 @@ services:
     build: .
     environment:
       KOKOW_ENV: development
+      KOKOW_AUTO_MIGRATE: 1
       KOKOW_HOST: 0.0.0.0
       KOKOW_PORT: 8080
       DATABASE_URL: ${KOKOW_COMPOSE_DATABASE_URL:?set the libpq URL for the postgres service}
@@ -27,6 +28,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
 volumes:
   kokow-postgres:

@@ -86,7 +86,7 @@ pub fn create(allocator: std.mem.Allocator, settings: *const settings_mod.Settin
     try http.provide(database_client.Client, &services.database);
     try http.provide(logger_mod.Logger, &services.logger);
     try services.guard.install(&http, if (settings.bearer) |secret| secret.bytes else null);
-    try services.database.install(&http, settings.seed_enabled);
+    try services.database.install(&http, settings.seed_enabled, settings.auto_migrate);
     try health.register(&http, &services.health_service);
     try greeting.register(&http, &services.greeting_service);
     try items.register(&http, &services.items_service);

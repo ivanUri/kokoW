@@ -95,7 +95,7 @@ release. It cannot erase copies held by the process environment, OS or
 libpq. Keep secret files readable only by the service account; do not log them.
 
 Run the migration step in the release job before starting new replicas:
-`KOKOW_MIGRATE_ONLY=1 koko-api` (with the same injected config). It exits
+`KOKOW_ENV=production KOKOW_MIGRATE_ONLY=1 koko-api` (with the same injected config). It exits
 without opening the listener. In production the default is no automatic migration, and the sample service
 also explicitly sets `KOKOW_AUTO_MIGRATE=0`. Development still migrates on
 startup by default. Readiness rejects a database without the required table

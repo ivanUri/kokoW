@@ -27,11 +27,30 @@ pub const Client = struct {
         self.database = try w.database.Database.init(allocator, self.postgres.?.driver(), settings.min_connections, settings.max_connections);
     }
 
-    pub fn install(self: *Client, app: *w.Application, seed_enabled: bool) !void {
+    pub fn install(self: *Client, app: *w.Application, seed_enabled: bool, auto_migrate: bool) !void {
         if (self.database) |*database| {
-            self.setup = .{ .database = database, .migrations = &migrations.all, .seed = if (seed_enabled) seed.apply else null };
+            self.setup = .{
+                .database = database,
+                .migrations = &migrations.all,
+                .seed = if (seed_enabled and auto_migrate) seed.apply else null,
+                .migrate_on_start = auto_migrate,
+            };
             try w.installDatabase(app, &self.setup);
         }
+    }
+
+    /// Runs the versioned schema job as a bounded release action, then closes
+    /// the pool before returning so the caller can safely deinitialize Client.
+    pub fn migrate(self: *Client) !usize {
+        const database = if (self.database) |*db| db else return error.DatabaseUnavailable;
+        try database.start();
+        const migration_result = database.migrate(&migrations.all);
+        database.stop() catch |stop_error| {
+            // Preserve the migration failure when both the work and cleanup
+            // fail; otherwise report the cleanup boundary to the release job.
+            if (migration_result) |_| return stop_error else |migration_error| return migration_error;
+        };
+        return migration_result;
     }
 
     pub fn isReady(self: *const Client) bool {

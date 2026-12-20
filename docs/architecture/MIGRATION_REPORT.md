@@ -237,6 +237,11 @@ lifecycle registration, ordered migration/seed preparation and explicit
 `/live`/`/ready` routes backed by runtime health state. No second pool or
 health implementation was introduced. See ADR-0037.
 
+Database preparation now has an explicit `migrate_on_start` policy. The
+default preserves the existing high-level behavior, while production serving
+can disable schema mutation and run the same ordered migrations through a
+release-only command. See ADR-0045.
+
 The high-level facade now forwards the existing observability hook and metrics
 contracts into `Application.run`; the stable root can explicitly mount a
 bounded Prometheus-compatible `/metrics` endpoint. This adds no second counter

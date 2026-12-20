@@ -21,6 +21,14 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("koko-app audit rows removed: {d}\n", .{deleted});
         return;
     }
+    if (configuration.migration_only) {
+        var client: Client = .{};
+        defer client.deinit();
+        try client.configure(init.gpa, .{ .url = configuration.database_url });
+        const applied = try client.migrate();
+        std.debug.print("koko-app migrations applied: {d}\n", .{applied});
+        return;
+    }
     var app = try app_module.create(init.gpa, &configuration);
     defer app.deinit();
     try app.run(init);

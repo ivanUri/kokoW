@@ -1013,6 +1013,28 @@ Docker is unavailable locally. Hosted native CI, Docker, public TLS,
 target backup/rotation/rollback, the browser release gate and product
 retention/reconnect policies are still open.
 
+### Product-serving hardening batch - 2026-12-20
+
+Implemented and verified on Windows x64 with Zig 0.17.1:
+
+- `DatabaseSetup.migrate_on_start` keeps the existing development default while
+  allowing release-owned migrations without a second database implementation.
+- `koko-app migrate` and `KOKOW_MIGRATE_ONLY=1` apply the ordered PostgreSQL
+  migrations and close the pool before exiting.
+- Production `koko-app` settings default to no automatic migration and fail fast
+  when the serving process lacks a database URL or bearer credential.
+- The application image has production-safe environment defaults and a curl
+  healthcheck; Compose has an API healthcheck and retains development overrides.
+
+Verification status for this batch: `zig build fmt` PASS; framework Debug and
+ReleaseSafe tests PASS (7/7 build steps each); `koko-app zig build generate`
+PASS; `koko-app` Debug and ReleaseSafe tests PASS (8/8 each); ReleaseSafe app
+build PASS; `node scripts/architecture.ts` PASS (0 errors, 0 warnings);
+`node scripts/progress.ts` PASS; both codegen drift/client checks PASS; and
+`git diff --check` PASS. Docker is still unavailable on this workstation, so
+the image/Compose healthcheck remains unverified locally and must be run in a
+Docker-capable environment or CI.
+
 ### Observability test taxonomy batch - 2026-12-20
 
 The structured observability tests now live in `tests/unit/observability.zig`

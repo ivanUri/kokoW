@@ -91,6 +91,9 @@ pub const DatabaseSetup = struct {
     database: *database.Database,
     migrations: []const database.Migration = &.{},
     seed: ?*const fn (*database.Database) anyerror!void = null,
+    /// Applications can disable preparation when schema changes are executed
+    /// by a release job before the serving process starts.
+    migrate_on_start: bool = true,
 };
 
 /// Installs an application-owned database as a typed service and lifecycle
@@ -109,7 +112,7 @@ pub fn installDatabase(app: *Application, setup: *DatabaseSetup) !void {
 
 fn startDatabasePreparation(context: *anyopaque) !void {
     const setup: *DatabaseSetup = @ptrCast(@alignCast(context));
-    if (setup.migrations.len != 0) _ = try setup.database.migrate(setup.migrations);
+    if (setup.migrate_on_start and setup.migrations.len != 0) _ = try setup.database.migrate(setup.migrations);
     if (setup.seed) |seed| try seed(setup.database);
 }
 
@@ -314,13 +317,28 @@ test "stable root installs database lifecycle, migrations and seed" {
     var built = try app.build();
     defer built.deinit() catch unreachable;
     try built.start();
-    defer built.shutdown() catch unreachable;
 
     try std.testing.expectEqual(@as(usize, 1), fake.opens);
     try std.testing.expectEqual(@as(usize, 1), fake.executes);
     try std.testing.expectEqual(@as(usize, 1), fake.recorded);
     try std.testing.expectEqual(@as(usize, 1), fake.seeds);
     try std.testing.expectEqual(@as(?*database.Database, &db), built.services.?.resolve(database.Database));
+    try built.shutdown();
+
+    // Release-owned migrations still start the pool but do not mutate schema
+    // during the serving runtime.
+    setup.migrate_on_start = false;
+    setup.seed = null;
+    var release_app = try Application.init(std.testing.allocator);
+    defer release_app.deinit();
+    try installDatabase(&release_app, &setup);
+    var release_runtime = try release_app.build();
+    defer release_runtime.deinit() catch unreachable;
+    try release_runtime.start();
+    defer release_runtime.shutdown() catch unreachable;
+    try std.testing.expectEqual(@as(usize, 2), fake.opens);
+    try std.testing.expectEqual(@as(usize, 1), fake.executes);
+    try std.testing.expectEqual(@as(usize, 1), fake.recorded);
 }
 
 test "stable root mounts metrics endpoint over canonical counters" {

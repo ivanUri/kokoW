@@ -12,10 +12,20 @@ zig build generate
 
 Use a dedicated PostgreSQL database. Set `DATABASE_URL` in the environment or
 in an ignored `.env`. With a database configured the app runs ordered
-migrations before serving. Set `KOKOW_SEED=1` in development to apply the
-idempotent metadata seed. Concurrent rolling migrations need an operator-owned
-release step. Without a database, `/health` returns `not_configured` and
-`/ready` returns 503. Use `zig build run -- 9000` to change the port.
+migrations before serving in development. Set `KOKOW_SEED=1` in development to
+apply the idempotent metadata seed. Production defaults to
+`KOKOW_AUTO_MIGRATE=0`, requires `DATABASE_URL` and a bearer credential, and
+runs migrations as an explicit release action:
+
+```sh
+KOKOW_ENV=production KOKOW_MIGRATE_ONLY=1 zig build run
+KOKOW_ENV=production KOKOW_AUTO_MIGRATE=0 zig build run
+```
+
+The first command applies migrations and exits without opening a listener. The
+second starts the serving process. Use `zig build run -- 9000` to change the
+port. Without a database, development `/health` returns `not_configured` and
+`/ready` returns 503.
 
 Provision a random 64-hex operator token via `KOKOW_APP_BEARER_FILE` or
 `KOKOW_APP_BEARER` and use it as the bearer for `/v1/items`. An empty
@@ -69,3 +79,8 @@ container architecture, then run `docker build -t kokow-app .` from
 - `seed/`: explicit development seed SQL and the native seed registry.
 - `Dockerfile` and `docker-compose.yml`: local container topology.
 - `.env.example`: application and PostgreSQL configuration.
+
+The Dockerfile uses production-safe defaults (`KOKOW_ENV=production` and
+`KOKOW_AUTO_MIGRATE=0`) and includes a container healthcheck. Compose overrides
+these values for local development and waits for PostgreSQL health before
+starting the API.
