@@ -7,8 +7,8 @@ implementation và evidence được xóa khỏi checklist; lịch sử xác min
 ## P0 — deployment và identity
 
 - [ ] Xác minh DNS, public TLS, UDP 443 và certificate renewal trên target thật.
-- [ ] Chạy native test trên Linux và macOS, xác minh lại hai case deadline
-  đang skip trên Windows.
+- [ ] Resolve hai case deadline đang skip trên Windows khi Zig có backend timed-I/O
+  được hỗ trợ; Linux và macOS native verification đã pass trong CI.
 - [ ] Bổ sung identity provider/login flow nếu product yêu cầu; không lưu
   plaintext password.
 - [ ] Diễn tập production backup/restore, secret rotation và rollback trên
@@ -22,8 +22,7 @@ implementation và evidence được xóa khỏi checklist; lịch sử xác min
 - [ ] Đặt performance budget/SLA theo workload thực tế.
 - [ ] Hoàn thiện E2E suite cho API, auth, database, restart, graceful shutdown
   và browser flow nếu application có frontend.
-- [ ] Quan sát coverage-guided fuzz campaign trên CI Linux và xác minh
-  dependency audit trên revision phát hành.
+- [ ] Hoàn tất production dependency/security audit trên revision phát hành.
 
 ## P2 — product-facing extensions
 

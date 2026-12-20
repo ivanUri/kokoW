@@ -320,9 +320,9 @@
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
       "acceptance_criteria": "Generated SDK exercises auth, validation, CRUD, pagination, restart and audit retention against an isolated database",
-      "evidence": ["koko-app/sdk-smoke.ts", "koko-app/contracts/health.idl", "koko-app/migrations/003_create_item_audit.sql", "docs/architecture/adr/0042-production-layout-postgres-contract.md"],
-      "platform": "Windows x64, Zig 0.17.1, Node 22.23.5, isolated PostgreSQL 15",
-      "blocker": "Container image and target deployment still need verification",
+      "evidence": ["koko-app/sdk-smoke.ts", "koko-app/contracts/health.idl", "koko-app/migrations/003_create_item_audit.sql", "docs/architecture/adr/0042-production-layout-postgres-contract.md", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
+      "platform": "Windows x64 local and Ubuntu hosted CI, Zig 0.17.1, Node 22.23.5/24.24.0, isolated PostgreSQL 15/17",
+      "blocker": "Target deployment policy and production environment remain application-owned",
       "commit": null
     },
     {
@@ -349,8 +349,8 @@
       "test_status": "VERIFIED",
       "acceptance_criteria": "Unit, wire, security and bounded-fuzz suites run in the build; benchmark output records workload and host context",
       "evidence": ["tests/unit/contracts.zig", "tests/conformance/http1.zig", "tests/security/boundaries.zig", "tests/fuzz/http_targets.zig", "benchmarks/http.ts", "docs/PROGRESS.md"],
-      "platform": "Windows x64, Zig 0.17.1, Node 22.23.5",
-      "blocker": "No fixed performance SLA or native fuzzing engine is claimed",
+      "platform": "Windows x64 local and Ubuntu hosted CI, Zig 0.17.1, Node 22.23.5/24.24.0",
+      "blocker": "No fixed performance SLA is claimed",
       "commit": null
     },
     {

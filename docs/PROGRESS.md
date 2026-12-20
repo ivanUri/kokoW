@@ -945,6 +945,28 @@ boundaries, not framework test failures:
 | `zig build taxonomy-test --fuzz=10K -Doptimize=ReleaseSafe` | BLOCKED locally: Windows Zig reports fuzz mode is not implemented; Linux CI rerun is required |
 | `node tools/codegen/check.ts` and `git diff --check` | PASS |
 
+### CI rerun after workflow hardening - 2026-12-20
+
+GitHub Actions run `50581949920` for commit `b5bd3056f8fa98474907e0dcc24fd55bc2ee9d33`
+completed successfully. Native verification is now observed separately on all
+three hosted platforms; this is not a cross-build claim.
+
+| Job | Actual result |
+|---|---|
+| `framework (ubuntu-latest)` | PASS: CLI onboarding, Debug, ReleaseSafe, loopback, shutdown and progress |
+| `framework (macos-latest)` | PASS: CLI onboarding, Debug, ReleaseSafe, loopback, shutdown and progress |
+| `framework (windows-latest)` | PASS: CLI onboarding, Debug, ReleaseSafe, loopback, shutdown and progress; two backend-dependent deadline tests remain explicit skips |
+| `quality` | PASS: ReleaseSafe coverage-guided fuzz 10K, npm audit and four-repeat facade benchmark artifact |
+| `contracts` | PASS: codegen drift/client, IDL, WebSocket adapter and native WebSocket smoke |
+| `postgres-crud` | PASS: PostgreSQL CRUD/recovery, production-layout app, Docker image, browser Swagger smoke and ReleaseFast benchmark |
+| `edge-release` | PASS: TLS/HTTP3 and upstream cutover/rollback smoke |
+| `staged-rollout` | PASS: previous/candidate builds, least-privilege migration, credential rotation, rollback and SIGTERM drill |
+| `architecture-governance` | PASS: 0 errors and 0 warnings |
+
+The remaining release blockers are target-specific production decisions and
+the Zig/Windows backend limitation for positive timed network I/O. Performance
+budgets still require a declared workload and target host.
+
 ### Backlog implementation and verification — 2026-12-20
 
 Windows x64, Zig 0.17.1 and Node 22.23.5. Local and origin/main started at

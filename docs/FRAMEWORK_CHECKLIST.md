@@ -9,14 +9,9 @@ architecture ADR tương ứng.
 - [ ] JWT/OAuth/password identity provider và password policy; giữ provider
   ngoài core. Bearer/session/API-key policy đã có và được ghi trong evidence.
 
-## P1 — developer experience và vận hành
-
-- [ ] Xác minh native CLI `dev` và cleanup trên Linux/macOS.
-- [ ] Xác minh Docker build và chạy `koko-app` trên target container.
-
 ## P2 — product-facing extensions
 
 - [ ] Xác định quota tổng và retention cho kho upload khi triển khai ứng dụng.
 - [ ] WebSocket heartbeat cho vòng đọc blocking, reconnect/resubscription và lifecycle sự kiện.
 - [ ] Xác định chính sách privacy/deletion và kiểm tra redaction trên hệ thống đích.
-- [ ] Xác minh native Linux/macOS, quan sát CI coverage-guided fuzz và chạy E2E deployment.
+- [ ] Chạy E2E deployment trên target thật.

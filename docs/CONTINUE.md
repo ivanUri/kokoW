@@ -9,10 +9,7 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
   coordination/telemetry remain application/deployment-owned.
 - WebSocket reconnect, resubscription và lifecycle sự kiện cần chính sách
   ứng dụng. Heartbeat cho vòng đọc blocking cần cơ chế đánh thức khi idle.
-- Chạy native CLI/framework trên Linux và macOS, xác nhận fuzz campaign trên
-  Linux và build image `koko-app` trong CI. WSL local thiếu đĩa distro.
-- Chọn hạn mức tải trên workload và host đích. Xác minh browser smoke khi có
-  Chromium tương thích.
+- Chọn hạn mức tải trên workload và host đích.
 
 The production completion sequence is tracked in
 `docs/PRODUCTION_CHECKLIST.md`; public identity, TLS and deployment drills are

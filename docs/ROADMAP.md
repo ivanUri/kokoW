@@ -6,20 +6,12 @@ contracts and their evidence are recorded in `docs/PROGRESS.md`,
 
 ## P0 — verification and release gates
 
-- Run native runtime tests on Linux and macOS and resolve the two
-  backend-dependent Windows deadline skips.
-- Observe the configured coverage-guided fuzz campaign on a Linux runner.
+- Resolve the two backend-dependent Windows deadline skips with a supported
+  Zig/Windows timed-I/O backend.
 - Establish load budgets on representative workloads and target hardware.
 - Exit: native integration and failure-path gates are green, limits and budgets
   are documented, and no public-production claim is made without deployment
   evidence.
-
-## P1 — developer tooling follow-up
-
-- Verify `kokow dev` watch/restart and process cleanup natively on Linux and macOS.
-- Verify the `koko-app` container on its target runner.
-- Exit: a clean project can use `kokow new`, `dev`, `generate`, `build` and
-  `test` with the documented native target matrix.
 
 ## P2 — optional application-facing work
 

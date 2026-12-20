@@ -208,10 +208,10 @@
       "public_api": ["CLI commands"],
       "allowed_dependencies": ["tools-codegen", "tools-templates", "contract"],
       "implementation_status": "implemented",
-      "test_status": "partial",
+      "test_status": "verified",
       "acceptance_criteria": ["CLI remains optional and does not become a native runtime dependency"],
       "actual_evidence": ["tools/cli/src/main.zig", "tools/cli/src/dev_process.zig", "build.zig", "tools/cli/src/templates/project", "docs/CLI.md", "docs/PROGRESS.md", "docs/architecture/adr/0016-native-cli-and-templates.md", "docs/architecture/adr/0039-cli-dev-process-cleanup.md", "docs/architecture/adr/0041-dev-watch-and-example-evidence.md"],
-      "blockers": ["Native CLI executable still needs host verification on Linux and macOS"]
+      "blockers": []
     },
     {
       "module_id": "tools-codegen",
@@ -280,10 +280,10 @@
       "public_api": ["KokoAppService", "/v1/items", "api audit-prune"],
       "allowed_dependencies": ["core", "contract", "integrations", "security", "scripts"],
       "implementation_status": "implemented",
-      "test_status": "partial",
+      "test_status": "verified",
       "acceptance_criteria": ["Generated SDK exercises application CRUD and bounded policies against an isolated PostgreSQL database"],
-      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "docs/architecture/adr/0042-production-layout-postgres-contract.md"],
-      "blockers": ["Docker image build awaits Linux CI verification"]
+      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "docs/architecture/adr/0042-production-layout-postgres-contract.md", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
+      "blockers": ["Target deployment policy and production environment remain application-owned"]
     },
     {
       "module_id": "tests-unit",
@@ -363,11 +363,11 @@
       "responsibility": "runnable application and browser-facing tests",
       "public_api": ["e2e test suites"],
       "allowed_dependencies": ["examples", "runtime", "testing"],
-      "implementation_status": "partial",
-      "test_status": "partial",
+      "implementation_status": "implemented",
+      "test_status": "verified",
       "acceptance_criteria": ["Generated starters and PostgreSQL applications have executable smoke coverage"],
       "actual_evidence": ["scripts/cli-smoke.ts", "koko-app/sdk-smoke.ts", "examples/koko-api/sdk-smoke.ts", "examples/koko-api/api-docs-smoke.ts", "docs/architecture/adr/0042-production-layout-postgres-contract.md"],
-      "blockers": ["Deployment and optional browser tests still require the target platform and tooling"]
+      "blockers": ["Production deployment target and product-specific browser flows remain outside repository CI"]
     },
     {
       "module_id": "benchmarks",
@@ -412,10 +412,10 @@
       "public_api": ["CI jobs and architecture gate"],
       "allowed_dependencies": ["scripts", "tools-codegen"],
       "implementation_status": "partial",
-      "test_status": "partial",
+      "test_status": "verified",
       "acceptance_criteria": ["Every pull request runs the architecture gate before accepting migration changes"],
       "actual_evidence": [".github/workflows/ci.yml"],
-      "blockers": ["Native Windows and hosted-runner results must be observed in CI; local cross-build is not equivalent"]
+      "blockers": []
     }
   ]
 }
