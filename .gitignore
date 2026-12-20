@@ -3,8 +3,10 @@ zig-out/
 .cache/
 __pycache__/
 *.pyc
+*.tsbuildinfo
 zig-pkg/
 node_modules/
+.next/
 .env
 .env.*
 !.env.example

@@ -45,6 +45,12 @@ native bindings and a generated TypeScript client. It defaults to loopback and
 also has an [optional Swagger UI explorer](examples/koko-api/README.md#optional-swagger-ui)
 served from the generated OpenAPI contract.
 
+KokoWatch keeps backend and frontend separate: the native Zig/KokoW backend is
+in [`koko-app`](koko-app), while the independent Next.js dashboard is in
+[`frontend`](frontend). Start the backend first, run `zig build generate` in
+`koko-app`, then follow [`frontend/README.md`](frontend/README.md). The Next.js
+proxy keeps the backend bearer token server-side.
+
 ## Application API
 
 ```zig

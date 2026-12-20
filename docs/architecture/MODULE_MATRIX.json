@@ -262,6 +262,18 @@
       "blockers": ["Framework-specific adapters and browser CI are intentionally deferred"]
     },
     {
+      "module_id": "kokowatch-frontend",
+      "path": "frontend",
+      "responsibility": "independent Next.js UI consuming the generated KokoWatch HTTP client",
+      "public_api": ["Next.js dashboard", "/api/kokow proxy", "generated/api.ts"],
+      "allowed_dependencies": ["packages-client-ts", "scripts"],
+      "implementation_status": "implemented",
+      "test_status": "verified",
+      "acceptance_criteria": ["Frontend builds independently, keeps backend credentials server-side and consumes real generated API responses"],
+      "actual_evidence": ["frontend/package.json", "frontend/src/app", "frontend/src/components/dashboard.tsx", "frontend/src/app/api/kokow/[...path]/route.ts", "frontend/src/generated/api.ts", "frontend/Dockerfile", "docs/FRONTEND.md"],
+      "blockers": ["Browser CI and target deployment configuration remain outside this local verification"]
+    },
+    {
       "module_id": "examples",
       "path": "examples",
       "responsibility": "consumer applications demonstrating public APIs",

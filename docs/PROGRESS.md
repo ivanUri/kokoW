@@ -938,6 +938,23 @@ Docker execution, Linux/macOS native runs, live Shopee access, production
 backup/restore and target SLA benchmarks remain unverified or blocked as
 described in `koko-app/docs/PROGRESS.md`.
 
+### Separate Next.js frontend - 2026-12-20
+
+The KokoWatch UI is now isolated in `frontend/` as a normal Next.js
+application. It syncs the backend-generated TypeScript client, calls the
+backend through a server-only proxy, and renders real shop/product/price data
+without exposing `KOKOW_API_BEARER` to browser code.
+
+| Command | Result |
+|---|---|
+| `npm run typecheck` in `frontend` | PASS with Next.js 16.5.3 |
+| `npm audit --omit=dev` in `frontend` | PASS: 0 vulnerabilities |
+| `npm run build` in `frontend` | PASS: standalone Next.js production build |
+| Next.js production + KokoW HTTP smoke | PASS: frontend `/` 200 and `/api/kokow/health` proxy 200 |
+
+Docker image execution and browser E2E are not run in this workspace because
+Docker/browser CI is not available.
+
 ### CI failure diagnosis and workflow hardening - 2026-12-20
 
 GitHub Actions run `50580491364` for `fced59c` was inspected before changing

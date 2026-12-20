@@ -31,6 +31,7 @@ kokoW/
 ├── packages/
 │   ├── client-ts/
 │   └── frontend-integration/
+├── frontend/                 # separate Next.js application; never native runtime
 ├── examples/
 ├── tests/
 │   ├── unit/
