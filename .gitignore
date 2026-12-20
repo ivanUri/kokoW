@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 *.tsbuildinfo
 zig-pkg/
+koko-app/data/
 node_modules/
 .next/
 .env
