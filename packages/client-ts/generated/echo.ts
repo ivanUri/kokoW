@@ -36,7 +36,7 @@ export class EchoServiceClient {
 
   constructor(options: EchoServiceClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
-    this.fetchImpl = options.fetch ?? globalThis.fetch;
+    this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
     if (!this.fetchImpl) throw new Error("A fetch implementation is required");
   }
 

@@ -59,7 +59,7 @@ export class ItemsServiceClient {
 
   constructor(options: ItemsServiceClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/$/, "");
-    this.fetchImpl = options.fetch ?? globalThis.fetch;
+    this.fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.bearerToken = options.bearerToken;
     if (!this.fetchImpl) throw new Error("A fetch implementation is required");
   }
