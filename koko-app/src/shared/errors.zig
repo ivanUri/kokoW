@@ -22,12 +22,12 @@ pub fn response(allocator: std.mem.Allocator, err: anyerror) !w.Response {
         error.UnknownField => .{ .code = "unknown_field", .message = "The request contains an unknown field" },
         error.InvalidField, error.InvalidName => .{ .code = "invalid_field", .message = "A request field is invalid" },
         error.NotFound => .{ .code = "not_found", .message = "The requested resource was not found" },
-        error.DatabaseUnavailable => .{ .code = "database_unavailable", .message = "The database is unavailable" },
+        error.StorageUnavailable => .{ .code = "storage_unavailable", .message = "The application storage is unavailable" },
         else => .{ .code = "internal_error", .message = "The request could not be completed" },
     };
     const status: w.Status = switch (err) {
         error.NotFound => .not_found,
-        error.DatabaseUnavailable => .service_unavailable,
+        error.StorageUnavailable => .service_unavailable,
         error.InvalidJson, error.InvalidJsonObject, error.UnexpectedToken, error.MissingField, error.RequiredFieldMissing, error.UnknownField, error.InvalidField, error.InvalidName => .bad_request,
         else => .internal_server_error,
     };

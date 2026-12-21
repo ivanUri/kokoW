@@ -247,8 +247,9 @@ under `tools/templates`.
 The CLI owns the dev watcher and its process tree. Clean scaffolds and the
 PostgreSQL example provide live application evidence. See [ADR 0041](adr/0041-dev-watch-and-example-evidence.md).
 
-`koko-app` composes its own PostgreSQL pool, migrates app tables and implements
-versioned typed CRUD above the framework integrations. See [ADR 0042](adr/0042-production-layout-postgres-contract.md).
+`koko-app` composes the KokoB lifecycle and storage boundary for KokoWatch and
+versioned typed CRUD. PostgreSQL remains an optional framework integration and
+example concern, not a runtime dependency of this app. See [ADR 0047](adr/0047-koko-app-kokob-primary-storage.md).
 
 The web asset manifest negotiates optional precompressed public bytes, and
 the upload store atomically publishes a validated blob in a borrowed private

@@ -122,12 +122,8 @@ jobs:
           zig build generate
           zig build test --summary all
           zig build
-      - name: Verify production-layout application against a separate database
-        env:
-          PGPASSWORD: kokow_test
-          KOKOW_APP_TEST_DATABASE_URL: postgresql://kokow_test:kokow_test@127.0.0.1:5432/koko_app_test
+      - name: Verify production-layout application against disposable KokoB storage
         run: |
-          createdb -h 127.0.0.1 -U kokow_test koko_app_test
           (cd koko-app && zig build generate test --summary all && zig build -Doptimize=ReleaseSafe)
           git diff --exit-code -- koko-app/generated
           node koko-app/sdk-smoke.ts

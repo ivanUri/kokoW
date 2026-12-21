@@ -14,5 +14,5 @@
             .hash = "kokob-0.2.0-W7_JnFKhEQB5ncDJ4LC0qu1WHpGOHTv8YNE5cKBd7GAR",
         },
     },
-    .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated", "migrations", "seed" },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated" },
 }

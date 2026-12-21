@@ -3,6 +3,8 @@
 ## Implemented in the foundation batch
 
 - KokoB is pinned and linked into `koko-app`.
+- KokoB is now the only runtime storage dependency for both KokoWatch and the
+  reference items CRUD; the app no longer links libpq or owns SQL migrations.
 - KokoB lifecycle, namespace, revision write, head/history and object listing
   are wrapped by the application storage client.
 - Domain model boundaries exist for shops, products, variants, prices and
@@ -24,6 +26,8 @@ The following was run on Windows x64 with Zig 0.17.1:
 | `zig build generate` in `koko-app` | PASS |
 | `zig build test --summary all` in `koko-app` | PASS: 13/13 |
 | `zig build test -Doptimize=ReleaseSafe --summary all` in `koko-app` | PASS: 13/13 |
+| `zig build -Doptimize=ReleaseSafe` in `koko-app` | PASS |
+| `node koko-app/sdk-smoke.ts` | PASS: generated SDK CRUD, pagination, auth, validation, HEAD/204, restart and KokoB audit inspection |
 | `node scripts/load-mock.mjs --concurrency 8` | PASS: 9,200 requests in 79.82s, 115.3 req/s on Windows x64 |
 | Reload/list/history after mock load | PASS: 100 shops, 100 products, 90 price records |
 

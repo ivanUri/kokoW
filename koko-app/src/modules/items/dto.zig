@@ -1,5 +1,4 @@
 const std = @import("std");
-const w = @import("kokow");
 const contract = @import("contract");
 
 pub const Item = contract.Item;
@@ -71,10 +70,4 @@ pub fn idFromPath(raw: []const u8) !i64 {
 pub fn validateName(name: []const u8) !void {
     if (name.len == 0 or name.len > 200 or std.mem.indexOfScalar(u8, name, 0) != null or !std.unicode.utf8ValidateSlice(name))
         return error.InvalidName;
-}
-
-pub fn fromRow(allocator: std.mem.Allocator, row: []const w.database.Value) !Item {
-    if (row.len != 2 or row[0] != .text or row[1] != .text) return error.InvalidDatabaseRow;
-    const id = idFromPath(row[0].text) catch return error.InvalidDatabaseRow;
-    return .{ .id = id, .name = try allocator.dupe(u8, row[1].text) };
 }

@@ -1,6 +1,10 @@
 # ADR-0045: Explicit database migration mode for production serving
 
-Status: Accepted
+Status: Superseded by ADR-0047
+
+This historical PostgreSQL serving-policy decision is retained for migration
+history. It no longer applies to `koko-app`, which uses KokoB as its runtime
+storage and has no app-local SQL migration command.
 
 ## Context
 
@@ -20,11 +24,10 @@ database lifecycle still starts and stops the pool, but the preparation hook
 does not run migrations. Seed callbacks are application-owned and the sample
 application only enables them when migration preparation is enabled.
 
-`koko-app` supports an explicit `migrate` command and `KOKOW_MIGRATE_ONLY=1`.
-The command starts the configured PostgreSQL pool, applies the versioned
-migrations, closes the pool and exits. Its serving path defaults
-`KOKOW_AUTO_MIGRATE` to false in production, requires a database URL and bearer
-credential, and otherwise keeps development behavior compatible.
+At the time of this decision, `koko-app` supported an explicit `migrate`
+command and `KOKOW_MIGRATE_ONLY=1`, backed by the configured PostgreSQL pool.
+That app-specific behavior was later removed when ADR-0047 moved the app to
+KokoB-only runtime storage.
 
 ## Alternatives
 

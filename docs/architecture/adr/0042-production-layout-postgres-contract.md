@@ -1,6 +1,9 @@
 # ADR-0042 — PostgreSQL and versioned items in the production layout
 
-Status: Accepted
+Status: Superseded by ADR-0047
+
+This historical app-layout decision is retained for migration history. The
+current `koko-app` runtime storage decision is defined by ADR-0047.
 
 ## Context
 

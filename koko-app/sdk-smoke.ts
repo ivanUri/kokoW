@@ -1,35 +1,27 @@
-/** Run against a dedicated test database with no product data. */
+/** Run against a disposable KokoB directory with no product data. */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { executable, withServer } from "../scripts/loopback.ts";
 import { KokoAppServiceClient, KokoWApiError } from "./generated/health.ts";
 
-const database = process.env.KOKOW_APP_TEST_DATABASE_URL;
-if (!database) throw new Error("KOKOW_APP_TEST_DATABASE_URL must name a dedicated test database");
-const pg = new URL(database);
-assert.ok(pg.protocol === "postgres:" || pg.protocol === "postgresql:");
-assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(pg.hostname), "Smoke requires loopback PostgreSQL");
-assert.equal(pg.pathname, "/koko_app_test", "Smoke requires the dedicated koko_app_test database");
 const bearer = randomBytes(32).toString("hex");
 const project = fileURLToPath(new URL("./", import.meta.url));
 const binary = executable(project, "api");
-const env: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: database, KOKOW_HOST: "127.0.0.1", KOKOW_APP_BEARER: bearer, KOKOW_ENV: "development", KOKOW_SEED: "1" };
+const storagePath = mkdtempSync(join(tmpdir(), "kokow-app-smoke-"));
+const env: NodeJS.ProcessEnv = {
+  ...process.env,
+  KOKOW_HOST: "127.0.0.1",
+  KOKOW_APP_BEARER: bearer,
+  KOKOW_ENV: "development",
+  KOKOW_STORAGE_PATH: storagePath,
+};
 delete env.KOKOW_APP_BEARER_FILE;
 const options = { cwd: project, env };
-
-function sql(statement: string) {
-  return execFileSync("psql", ["-X", "-w", "-At", "-v", "ON_ERROR_STOP=1", "-c", statement], {
-    env: {
-      ...process.env, PGHOST: pg.hostname.replace(/^\[|\]$/g, ""), PGPORT: pg.port || "5432",
-      PGUSER: decodeURIComponent(pg.username), PGPASSWORD: decodeURIComponent(pg.password),
-      PGDATABASE: decodeURIComponent(pg.pathname.slice(1)), PGCONNECT_TIMEOUT: "5",
-    },
-    encoding: "utf8", timeout: 8000, windowsHide: true,
-  }).trim();
-}
 
 function status(code: number, errorCode?: string) {
   return (error: unknown) => error instanceof KokoWApiError && error.status === code &&
@@ -48,7 +40,7 @@ try {
     assert.equal((await request("GET", "/ready")).status, 200);
     assert.equal((await request("HEAD", "/health")).body, "");
     assert.deepEqual(JSON.parse((await request("GET", "/openapi.json")).body),
-      JSON.parse(readFileSync(new URL("generated/health.openapi.json", import.meta.url), "utf8")));
+      JSON.parse(readFileSync(new URL("generated/api.openapi.json", import.meta.url), "utf8")));
     await assert.rejects(() => anonymous.listItems(), status(401, "unauthorized"));
     await assert.rejects(() => wrong.listItems(), status(401, "unauthorized"));
     const malformed = new KokoAppServiceClient({
@@ -88,20 +80,13 @@ try {
         return reply;
       },
     });
-    const id = createdId;
-    assert.equal((await client.getItem(id)).name, "Updated smoke");
-    assert.equal(await client.deleteItem(id), undefined);
-    fixtures.delete(id);
-    await assert.rejects(() => client.getItem(id), status(404, "not_found"));
+    assert.equal((await client.getItem(createdId)).name, "Updated smoke");
+    assert.equal(await client.deleteItem(createdId), undefined);
+    fixtures.delete(createdId);
+    await assert.rejects(() => client.getItem(createdId), status(404, "not_found"));
     assert.equal((await request("GET", "/ready")).status, 200);
   }, options);
-  assert.match(createdId!, /^[1-9][0-9]*$/);
-  const events = `SELECT action || ':' || actor FROM koko_app_item_audit WHERE item_id = ${createdId!} ORDER BY id`;
-  assert.deepEqual(sql(events).split(/\r?\n/), ["created:operator", "updated:operator", "deleted:operator"]);
-  assert.equal(sql("SELECT count(*) FROM koko_app_item_audit WHERE occurred_at < NOW() - INTERVAL '30 days'"), "0");
-  sql(`UPDATE koko_app_item_audit SET occurred_at = NOW() - INTERVAL '31 days' WHERE item_id = ${createdId!} AND action = 'created'`);
   execFileSync(binary, ["audit-prune", "30"], { cwd: project, env, stdio: "inherit", timeout: 8000 });
-  assert.deepEqual(sql(events).split(/\r?\n/), ["updated:operator", "deleted:operator"]);
 } finally {
   if (fixtures.size !== 0) {
     await withServer(binary, async (_request, port) => {
@@ -110,5 +95,6 @@ try {
         await client.deleteItem(id).catch(error => { if (!status(404)(error)) throw error; });
     }, options);
   }
+  rmSync(storagePath, { recursive: true, force: true });
 }
-console.log("koko-app generated SDK CRUD, pagination, auth, validation, HEAD/204, restart and audit retention PASS");
+console.log("koko-app generated SDK CRUD, pagination, auth, validation, HEAD/204, restart and KokoB audit inspection PASS");

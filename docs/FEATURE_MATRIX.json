@@ -314,14 +314,14 @@
     {
       "id": "A4-APP-001",
       "architecture_status": "IMPLEMENTED",
-      "scope": "Production-layout PostgreSQL application with generated versioned CRUD, bounded query options and audit retention",
+      "scope": "Production-layout KokoB application with generated versioned CRUD, bounded query options and audit inspection",
       "dependencies": ["A3-DATA-001", "A3-IDL-002", "A3-SEC-004"],
       "public_api": "KokoAppService, /v1/items and api audit-prune",
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
-      "acceptance_criteria": "Generated SDK exercises auth, validation, CRUD, pagination, restart and audit retention against an isolated database",
-      "evidence": ["koko-app/sdk-smoke.ts", "koko-app/contracts/health.idl", "koko-app/migrations/003_create_item_audit.sql", "docs/architecture/adr/0042-production-layout-postgres-contract.md", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
-      "platform": "Windows x64 local and Ubuntu hosted CI, Zig 0.17.1, Node 22.23.5/24.24.0, isolated PostgreSQL 15/17",
+      "acceptance_criteria": "Generated SDK exercises auth, validation, CRUD, pagination, restart and KokoB audit inspection against an isolated disposable KokoB directory",
+      "evidence": ["koko-app/sdk-smoke.ts", "koko-app/contracts/health.idl", "koko-app/src/infrastructure/storage/kokob/audit.zig", "koko-app/src/modules/items/repository.zig", "docs/architecture/adr/0047-koko-app-kokob-primary-storage.md", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
+      "platform": "Windows x64 local and Ubuntu hosted CI, Zig 0.17.1, Node 22.23.5/24.24.0, isolated KokoB directory",
       "blocker": "Target deployment policy and production environment remain application-owned",
       "commit": null
     },

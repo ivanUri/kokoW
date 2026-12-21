@@ -1,7 +1,7 @@
 # Storage
 
 Set `KOKOW_STORAGE_PATH` to the directory owned by KokoB. The default is
-`data/kokowatch`. KokoB is opened during application startup and closed during
+`data/koko-app`. KokoB is opened during application startup and closed during
 graceful shutdown. Its namespace is `kokowatch`; repository keys are bounded
 single components such as `shop-123` and `price-456`.
 

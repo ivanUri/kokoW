@@ -6,9 +6,11 @@ test "OpenAPI document is exposed" {
         .allocator = std.testing.allocator,
         .host = "127.0.0.1",
         .port = 8080,
-        .database_url = null,
+        .storage_path = try std.testing.allocator.dupe(u8, ".zig-cache/tmp/koko-app-routes"),
         .environment = "test",
+        .owns_names = false,
     };
+    defer std.testing.allocator.free(settings.storage_path);
     var app = try @import("../app.zig").create(std.testing.allocator, std.testing.io, &settings);
     defer app.deinit();
     var runtime = try app.build();

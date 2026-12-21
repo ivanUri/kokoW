@@ -1,36 +1,16 @@
 services:
-  postgres:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: koko_app
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a local development password}
-    ports:
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - kokow-postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "koko_app"]
-      interval: 2s
-      timeout: 2s
-      retries: 20
   api:
     build: .
     environment:
       KOKOW_ENV: development
-      KOKOW_AUTO_MIGRATE: 1
       KOKOW_HOST: 0.0.0.0
       KOKOW_PORT: 8080
-      KOKOW_STORAGE_PATH: /var/lib/kokowatch
-      DATABASE_URL: ${KOKOW_COMPOSE_DATABASE_URL:?set the libpq URL for the postgres service}
+      KOKOW_STORAGE_PATH: /var/lib/kokow-app
       KOKOW_APP_BEARER: ${KOKOW_APP_BEARER:?set a random 64-character hex token}
     ports:
       - "127.0.0.1:8080:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
     volumes:
-      - kokow-storage:/var/lib/kokowatch
+      - kokow-storage:/var/lib/kokow-app
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
       interval: 10s
@@ -39,5 +19,4 @@ services:
       start_period: 10s
 
 volumes:
-  kokow-postgres:
   kokow-storage:

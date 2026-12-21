@@ -918,6 +918,28 @@ updated with ADR-0036.
 | `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
 | `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |
 
+### Koko-app KokoB primary-storage batch - 2026-12-20
+
+`koko-app` now uses one KokoB lifecycle for KokoWatch observations, health
+readiness and reference item CRUD. Item revisions retain action and actor
+metadata, the audit-prune command is an explicit non-destructive retention
+inspection, and the old app-local PostgreSQL client, SQL migrations and seed
+files were removed. PostgreSQL remains available to the framework and
+`examples/koko-api`, but is not linked by `koko-app`.
+
+| Command | Result |
+|---|---|
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `zig build generate` in `koko-app` | PASS |
+| `zig build test -Doptimize=Debug` in `koko-app` | PASS |
+| `zig build test -Doptimize=ReleaseSafe` in `koko-app` | PASS |
+| `zig build -Doptimize=ReleaseSafe` in `koko-app` | PASS |
+| `node koko-app/sdk-smoke.ts` | PASS: CRUD, pagination, auth, validation, HEAD/204, restart and KokoB audit inspection |
+| `git diff --check` | PASS |
+
+Evidence is Windows x64 with Zig 0.17.1. Docker, Linux/macOS native runs,
+production backup/restore and target SLA measurements remain unverified.
+
 ### KokoWatch foundation and temporal API - 2026-12-20
 
 KokoWatch now links the pinned KokoB store into `koko-app`, owns its lifecycle,

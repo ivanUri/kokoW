@@ -289,12 +289,12 @@
       "module_id": "koko-app",
       "path": "koko-app",
       "responsibility": "reference application and KokoWatch composition root owning application policies",
-      "public_api": ["KokoAppService", "KokoWatchService", "/v1/items", "/api/v1/shops", "api audit-prune", "api migrate", "KOKOW_MIGRATE_ONLY=1"],
-      "allowed_dependencies": ["core", "contract", "integrations", "security", "scripts"],
+      "public_api": ["KokoAppService", "KokoWatchService", "/v1/items", "/api/v1/shops", "api audit-prune", "KOKOW_STORAGE_PATH"],
+      "allowed_dependencies": ["core", "contract", "security", "scripts"],
       "implementation_status": "implemented",
       "test_status": "verified",
-      "acceptance_criteria": ["Generated SDK exercises application CRUD and bounded policies against an isolated PostgreSQL database"],
-      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "koko-app/contracts/watch.idl", "koko-app/contracts/watch.http.json", "koko-app/src/infrastructure/storage/kokob/client.zig", "koko-app/src/infrastructure/sources/shopee", "docs/architecture/adr/0042-production-layout-postgres-contract.md", "docs/architecture/adr/0045-explicit-database-migration-mode.md", "docs/architecture/adr/0046-kokowatch-kokob-temporal-storage.md", "koko-app/Dockerfile", "koko-app/docker-compose.yml", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
+      "acceptance_criteria": ["Generated SDK exercises application CRUD and bounded policies against a disposable KokoB directory"],
+      "actual_evidence": ["koko-app/sdk-smoke.ts", "koko-app/README.md", "koko-app/contracts/health.idl", "koko-app/contracts/watch.idl", "koko-app/contracts/watch.http.json", "koko-app/src/infrastructure/storage/kokob/client.zig", "koko-app/src/infrastructure/storage/kokob/audit.zig", "koko-app/src/modules/items/repository.zig", "koko-app/src/infrastructure/sources/shopee", "docs/architecture/adr/0046-kokowatch-kokob-temporal-storage.md", "docs/architecture/adr/0047-koko-app-kokob-primary-storage.md", "koko-app/Dockerfile", "koko-app/docker-compose.yml", ".github/workflows/ci.yml", "docs/PROGRESS.md"],
       "blockers": ["KokoWatch variant/snapshot APIs, collection scheduler, alerts, dashboard and metrics remain incomplete; live Shopee collection requires explicit permission; target deployment policy and production environment remain application-owned"]
     },
     {
@@ -378,7 +378,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Generated starters and PostgreSQL applications have executable smoke coverage"],
-      "actual_evidence": ["scripts/cli-smoke.ts", "koko-app/sdk-smoke.ts", "examples/koko-api/sdk-smoke.ts", "examples/koko-api/api-docs-smoke.ts", "docs/architecture/adr/0042-production-layout-postgres-contract.md"],
+      "actual_evidence": ["scripts/cli-smoke.ts", "koko-app/sdk-smoke.ts", "examples/koko-api/sdk-smoke.ts", "examples/koko-api/api-docs-smoke.ts", "docs/architecture/adr/0047-koko-app-kokob-primary-storage.md"],
       "blockers": ["Production deployment target and product-specific browser flows remain outside repository CI"]
     },
     {

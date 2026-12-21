@@ -52,6 +52,31 @@ pub const Client = struct {
         return store.putRevisionBytes(self.namespace, key, payload, metadata);
     }
 
+    /// Allocate a monotonic identifier inside the same KokoB writer lock used
+    /// for revisions. The sequence is itself durable, so two API workers cannot
+    /// observe the same next value when they share one application process.
+    pub fn allocateId(self: *Client, prefix: []const u8) !u64 {
+        self.gate.lockUncancelable(self.io);
+        defer self.gate.unlock(self.io);
+        const store = if (self.store) |*value| value else return error.StorageUnavailable;
+        var key_buffer: [192]u8 = undefined;
+        const key = try std.fmt.bufPrint(&key_buffer, "sequence-{s}", .{prefix});
+        var current: u64 = 0;
+        if (store.getHead(self.namespace, key)) |revision| {
+            var owned = revision;
+            defer owned.deinit(self.allocator);
+            current = std.fmt.parseInt(u64, owned.metadata, 10) catch return error.InvalidSequence;
+        } else |err| switch (err) {
+            error.ObjectNotFound => {},
+            else => return err,
+        }
+        const next = std.math.add(u64, current, 1) catch return error.SequenceExhausted;
+        var value_buffer: [32]u8 = undefined;
+        const value = try std.fmt.bufPrint(&value_buffer, "{d}", .{next});
+        _ = try store.putRevisionBytes(self.namespace, key, value, value);
+        return next;
+    }
+
     pub fn head(self: *Client, key: []const u8) !kb.OwnedRevision {
         self.gate.lockUncancelable(self.io);
         defer self.gate.unlock(self.io);

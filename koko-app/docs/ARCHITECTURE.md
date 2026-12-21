@@ -13,9 +13,9 @@ Shopee URL source                  temporal revisions/history
 ```
 
 `src/app.zig` is the composition root. `src/modules` owns business boundaries;
-`src/infrastructure` owns KokoB and source adapters. The existing PostgreSQL
-adapter is retained for the pre-existing items reference API and is not used
-as the KokoWatch observation store.
+`src/infrastructure` owns KokoB, auth, logging and source adapters. KokoB is
+the storage boundary for both KokoWatch observations and the reference items
+CRUD, so the application has one lifecycle and one durable revision model.
 
 The current implemented slice is shop registration/listing, product
 registration/listing, and price recording/history with normalized Shopee URLs.

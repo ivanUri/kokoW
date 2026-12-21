@@ -1,7 +1,6 @@
 const std = @import("std");
 const w = @import("kokow");
 const settings_mod = @import("config/settings.zig");
-const database_client = @import("infrastructure/database/client.zig");
 const storage_client = @import("infrastructure/storage/kokob/client.zig");
 const shops_repository = @import("modules/shops/repository.zig").Repository;
 const ShopsService = @import("modules/shops/service.zig").Service;
@@ -32,7 +31,6 @@ pub const App = struct {
 
     pub fn deinit(self: *App) void {
         self.http.deinit();
-        self.services.database.deinit();
         self.services.storage.deinit();
         self.allocator.destroy(self.services);
         self.* = undefined;
@@ -49,7 +47,6 @@ pub const App = struct {
 
 const Services = struct {
     logger: logger_mod.Logger,
-    database: database_client.Client,
     storage: storage_client.Client,
     health_repository: HealthRepository,
     health_service: HealthService,
@@ -84,7 +81,6 @@ pub fn create(allocator: std.mem.Allocator, io: std.Io, settings: *const setting
     errdefer allocator.destroy(services);
     services.* = .{
         .logger = .{},
-        .database = .{},
         .storage = .{ .allocator = allocator, .io = io },
         .health_repository = undefined,
         .health_service = undefined,
@@ -99,14 +95,12 @@ pub fn create(allocator: std.mem.Allocator, io: std.Io, settings: *const setting
         .prices_service = undefined,
         .guard = .{},
     };
-    try services.database.configure(allocator, .{ .url = settings.database_url });
-    errdefer services.database.deinit();
     try services.storage.configure(allocator, io, settings.storage_path);
     errdefer services.storage.deinit();
     try services.storage.start();
-    services.health_repository = .{ .client = &services.database };
+    services.health_repository = .{ .client = &services.storage };
     services.health_service = .{ .repository = &services.health_repository };
-    services.items_repository = .{ .client = &services.database };
+    services.items_repository = .{ .client = &services.storage };
     services.items_service = .{ .repository = &services.items_repository };
     services.shops_repository = .{ .client = &services.storage };
     services.shops_service = .{ .repository = &services.shops_repository };
@@ -117,11 +111,9 @@ pub fn create(allocator: std.mem.Allocator, io: std.Io, settings: *const setting
 
     try http.use(request_id.handler);
     try http.get("/openapi.json", openapi.handle);
-    try http.provide(database_client.Client, &services.database);
     try http.provide(storage_client.Client, &services.storage);
     try http.provide(logger_mod.Logger, &services.logger);
     try services.guard.install(&http, if (settings.bearer) |secret| secret.bytes else null);
-    try services.database.install(&http, settings.seed_enabled, settings.auto_migrate);
     try health.register(&http, &services.health_service);
     try greeting.register(&http, &services.greeting_service);
     try items.register(&http, &services.items_service);

@@ -6,9 +6,11 @@ test "application composition exposes module routes and typed validation" {
         .allocator = std.testing.allocator,
         .host = "127.0.0.1",
         .port = 8080,
-        .database_url = null,
+        .storage_path = try std.testing.allocator.dupe(u8, ".zig-cache/tmp/koko-app-integration"),
         .environment = "test",
+        .owns_names = false,
     };
+    defer std.testing.allocator.free(settings.storage_path);
     var app = try @import("../app.zig").create(std.testing.allocator, std.testing.io, &settings);
     defer app.deinit();
     var runtime = try app.build();
@@ -18,11 +20,11 @@ test "application composition exposes module routes and typed validation" {
 
     const health = runtime.app.handle(arena.allocator(), try w.Request.init(.GET, "/health", &.{}, ""));
     try std.testing.expectEqual(w.Status.ok, health.status);
-    try std.testing.expect(std.mem.find(u8, health.body, "not_configured") != null);
+    try std.testing.expect(std.mem.find(u8, health.body, "ok") != null);
 
     const invalid = runtime.app.handle(arena.allocator(), try w.Request.init(.POST, "/echo", &.{}, "{}"));
     try std.testing.expectEqual(w.Status.bad_request, invalid.status);
 
     const ready = runtime.app.handle(arena.allocator(), try w.Request.init(.GET, "/ready", &.{}, ""));
-    try std.testing.expectEqual(w.Status.service_unavailable, ready.status);
+    try std.testing.expectEqual(w.Status.ok, ready.status);
 }
