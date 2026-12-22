@@ -1,0 +1,24 @@
+{
+  "command": [
+    "C:\\Program Files\\nodejs\\node.exe",
+    "F:\\koko-project\\kokoW\\benchmarks\\performance\\harness\\runner.ts",
+    "--profile",
+    "quick",
+    "--framework",
+    "kokow",
+    "--repeats",
+    "5",
+    "--duration",
+    "1000",
+    "--warmup",
+    "2000",
+    "--max-load-cpu",
+    "110"
+  ],
+  "build": [
+    "zig",
+    "build",
+    "perf-app",
+    "-Doptimize=ReleaseFast"
+  ]
+}

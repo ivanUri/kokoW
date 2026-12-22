@@ -1,0 +1,46 @@
+{
+  "id": "quick",
+  "warmupMs": 2000,
+  "durationMs": 1000,
+  "repeats": 5,
+  "concurrency": [
+    1
+  ],
+  "payloadBytes": [
+    128
+  ],
+  "optimize": "ReleaseFast",
+  "workloads": [
+    "http.plaintext",
+    "http.keepalive",
+    "http.json",
+    "http.empty",
+    "http.headers",
+    "http.echo",
+    "http.echo.chunked",
+    "routing.parameter",
+    "routing.wildcard",
+    "routing.query",
+    "render.template",
+    "render.dynamic",
+    "render.static",
+    "render.buffered.1k",
+    "streaming.template",
+    "streaming.dynamic"
+  ],
+  "monitoring": "on",
+  "maxLoadGeneratorCpuPercent": 110,
+  "maxSockets": 100,
+  "drainMs": 50,
+  "cooldownMs": 50,
+  "maxResponseBytes": 1048576,
+  "maxProcessRssBytes": 1073741824,
+  "startupTimeoutMs": 15000,
+  "requestTimeoutMs": 5000,
+  "safety": {
+    "maxConcurrency": 100,
+    "maxDurationMs": 300000,
+    "maxScenarioMs": 30000
+  },
+  "mode": "closed"
+}

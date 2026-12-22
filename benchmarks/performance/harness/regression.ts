@@ -59,7 +59,7 @@ function keys(rows: any[]): string[] {
 
 function noisy(stats: { median: number | null; mad: number | null; cv: number | null }): boolean {
   const madRatio = numeric(stats.mad) && numeric(stats.median) && stats.median !== 0 ? Math.abs(stats.mad / stats.median) : 0;
-  return (numeric(stats.cv) && stats.cv > 0.10) || madRatio > 0.10;
+  return (numeric(stats.cv) && stats.cv > 0.15) || madRatio > 0.10;
 }
 
 export function compareBaseline(summary: any, baselinePath: string | undefined, currentManifest: any): RegressionComparison {

@@ -49,7 +49,8 @@ median, median absolute deviation (MAD), coefficient of variation (CV), p95,
 p99 and error-rate deltas. Thresholds default to throughput -5%, p95 +5%, p99
 +10%, RSS +5% and any newly observed error rate. Missing/null evidence,
 asymmetry or incompatible contracts are `INVALID`/`INCONCLUSIVE`, never a
-silent pass.
+silent pass. A repetition group is marked noisy when CV exceeds 15% or
+MAD/median exceeds 10%; the raw values remain in the comparison artifact.
 
 ## What is measured and what is not
 

@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "runId": "2026-12-22T12-43-29-091Z_kokow_win32_3ca1c340",
+  "profile": "quick",
+  "framework": "kokow",
+  "createdAt": "2026-12-22T12:43:29.092Z",
+  "status": "PASS",
+  "command": [
+    "--profile",
+    "quick",
+    "--framework",
+    "kokow",
+    "--repeats",
+    "5",
+    "--duration",
+    "1000",
+    "--warmup",
+    "2000",
+    "--max-load-cpu",
+    "110"
+  ],
+  "configPath": "benchmarks\\performance\\configs\\quick.json",
+  "environment": {
+    "capturedAt": "2026-12-22T12:43:29.284Z",
+    "host": "DESKTOP-ENF6AK1",
+    "operatingSystem": {
+      "platform": "win32",
+      "release": "10.0.19045",
+      "arch": "x64"
+    },
+    "cpu": {
+      "model": "AMD Ryzen 9 5900X 12-Core Processor",
+      "logicalCores": 24,
+      "physicalCores": "NOT_MEASURED",
+      "speedMHz": 3700
+    },
+    "memory": {
+      "totalBytes": 34264625152,
+      "freeBytesAtCapture": 8900706304
+    },
+    "toolchain": {
+      "node": "v22.23.5",
+      "zig": "0.17.1",
+      "compilerEnvironment": "captured"
+    },
+    "repository": {
+      "frameworkSha": "d73dc025aa2916f3ef11bffe1a7c6a8aa82e38e6",
+      "dirty": false,
+      "dependencyManifestSha256": "77233c5f763c7252c46c18980966054bb8d9c4a5e988e5ac4829e8efa21e2994"
+    },
+    "binary": {
+      "path": "F:\\koko-project\\kokoW\\zig-out\\bin\\kokow-perf-server.exe",
+      "sha256": "a8404658c1be3dc5baf7a5fb65b93d4af527c7363cef19723d3538b801825f0f",
+      "bytes": 1064960
+    },
+    "benchmark": {
+      "optimize": "ReleaseFast",
+      "workerCount": "1",
+      "loadGenerator": "node v22.23.5 built-in http client",
+      "topology": "127.0.0.1 loopback; native server and load generator share this host",
+      "cpuAffinity": "NOT_MEASURED",
+      "powerMode": "NOT_MEASURED",
+      "configuration": {
+        "id": "quick",
+        "warmupMs": 2000,
+        "durationMs": 1000,
+        "repeats": 5,
+        "concurrency": [
+          1
+        ],
+        "payloadBytes": [
+          128
+        ],
+        "optimize": "ReleaseFast",
+        "workloads": [
+          "http.plaintext",
+          "http.keepalive",
+          "http.json",
+          "http.empty",
+          "http.headers",
+          "http.echo",
+          "http.echo.chunked",
+          "routing.parameter",
+          "routing.wildcard",
+          "routing.query",
+          "render.template",
+          "render.dynamic",
+          "render.static",
+          "render.buffered.1k",
+          "streaming.template",
+          "streaming.dynamic"
+        ],
+        "monitoring": "on",
+        "maxLoadGeneratorCpuPercent": 110,
+        "maxSockets": 100,
+        "drainMs": 50,
+        "cooldownMs": 50,
+        "maxResponseBytes": 1048576,
+        "maxProcessRssBytes": 1073741824,
+        "startupTimeoutMs": 15000,
+        "requestTimeoutMs": 5000,
+        "safety": {
+          "maxConcurrency": 100,
+          "maxDurationMs": 300000,
+          "maxScenarioMs": 30000
+        },
+        "mode": "closed"
+      },
+      "workloadContractVersion": 3,
+      "monitoring": "on",
+      "mode": "closed"
+    },
+    "sensitiveEnvironment": "not captured",
+    "homeDirectory": "present but not recorded"
+  },
+  "configuration": {
+    "id": "quick",
+    "warmupMs": 2000,
+    "durationMs": 1000,
+    "repeats": 5,
+    "concurrency": [
+      1
+    ],
+    "payloadBytes": [
+      128
+    ],
+    "optimize": "ReleaseFast",
+    "workloads": [
+      "http.plaintext",
+      "http.keepalive",
+      "http.json",
+      "http.empty",
+      "http.headers",
+      "http.echo",
+      "http.echo.chunked",
+      "routing.parameter",
+      "routing.wildcard",
+      "routing.query",
+      "render.template",
+      "render.dynamic",
+      "render.static",
+      "render.buffered.1k",
+      "streaming.template",
+      "streaming.dynamic"
+    ],
+    "monitoring": "on",
+    "maxLoadGeneratorCpuPercent": 110,
+    "maxSockets": 100,
+    "drainMs": 50,
+    "cooldownMs": 50,
+    "maxResponseBytes": 1048576,
+    "maxProcessRssBytes": 1073741824,
+    "startupTimeoutMs": 15000,
+    "requestTimeoutMs": 5000,
+    "safety": {
+      "maxConcurrency": 100,
+      "maxDurationMs": 300000,
+      "maxScenarioMs": 30000
+    },
+    "mode": "closed"
+  }
+}

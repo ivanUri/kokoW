@@ -3,33 +3,37 @@
 Baseline: 0.1.0-dev, Zig 0.17.1. This ledger tracks initial scope rather than
 inventing a percentage for all possible framework capabilities.
 
-### Performance evidence contract and verified baseline - 2026-12-22
+### Performance Lab finalization and verified baseline - 2026-12-22
 
-The Performance Lab now validates response status, complete body, media type
-and declared headers; exercises keep-alive, connection churn, chunked POST,
-404, query routing and 1K/100K buffered rendering; and records startup through
-the first valid response, sampled RSS and process CPU. Baseline comparison is
-isolated in a tested module and treats missing repetitions/RSS as
-`INCONCLUSIVE`, with a peak RSS regression threshold of 5%. A scheduled
-standard profile is configured for weekly CI/manual execution; it has not been
-claimed as locally completed in this batch.
+The Performance Lab now isolates resource monitoring in a child worker, uses
+one absolute request deadline plus bounded drain/safety deadlines, records
+attempted/completed/successful/error outcomes, in-flight concurrency, socket
+reuse, open/closed load mode, spawn/listen/first-response startup, effective
+configuration and SHA-256 artifact checksums. Validation covers status, body,
+declared content length, media type, headers, JSON semantics, exact bytes and
+checksums. Dynamic rendering includes loops, conditionals, escaping and
+Unicode. Regression comparison requires a full compatible environment and
+symmetric workload set, and reports median/MAD/CV/error-rate evidence.
 
-| Command | Result |
+| Command / run | Result |
 |---|---|
-| `zig build fmt` and `git diff --check` | PASS: Zig 0.17.1; no whitespace errors |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
-| `zig build perf-test` | PASS: 9/9 TypeScript tests, including four regression cases |
-| `zig build perf-app -Doptimize=ReleaseFast` | PASS: native KokoW adapter build on Windows x64 |
-| `zig build perf-quick` | PASS: 8/8 observations, complete response contracts and zero errors |
-| targeted new workloads (`connection-churn`, `echo.chunked`, `not-found`, `render.buffered.1k`, `render.buffered.100k`) | PASS: 5/5 observations; zero transport/validation errors |
-| `zig build test --summary all`; ReleaseSafe equivalent | PASS: 7/7 build steps in each mode on Windows x64 |
-| `node scripts/progress.ts` | PASS: 7/11 initial P0 records verified; feature matrix parsed (32 records) |
-| clean baseline `node benchmarks/performance/harness/runner.ts --profile quick --framework kokow --repeats 5 --duration 1000 --warmup 300` | PASS: commit `1117b20`, `dirty: false`, 40 observations, peak RSS 3,907,584 bytes, 353 CPU samples, startup median 766.7528 ms |
+| `node --experimental-strip-types --test benchmarks/performance/tests/*.test.ts` | PASS: 12/12 tests |
+| `zig build perf-test` | PASS: Performance Lab test step |
+| `zig build perf-app -Doptimize=ReleaseFast` | PASS: native adapter build on Windows x64, Zig 0.17.1 |
+| `zig build perf-quick` | PASS: run `2026-12-22T12-42-09-198Z_kokow_win32_eaf2eae4`, 16 observations, zero errors |
+| verified baseline | PASS: `2026-12-22T12-43-29-091Z_kokow_win32_3ca1c340`, clean commit `d73dc02`, 80 observations, zero failures |
+| monitoring A/B | PASS: monitor-on 12 samples/200.74ms stop overhead; monitor-off 0 samples/0ms overhead |
+| open-loop smoke | PASS: offered 500 req/s, 499 attempted, 494.18 successful req/s, achieved concurrency 8/10 |
+| standard scope | FAIL is retained: 25 observations; stable workloads clean, sustained closed-loop connection-churn had 34 timeouts and chunked echo had 1 timeout |
+| stress smoke | FAIL is retained: concurrency 50, 42 request-deadline timeouts in 18,833 attempted requests |
+| endurance smoke | concurrency 10 had 2 deadline timeouts; concurrency-1 control PASS with cleanup and zero errors |
+| low-rate churn control | PASS: open-loop connection churn at 100 req/s |
 
-The verified artifact is
-`benchmarks/performance/baselines/verified/2026-12-22T10-58-14-423Z_kokow_win32_1117b20`.
-It is a Windows x64 loopback baseline, not a production SLA; target deployment
-budgets and native Linux/macOS standard evidence remain separate release work.
+The baseline is a Windows x64 loopback evidence artifact, not a production
+SLA. Full 30-second standard, 10/30/60-minute endurance, Linux/macOS runs,
+target deployment budgets and third-party adapter numbers remain `NOT_RUN` or
+`NOT_SUPPORTED` until actually executed with pinned environments.
 
 ### Checklist reconciliation - 2026-12-22
 
