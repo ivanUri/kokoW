@@ -1,14 +1,14 @@
-import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpRequest, Agent } from "node:http";
-import { basename, dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 import { fingerprint } from "./environment.ts";
 import { monitor, type ResourceSample } from "./monitor.ts";
 import { startProcess } from "./process.ts";
+import { compareBaseline } from "./regression.ts";
 import { percentile, roundNumbers, summarize } from "./statistics.ts";
 import { validateResponse, type HttpReply, type Validation } from "./validator.ts";
 import { findWorkload, workloads, type Workload } from "../workloads/catalog.ts";
@@ -51,7 +51,7 @@ function httpCall(port: number, workload: Workload, input: Buffer, timeoutMs: nu
     const started = performance.now();
     const request = httpRequest({
       hostname: "127.0.0.1", port, method: workload.method, path: workload.path, agent,
-      headers: { connection: "keep-alive", ...(body ? { "content-length": body.length, "content-type": workload.contentType ?? "application/octet-stream" } : {}) },
+      headers: { connection: workload.keepAlive === false ? "close" : "keep-alive", ...(body ? { ...(workload.chunked ? { "transfer-encoding": "chunked" } : { "content-length": body.length }), "content-type": workload.contentType ?? "application/octet-stream" } : {}) },
     }, response => {
       const chunks: Buffer[] = [];
       let bytes = 0;
@@ -65,12 +65,15 @@ function httpCall(port: number, workload: Workload, input: Buffer, timeoutMs: nu
       response.once("end", () => {
         const reply: HttpReply = { status: response.statusCode ?? 0, headers: response.headers, body: Buffer.concat(chunks), elapsedMs: performance.now() - started };
         const expected = workload.expected(input);
-        resolve({ reply, validation: validateResponse(reply, workload.expectedStatus ?? 200, expected, maxBytes) });
+        resolve({ reply, validation: validateResponse(reply, workload.expectedStatus ?? 200, expected, maxBytes, { expectedContentType: workload.expectedContentType, expectedHeaders: workload.expectedHeaders }) });
       });
     });
     request.once("error", error => resolve({ error: error.message }));
     request.setTimeout(timeoutMs, () => { request.destroy(new Error("request timeout")); });
-    request.end(body);
+    if (body && workload.chunked) {
+      for (let offset = 0; offset < body.length; offset += 17) request.write(body.subarray(offset, Math.min(offset + 17, body.length)));
+      request.end();
+    } else request.end(body);
   });
 }
 
@@ -84,7 +87,7 @@ function deterministicCsv(rows: readonly Record<string, unknown>[]): string {
   return [keys.join(","), ...rows.map(row => keys.map(key => cell(row[key])).join(","))].join("\n") + "\n";
 }
 
-async function runMeasurement(processPort: number, workload: Workload, input: Buffer, concurrency: number, config: Config, processPid: number, connectionAgent?: Agent | false) {
+async function runMeasurement(processPort: number, workload: Workload, input: Buffer, concurrency: number, config: Config, connectionAgent: Agent | false | undefined, startupMs: number | null) {
   const ownsAgent = connectionAgent === undefined;
   const agent: Agent | false = connectionAgent ?? (workload.keepAlive ? new Agent({ keepAlive: true, maxSockets: concurrency, maxFreeSockets: concurrency }) : false);
   const samples: number[] = [];
@@ -99,7 +102,7 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
       const result = await httpCall(processPort, workload, input, config.requestTimeoutMs, config.maxResponseBytes, agent);
       if (result.error) {
         transportErrors++;
-        if (result.error.includes("timeout")) timeoutErrors++;
+        if (result.error.toLowerCase().includes("timeout") || result.error.toLowerCase().includes("etimedout")) timeoutErrors++;
         continue;
       }
       if (!result.reply || !result.validation) { transportErrors++; continue; }
@@ -110,7 +113,6 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
   await Promise.all(Array.from({ length: concurrency }, worker));
   if (ownsAgent && agent !== false) agent.destroy();
   const elapsedMs = performance.now() - started;
-  const resources = processPid ? undefined : undefined;
   return {
     elapsedMs,
     requestedConcurrency: concurrency,
@@ -123,27 +125,30 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
     latencyMs: summarize(samples),
     expectedStatus: workload.expectedStatus ?? 200,
     payloadBytes: input.length,
-    resourceSampler: resources,
+    startupMs,
   };
 }
 
 async function runScenario(workload: Workload, config: Config, payloadSize: number, repeat: number, concurrencyValues: number[]) {
   const binary = join(root, "zig-out", "bin", `kokow-perf-server${process.platform === "win32" ? ".exe" : ""}`);
+  const scenarioStarted = performance.now();
   const managed = await startProcess(binary, [], config.startupTimeoutMs, root);
   const input = payload(payloadSize);
   const monitorHandle = monitor(managed.child.pid!);
   const warmupAgent: Agent | false = workload.keepAlive ? new Agent({ keepAlive: true }) : false;
+  let startupMs: number | null = null;
   try {
     const warmupDeadline = Date.now() + Math.max(config.warmupMs, 1000);
     while (Date.now() < warmupDeadline) {
       const warmup = await httpCall(managed.port, workload, input, Math.min(config.requestTimeoutMs, 1000), config.maxResponseBytes, warmupAgent);
       if (warmup.error) { await delay(100); continue; }
       if (!warmup.validation?.ok) throw new Error(`warm-up validation failed for ${workload.id}: ${warmup.validation?.reason}`);
+      startupMs ??= performance.now() - scenarioStarted;
       await delay(50);
     }
     const observations = [];
     for (const requested of concurrencyValues) {
-      const measurement = await runMeasurement(managed.port, workload, input, requested, config, managed.child.pid!, warmupAgent);
+      const measurement = await runMeasurement(managed.port, workload, input, requested, config, warmupAgent, startupMs);
       observations.push({ workload: workload.id, category: workload.category, repeat, ...measurement });
     }
     return { observations, resources: monitorHandle.stop(), stderr: managed.stderr(), stop: await managed.stop() };
@@ -153,83 +158,6 @@ async function runScenario(workload: Workload, config: Config, payloadSize: numb
     throw new Error(`${error instanceof Error ? error.message : String(error)}; stderr=${managed.stderr()}; stop=${JSON.stringify(stop)}; samples=${resources.length}`);
   } finally {
     if (warmupAgent !== false) warmupAgent.destroy();
-  }
-}
-
-async function runScenarioOnServer(managed: Awaited<ReturnType<typeof startProcess>>, workload: Workload, config: Config, payloadSize: number, repeat: number, concurrencyValues: number[]) {
-  const input = payload(payloadSize);
-  const warmupAgent: Agent | false = workload.keepAlive ? new Agent({ keepAlive: true }) : false;
-  try {
-    const warmupDeadline = Date.now() + Math.max(config.warmupMs, 1000);
-    while (Date.now() < warmupDeadline) {
-      const warmup = await httpCall(managed.port, workload, input, Math.min(config.requestTimeoutMs, 1000), config.maxResponseBytes, warmupAgent);
-      if (warmup.error) { await delay(100); continue; }
-      if (!warmup.validation?.ok) throw new Error(`warm-up validation failed for ${workload.id}: ${warmup.validation?.reason}`);
-      await delay(50);
-    }
-    const observations = [];
-    for (const requested of concurrencyValues) {
-      observations.push({ workload: workload.id, category: workload.category, repeat, ...await runMeasurement(managed.port, workload, input, requested, config, managed.child.pid!, warmupAgent) });
-    }
-    return observations;
-  } finally {
-    if (warmupAgent !== false) warmupAgent.destroy();
-  }
-}
-
-function compareBaseline(summary: any, baselinePath: string | undefined, currentManifest: any): { status: Status; rows: unknown[]; reason?: string } {
-  if (!baselinePath) return { status: "INCONCLUSIVE", rows: [], reason: "no verified baseline was supplied" };
-  try {
-    const baselineDirectory = resolve(baselinePath);
-    const baseline = JSON.parse(readFileSync(join(baselineDirectory, "summary.json"), "utf8"));
-    const baselineManifest = JSON.parse(readFileSync(join(baselineDirectory, "manifest.json"), "utf8"));
-    if (baselineManifest.framework !== currentManifest.framework || baselineManifest.environment?.operatingSystem?.platform !== currentManifest.environment?.operatingSystem?.platform || baselineManifest.environment?.operatingSystem?.arch !== currentManifest.environment?.operatingSystem?.arch || baselineManifest.environment?.cpu?.model !== currentManifest.environment?.cpu?.model || baselineManifest.environment?.benchmark?.optimize !== currentManifest.environment?.benchmark?.optimize) {
-      return { status: "INCONCLUSIVE", rows: [], reason: "baseline environment or framework configuration is incompatible" };
-    }
-    const rows: unknown[] = [];
-    let inconclusive = false;
-    let incomplete = false;
-    let regression = false;
-    const seen = new Set<string>();
-    for (const current of summary.observations ?? []) {
-      const key = `${current.workload}|${current.requestedConcurrency}|${current.payloadBytes}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const currentMatches = (summary.observations ?? []).filter((row: any) => row.workload === current.workload && row.requestedConcurrency === current.requestedConcurrency && row.payloadBytes === current.payloadBytes);
-      const baselineMatches = (baseline.observations ?? []).filter((row: any) => row.workload === current.workload && row.requestedConcurrency === current.requestedConcurrency && row.payloadBytes === current.payloadBytes);
-      if (currentMatches.length < 3 || baselineMatches.length < 3) { inconclusive = true; incomplete = true; continue; }
-      const medianMetric = (rowsForMetric: any[], selector: (row: any) => number | null | undefined) => percentile(rowsForMetric.map(selector).filter((value): value is number => typeof value === "number" && Number.isFinite(value)), 0.5);
-      const currentThroughput = medianMetric(currentMatches, row => row.throughputPerSecond);
-      const baselineThroughput = medianMetric(baselineMatches, row => row.throughputPerSecond);
-      const currentP95 = medianMetric(currentMatches, row => row.latencyMs?.p95);
-      const baselineP95 = medianMetric(baselineMatches, row => row.latencyMs?.p95);
-      const currentP99 = medianMetric(currentMatches, row => row.latencyMs?.p99);
-      const baselineP99 = medianMetric(baselineMatches, row => row.latencyMs?.p99);
-      if (currentThroughput === null || baselineThroughput === null || currentP95 === null || baselineP95 === null) { inconclusive = true; incomplete = true; continue; }
-      const throughputDelta = (currentThroughput - baselineThroughput) / baselineThroughput;
-      const p95Delta = (currentP95 - baselineP95) / baselineP95;
-      const p99Delta = currentP99 !== null && baselineP99 !== null ? (currentP99 - baselineP99) / baselineP99 : null;
-      const currentErrors = currentMatches.reduce((sum: number, row: any) => sum + row.transportErrors + row.timeoutErrors + row.validationFailures.length, 0);
-      const baselineErrors = baselineMatches.reduce((sum: number, row: any) => sum + row.transportErrors + row.timeoutErrors + row.validationFailures.length, 0);
-      const failed = currentErrors > baselineErrors;
-      const spread = (values: number[]) => {
-        const middle = percentile(values, 0.5);
-        return middle && middle > 0 ? (Math.max(...values) - Math.min(...values)) / middle : null;
-      };
-      const noisy = [
-        spread(currentMatches.map(row => row.throughputPerSecond)),
-        spread(baselineMatches.map(row => row.throughputPerSecond)),
-        spread(currentMatches.map(row => row.latencyMs?.p95).filter((value): value is number => typeof value === "number")),
-        spread(baselineMatches.map(row => row.latencyMs?.p95).filter((value): value is number => typeof value === "number")),
-      ].some(value => value !== null && value > 0.10);
-      if (noisy) inconclusive = true;
-      const row = { workload: current.workload, requestedConcurrency: current.requestedConcurrency, payloadBytes: current.payloadBytes, repetitions: currentMatches.length, throughputDelta, p95Delta, p99Delta, noisy, regression: !noisy && (throughputDelta < -0.05 || p95Delta > 0.05 || (p99Delta !== null && p99Delta > 0.10) || failed) };
-      rows.push(row);
-      if (row.regression) regression = true;
-    }
-    return { status: inconclusive ? "INCONCLUSIVE" : regression ? "FAIL" : "PASS", rows, reason: incomplete ? "baseline or current run lacked compatible repetitions" : inconclusive ? "repetition dispersion exceeded the configured noise tolerance" : undefined };
-  } catch (error) {
-    return { status: "INCONCLUSIVE", rows: [], reason: `baseline unavailable: ${error instanceof Error ? error.message : String(error)}` };
   }
 }
 
@@ -244,6 +172,8 @@ function reportMarkdown(manifest: any, summary: any, comparison: any): string {
     `- Workloads: ${observations.length}; valid observations: ${pass}; failed observations: ${observations.length - pass}`,
     `- Host: ${manifest.environment.operatingSystem.platform} ${manifest.environment.operatingSystem.arch}; CPU: ${manifest.environment.cpu.model}`,
     `- RSS samples: ${summary.resourceSummary?.sampleCount ?? 0}; peak RSS: ${summary.resourceSummary?.peakRssBytes ?? "NOT_MEASURED"} bytes`,
+    `- CPU samples: ${summary.resourceSummary?.cpuSampleCount ?? 0}; peak CPU: ${summary.resourceSummary?.peakCpuPercent ?? "NOT_MEASURED"}% (100% = one logical core)`,
+    `- First valid response startup: ${summary.startupSummary?.medianMs ?? "NOT_MEASURED"} ms median`,
     "",
     "## Measurements",
     "",
@@ -251,7 +181,7 @@ function reportMarkdown(manifest: any, summary: any, comparison: any): string {
     "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
   ];
   for (const row of observations) lines.push(`| ${row.workload} | ${row.requestedConcurrency ?? "NOT_MEASURED"} | ${row.payloadBytes ?? "NOT_MEASURED"} | ${row.completed ?? 0} | ${typeof row.throughputPerSecond === "number" ? row.throughputPerSecond.toFixed(2) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p50 === "number" ? row.latencyMs.p50.toFixed(3) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p95 === "number" ? row.latencyMs.p95.toFixed(3) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p99 === "number" ? row.latencyMs.p99.toFixed(3) : "NOT_MEASURED"} | ${(row.transportErrors ?? 0) + (row.timeoutErrors ?? 0) + (row.validationFailures?.length ?? 0)} |`);
-  lines.push("", "## Baseline comparison", "", `Status: **${comparison.status}**`, "", comparison.reason ?? "Compatible baseline comparison completed.", "", "## Limitations", "", "Allocation counts and hardware counters are `NOT_MEASURED` by the normal runner. Cross-framework comparisons are excluded unless an adapter is pinned and supported. See `METHODOLOGY.md` and the raw manifest for the complete contract.", "");
+  lines.push("", "## Baseline comparison", "", `Status: **${comparison.status}**`, "", comparison.reason ?? "Compatible baseline comparison completed.", comparison.rssDelta === undefined || comparison.rssDelta === null ? "RSS regression: NOT_MEASURED" : `RSS delta: ${(comparison.rssDelta * 100).toFixed(2)}%`, "", "## Limitations", "", "Allocation counts and hardware counters are `NOT_MEASURED` by the normal runner. Cross-framework comparisons are excluded unless an adapter is pinned and supported. See `METHODOLOGY.md` and the raw manifest for the complete contract.", "");
   return lines.join("\n");
 }
 
@@ -326,7 +256,28 @@ async function main() {
     }
   }
   const rssValues = resources.map(sample => sample.rssBytes).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
-  const summary: any = { status: manifest.status, observations: rawRows, resourceSamples: resources, resourceSummary: { sampleCount: resources.length, peakRssBytes: rssValues.length ? Math.max(...rssValues) : "NOT_MEASURED", minimumRssBytes: rssValues.length ? Math.min(...rssValues) : "NOT_MEASURED" }, generatedAt: new Date().toISOString() };
+  const cpuValues = resources.map(sample => sample.cpuPercent).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  const startupValues = rawRows.map(row => row.startupMs).filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  const summary: any = {
+    status: manifest.status,
+    observations: rawRows,
+    resourceSamples: resources,
+    resourceSummary: {
+      sampleCount: resources.length,
+      peakRssBytes: rssValues.length ? Math.max(...rssValues) : "NOT_MEASURED",
+      minimumRssBytes: rssValues.length ? Math.min(...rssValues) : "NOT_MEASURED",
+      cpuSampleCount: cpuValues.length,
+      peakCpuPercent: cpuValues.length ? Math.max(...cpuValues) : "NOT_MEASURED",
+      meanCpuPercent: cpuValues.length ? cpuValues.reduce((sum, value) => sum + value, 0) / cpuValues.length : "NOT_MEASURED",
+    },
+    startupSummary: {
+      sampleCount: startupValues.length,
+      medianMs: startupValues.length ? percentile(startupValues, 0.5) : "NOT_MEASURED",
+      minimumMs: startupValues.length ? Math.min(...startupValues) : "NOT_MEASURED",
+      maximumMs: startupValues.length ? Math.max(...startupValues) : "NOT_MEASURED",
+    },
+    generatedAt: new Date().toISOString(),
+  };
   if (manifest.status === "PASS" && rawRows.some(row => row.completed === 0 || row.transportErrors > 0 || row.timeoutErrors > 0 || row.validationFailures?.length)) manifest.status = summary.status = "FAIL";
   const comparison = compareBaseline(summary, baseline, manifest);
   summary.baselineComparison = comparison;

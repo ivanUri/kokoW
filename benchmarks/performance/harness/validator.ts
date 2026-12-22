@@ -2,10 +2,43 @@ export type Validation = { ok: boolean; reason?: string; expectedStatus: number;
 
 export type HttpReply = { status: number; headers: Record<string, string | string[] | undefined>; body: Buffer; elapsedMs: number };
 
-export function validateResponse(reply: HttpReply, expectedStatus: number, expectedBody: string | Buffer | ((body: Buffer) => boolean), maxBytes: number): Validation {
+export type ResponseContract = {
+  expectedContentType?: string;
+  expectedHeaders?: Record<string, string>;
+};
+
+function headerValue(reply: HttpReply, name: string): string | undefined {
+  const value = reply.headers[name.toLowerCase()];
+  if (Array.isArray(value)) return value.join(", ");
+  return value;
+}
+
+function mediaType(value: string): string {
+  return value.split(";", 1)[0].trim().toLowerCase();
+}
+
+export function validateResponse(
+  reply: HttpReply,
+  expectedStatus: number,
+  expectedBody: string | Buffer | ((body: Buffer) => boolean),
+  maxBytes: number,
+  contract: ResponseContract = {},
+): Validation {
   const expected = Buffer.isBuffer(expectedBody) ? expectedBody : typeof expectedBody === "string" ? Buffer.from(expectedBody) : undefined;
   if (reply.body.length > maxBytes) return { ok: false, reason: `response exceeded ${maxBytes} bytes`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length };
   if (reply.status !== expectedStatus) return { ok: false, reason: `expected status ${expectedStatus}, got ${reply.status}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+  if (contract.expectedContentType) {
+    const actual = headerValue(reply, "content-type");
+    if (!actual || mediaType(actual) !== mediaType(contract.expectedContentType)) {
+      return { ok: false, reason: `expected content-type ${contract.expectedContentType}, got ${actual ?? "missing"}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+    }
+  }
+  for (const [name, expectedValue] of Object.entries(contract.expectedHeaders ?? {})) {
+    const actual = headerValue(reply, name);
+    if (actual?.toLowerCase() !== expectedValue.toLowerCase()) {
+      return { ok: false, reason: `expected header ${name}: ${expectedValue}, got ${actual ?? "missing"}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+    }
+  }
   const bodyOk = expected ? reply.body.equals(expected) : (expectedBody as (body: Buffer) => boolean)(reply.body);
   if (!bodyOk) return { ok: false, reason: "complete response body did not match the workload contract", expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
   return { ok: true, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };

@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 0"
 
 permissions:
   contents: read
@@ -91,6 +93,27 @@ jobs:
         if: always()
         with:
           name: performance-quick
+          path: benchmarks/performance/results
+  performance-standard:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+      - name: Test the benchmark system
+        run: zig build perf-test
+      - name: Run native standard performance and correctness profile
+        run: zig build perf-standard
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-standard
           path: benchmarks/performance/results
   contracts:
     runs-on: ubuntu-latest

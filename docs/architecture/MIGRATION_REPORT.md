@@ -72,10 +72,11 @@ use the canonical module.
 `benchmarks/performance` now owns the official repeatable measurement contract.
 The native KokoW adapter is separate from runtime code; Node tooling records
 environment/configuration, supervises the process tree, validates complete
-responses, samples available resources and writes immutable raw/report files.
-The architecture matrix intentionally keeps third-party adapters and
-allocation/hardware-counter evidence as explicit blockers until they are
-pinned and actually run. See ADR-0060.
+status/body/media-type/header contracts, measures startup-to-first-valid-
+response, samples RSS/CPU and compares compatible runs with an explicit RSS
+regression threshold. The architecture matrix intentionally keeps third-party
+adapters and allocation/hardware-counter evidence as explicit blockers until
+they are pinned and actually run. See ADR-0060 and ADR-0061.
 
 ## Vendor-neutral database engine batch - 2026-12-19
 

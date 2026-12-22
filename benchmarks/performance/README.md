@@ -48,9 +48,12 @@ missing baseline data is `INCONCLUSIVE`, not a passing regression gate.
 ## Scope
 
 The first native adapter covers real loopback HTTP requests for plaintext,
-JSON, empty/header responses, POST body parsing, parameter and wildcard route
-matching, compile-time template rendering, and streamed template rendering.
-The harness validates complete response bodies and records process resource
-samples when the host exposes them. It does not claim allocation counts,
-hardware counters, or endurance completion when those instruments were not
-available or the configured duration was not actually run.
+JSON, empty/header responses, POST body parsing (including chunked requests),
+keep-alive versus connection churn, 404 handling, parameter/query/wildcard
+route matching, compile-time and sized buffered template rendering, and
+streamed template rendering. The harness validates complete response bodies,
+status, media type and declared headers. It records startup-to-first-valid-
+response, process RSS and CPU samples when the host exposes them. It does not
+claim allocation counts, hardware counters, or endurance completion when those
+instruments were not available or the configured duration was not actually
+run.

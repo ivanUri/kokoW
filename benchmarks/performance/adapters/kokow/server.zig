@@ -46,6 +46,15 @@ fn render(ctx: *w.Context) !w.Response {
     return Page.response(ctx.allocator, &.{});
 }
 
+fn renderSized(ctx: *w.Context) !w.Response {
+    const raw_size = ctx.param("bytes") orelse return ctx.text("missing size").withStatus(.bad_request);
+    const size = std.fmt.parseInt(usize, raw_size, 10) catch return ctx.text("invalid size").withStatus(.bad_request);
+    if (size == 0 or size > 1024 * 1024) return ctx.text("size out of range").withStatus(.bad_request);
+    const body = try ctx.allocator.alloc(u8, size);
+    @memset(body, 'x');
+    return ctx.html(body);
+}
+
 fn staticPage(_: *w.Context) !w.Response {
     return Static.response();
 }
@@ -75,6 +84,7 @@ pub fn main(init: std.process.Init) !void {
     try app.get("/wild/*path", wildcard);
     try app.get("/query", query);
     try app.get("/render", render);
+    try app.get("/render/size/:bytes", renderSized);
     try app.get("/static", staticPage);
     try app.get("/stream", stream);
     try app.runWithSignals(init);

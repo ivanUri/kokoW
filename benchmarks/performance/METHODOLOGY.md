@@ -12,12 +12,14 @@ to a client socket.
 The runner starts a freshly built native binary for each scenario, waits for the
 child to survive its startup gate, then uses the first workload warm-up request
 as the protocol-level readiness check. That request must return the expected
-complete body before measurement begins. This avoids opening a disposable
-readiness socket on the Windows threaded transport, where a second connection
-would itself change the behavior being measured. The runner then measures for
-the configured duration, samples process resources, and kills the complete
-process tree in a `finally` path. A run directory is created with exclusive
-file creation and is never overwritten.
+complete body before measurement begins. The recorded startup metric is the
+elapsed time from process spawn through that first valid response; it is not a
+claim about linker or runtime initialization alone. This avoids opening a
+disposable readiness socket on the Windows threaded transport, where a second
+connection would itself change the behavior being measured. The runner then
+measures for the configured duration, samples process resources, and kills the
+complete process tree in a `finally` path. A run directory is created with
+exclusive file creation and is never overwritten.
 
 `quick` is a correctness/regression smoke. `standard` uses a 10-second warm-up,
 30-second measurement and five repetitions for its HTTP workloads. The CLI
@@ -42,12 +44,14 @@ baseline produces `INCONCLUSIVE`.
 
 ## What is measured and what is not
 
-HTTP latency, valid throughput, status/body correctness, transport/validation
-errors, and sampled process RSS/CPU are measured where the host API provides
-them. Allocation count, allocator-reserved bytes, CPU cycles, cache misses,
-syscalls, lock contention and stack usage require an explicit instrument and
-are reported as `NOT_MEASURED` by the normal runner. They must not be inferred
-from RSS or request counts.
+HTTP latency, valid throughput, status/body/content-type/header correctness,
+transport/validation errors, startup-to-first-valid-response, and sampled
+process RSS/CPU are measured where the host API provides them. CPU is process
+CPU time expressed as a percentage where 100% is one logical core. Allocation
+count, allocator-reserved bytes, CPU cycles, cache misses, syscalls, lock
+contention and stack usage require an explicit instrument and are reported as
+`NOT_MEASURED` by the normal runner. They must not be inferred from RSS or
+request counts.
 
 The HTTP adapter is intentionally an application-shaped benchmark server, not
 a copy of the framework runtime. Rendering comparisons use equivalent output

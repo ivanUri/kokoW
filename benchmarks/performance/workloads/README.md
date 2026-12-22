@@ -9,10 +9,10 @@ instrument remains `NOT_MEASURED`.
 
 | Category | Executable evidence |
 |---|---|
-| HTTP/JSON | `catalog.ts` and KokoW routes |
-| Routing | parameter and wildcard route observations |
-| Rendering | buffered template and static-page routes |
+| HTTP/JSON | `catalog.ts` and KokoW routes, including headers, 404, churn and chunked request bodies |
+| Routing | parameter, query and wildcard route observations |
+| Rendering | buffered template, static-page and 1K/100K rendered-body routes |
 | Streaming | streamed template route |
 | Concurrency | profile concurrency values and achieved worker count |
-| Memory | `raw/resource-samples.csv` RSS samples |
-| Startup/endurance | profile lifecycle and elapsed wall time |
+| Memory | `raw/resource-samples.csv` RSS and CPU samples |
+| Startup/endurance | startup-to-first-valid-response lifecycle metric and configured elapsed wall time |
