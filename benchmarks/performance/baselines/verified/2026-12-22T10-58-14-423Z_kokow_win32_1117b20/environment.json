@@ -1,0 +1,74 @@
+{
+  "capturedAt": "2026-12-22T10:58:14.702Z",
+  "host": "DESKTOP-ENF6AK1",
+  "operatingSystem": {
+    "platform": "win32",
+    "release": "10.0.19045",
+    "arch": "x64"
+  },
+  "cpu": {
+    "model": "AMD Ryzen 9 5900X 12-Core Processor",
+    "logicalCores": 24,
+    "speedMHz": 3700
+  },
+  "memory": {
+    "totalBytes": 34264625152,
+    "freeBytesAtCapture": 9168924672
+  },
+  "toolchain": {
+    "node": "v22.23.5",
+    "zig": "0.17.1",
+    "compilerEnvironment": "captured"
+  },
+  "repository": {
+    "frameworkSha": "1117b2084615e31d4d18881321926792c6e2b371",
+    "dirty": false,
+    "dependencyManifestSha256": "77233c5f763c7252c46c18980966054bb8d9c4a5e988e5ac4829e8efa21e2994"
+  },
+  "binary": {
+    "path": "F:\\koko-project\\kokoW\\zig-out\\bin\\kokow-perf-server.exe",
+    "sha256": "1bcac2c56c02ea54f4256b9d4c893041fc7bcf401cab5046673f896f8cde10de",
+    "bytes": 1059328
+  },
+  "benchmark": {
+    "optimize": "ReleaseFast",
+    "workerCount": "NOT_MEASURED",
+    "loadGenerator": "node v22.23.5 built-in http client",
+    "topology": "127.0.0.1 loopback; native server and load generator share this host",
+    "cpuAffinity": "NOT_MEASURED",
+    "powerMode": "NOT_MEASURED",
+    "configuration": {
+      "id": "quick",
+      "warmupMs": 300,
+      "durationMs": 1000,
+      "repeats": 5,
+      "concurrency": [
+        1
+      ],
+      "payloadBytes": [
+        128
+      ],
+      "optimize": "ReleaseFast",
+      "workloads": [
+        "http.plaintext",
+        "http.json",
+        "http.echo",
+        "http.headers",
+        "routing.parameter",
+        "routing.query",
+        "render.template",
+        "streaming.template"
+      ],
+      "maxResponseBytes": 1048576,
+      "maxProcessRssBytes": 1073741824,
+      "startupTimeoutMs": 15000,
+      "requestTimeoutMs": 5000,
+      "safety": {
+        "maxConcurrency": 100,
+        "maxDurationMs": 300000
+      }
+    }
+  },
+  "sensitiveEnvironment": "not captured",
+  "homeDirectory": "present but not recorded"
+}

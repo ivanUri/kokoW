@@ -1,0 +1,3705 @@
+{
+  "status": "PASS",
+  "observations": [
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 1,
+      "elapsedMs": 1017.8308,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 669,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 657.2802,
+      "latencyMs": {
+        "count": 669,
+        "min": 0.2081,
+        "median": 0.2501,
+        "mean": 1.492,
+        "max": 219.7757,
+        "p50": 0.2501,
+        "p95": 0.3353,
+        "p99": 0.8784,
+        "standardDeviation": 15.8969
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 775.3684,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 2,
+      "elapsedMs": 1043.2835,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 759,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 727.5108,
+      "latencyMs": {
+        "count": 759,
+        "min": 0.1956,
+        "median": 0.2186,
+        "mean": 1.3552,
+        "max": 235.3734,
+        "p50": 0.2186,
+        "p95": 0.2874,
+        "p99": 0.6453,
+        "standardDeviation": 15.5009
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 765.6104,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 3,
+      "elapsedMs": 1000.1761,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 789,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 788.8611,
+      "latencyMs": {
+        "count": 789,
+        "min": 0.1874,
+        "median": 0.21,
+        "mean": 1.2492,
+        "max": 214.8877,
+        "p50": 0.21,
+        "p95": 0.2889,
+        "p99": 0.6423,
+        "standardDeviation": 14.3768
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 774.0989,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 4,
+      "elapsedMs": 1000.0056,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 768,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 767.9957,
+      "latencyMs": {
+        "count": 768,
+        "min": 0.1861,
+        "median": 0.2053,
+        "mean": 1.2836,
+        "max": 215.6454,
+        "p50": 0.2053,
+        "p95": 0.2762,
+        "p99": 0.6501,
+        "standardDeviation": 14.7358
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 774.7511,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 5,
+      "elapsedMs": 1015.6107,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 956,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 941.3056,
+      "latencyMs": {
+        "count": 956,
+        "min": 0.1652,
+        "median": 0.1898,
+        "mean": 1.0492,
+        "max": 208.6874,
+        "p50": 0.1898,
+        "p95": 0.2307,
+        "p99": 0.5734,
+        "standardDeviation": 13.1171
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 771.1098,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 1,
+      "elapsedMs": 1003.7941,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 841,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 837.8212,
+      "latencyMs": {
+        "count": 841,
+        "min": 0.1579,
+        "median": 0.1893,
+        "mean": 1.1803,
+        "max": 223.719,
+        "p50": 0.1893,
+        "p95": 0.2459,
+        "p99": 0.6841,
+        "standardDeviation": 14.1908
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 766.6998,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 2,
+      "elapsedMs": 1037.0847,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 977,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 942.0638,
+      "latencyMs": {
+        "count": 977,
+        "min": 0.1553,
+        "median": 0.1839,
+        "mean": 1.0485,
+        "max": 243.3556,
+        "p50": 0.1839,
+        "p95": 0.2332,
+        "p99": 0.5888,
+        "standardDeviation": 13.3957
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 760.6632,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 3,
+      "elapsedMs": 1006.7046,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1070,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1062.8739,
+      "latencyMs": {
+        "count": 1070,
+        "min": 0.1541,
+        "median": 0.1713,
+        "mean": 0.9303,
+        "max": 203.7187,
+        "p50": 0.1713,
+        "p95": 0.2043,
+        "p99": 0.5469,
+        "standardDeviation": 12.2674
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 763.2882,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 4,
+      "elapsedMs": 1010.3172,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 936,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 926.4417,
+      "latencyMs": {
+        "count": 936,
+        "min": 0.1508,
+        "median": 0.177,
+        "mean": 1.0684,
+        "max": 227.3352,
+        "p50": 0.177,
+        "p95": 0.2201,
+        "p99": 0.5403,
+        "standardDeviation": 13.4915
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 777.5089,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 5,
+      "elapsedMs": 1015.5695,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1108,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1091.0135,
+      "latencyMs": {
+        "count": 1108,
+        "min": 0.1498,
+        "median": 0.1703,
+        "mean": 0.907,
+        "max": 214.8984,
+        "p50": 0.1703,
+        "p95": 0.2071,
+        "p99": 0.558,
+        "standardDeviation": 12.1009
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 758.5798,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 1,
+      "elapsedMs": 1008.7747,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 879,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 871.3541,
+      "latencyMs": {
+        "count": 879,
+        "min": 0.1768,
+        "median": 0.1995,
+        "mean": 1.1358,
+        "max": 209.1312,
+        "p50": 0.1995,
+        "p95": 0.2618,
+        "p99": 0.6164,
+        "standardDeviation": 13.6835
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 774.6933,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 2,
+      "elapsedMs": 1011.4251,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 763,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 754.3811,
+      "latencyMs": {
+        "count": 763,
+        "min": 0.1661,
+        "median": 0.1929,
+        "mean": 1.3143,
+        "max": 235.04,
+        "p50": 0.1929,
+        "p95": 0.2318,
+        "p99": 0.585,
+        "standardDeviation": 15.3756
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 775.3243,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 3,
+      "elapsedMs": 1004.5601,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 857,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 853.1097,
+      "latencyMs": {
+        "count": 857,
+        "min": 0.1737,
+        "median": 0.1831,
+        "mean": 1.1607,
+        "max": 215.3912,
+        "p50": 0.1831,
+        "p95": 0.2175,
+        "p99": 0.5415,
+        "standardDeviation": 14.1572
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 779.3327,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 4,
+      "elapsedMs": 1013.1292,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1015,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1001.8466,
+      "latencyMs": {
+        "count": 1015,
+        "min": 0.1621,
+        "median": 0.1806,
+        "mean": 0.9874,
+        "max": 209.5557,
+        "p50": 0.1806,
+        "p95": 0.2134,
+        "p99": 0.564,
+        "standardDeviation": 12.7027
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 758.3765,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 5,
+      "elapsedMs": 1000.0182,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 891,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 890.9838,
+      "latencyMs": {
+        "count": 891,
+        "min": 0.1652,
+        "median": 0.1784,
+        "mean": 1.1124,
+        "max": 217.3519,
+        "p50": 0.1784,
+        "p95": 0.2145,
+        "p99": 0.566,
+        "standardDeviation": 13.7841
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 759.8741,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.headers",
+      "category": "http",
+      "repeat": 1,
+      "elapsedMs": 1004.7105,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1007,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1002.2788,
+      "latencyMs": {
+        "count": 1007,
+        "min": 0.1587,
+        "median": 0.1794,
+        "mean": 0.9831,
+        "max": 206.8776,
+        "p50": 0.1794,
+        "p95": 0.2118,
+        "p99": 0.5358,
+        "standardDeviation": 12.6093
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 772.4277,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.headers",
+      "category": "http",
+      "repeat": 2,
+      "elapsedMs": 1000.0142,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 963,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 962.9863,
+      "latencyMs": {
+        "count": 963,
+        "min": 0.1572,
+        "median": 0.1804,
+        "mean": 1.0239,
+        "max": 212.568,
+        "p50": 0.1804,
+        "p95": 0.2193,
+        "p99": 0.5707,
+        "standardDeviation": 12.9359
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 766.7528,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.headers",
+      "category": "http",
+      "repeat": 3,
+      "elapsedMs": 1000.0754,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 973,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 972.9266,
+      "latencyMs": {
+        "count": 973,
+        "min": 0.1569,
+        "median": 0.1794,
+        "mean": 1.0147,
+        "max": 212.4927,
+        "p50": 0.1794,
+        "p95": 0.2238,
+        "p99": 0.5402,
+        "standardDeviation": 12.8703
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 753.2454,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.headers",
+      "category": "http",
+      "repeat": 4,
+      "elapsedMs": 1002.2987,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1008,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1005.6882,
+      "latencyMs": {
+        "count": 1008,
+        "min": 0.1551,
+        "median": 0.1749,
+        "mean": 0.9844,
+        "max": 209.9582,
+        "p50": 0.1749,
+        "p95": 0.2203,
+        "p99": 0.5568,
+        "standardDeviation": 12.6863
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 750.8844,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.headers",
+      "category": "http",
+      "repeat": 5,
+      "elapsedMs": 1000.6255,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 786,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 785.5087,
+      "latencyMs": {
+        "count": 786,
+        "min": 0.1544,
+        "median": 0.1757,
+        "mean": 1.2631,
+        "max": 240.5989,
+        "p50": 0.1757,
+        "p95": 0.2058,
+        "p99": 0.5929,
+        "standardDeviation": 15.1501
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 766.2941,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 1,
+      "elapsedMs": 1018.972,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1036,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1016.711,
+      "latencyMs": {
+        "count": 1036,
+        "min": 0.1533,
+        "median": 0.1724,
+        "mean": 0.9715,
+        "max": 217.9777,
+        "p50": 0.1724,
+        "p95": 0.2116,
+        "p99": 0.5545,
+        "standardDeviation": 12.6906
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 774.4304,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 2,
+      "elapsedMs": 1000.0235,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1046,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1045.9754,
+      "latencyMs": {
+        "count": 1046,
+        "min": 0.1509,
+        "median": 0.1758,
+        "mean": 0.944,
+        "max": 209.6032,
+        "p50": 0.1758,
+        "p95": 0.2156,
+        "p99": 0.5606,
+        "standardDeviation": 12.2805
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 810.3734,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 3,
+      "elapsedMs": 1003.1289,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 778,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 775.5733,
+      "latencyMs": {
+        "count": 778,
+        "min": 0.1522,
+        "median": 0.1759,
+        "mean": 1.2776,
+        "max": 250.3388,
+        "p50": 0.1759,
+        "p95": 0.2106,
+        "p99": 0.4978,
+        "standardDeviation": 15.3154
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 777.8339,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 4,
+      "elapsedMs": 1005.8509,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 971,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 965.3518,
+      "latencyMs": {
+        "count": 971,
+        "min": 0.1504,
+        "median": 0.1757,
+        "mean": 1.0251,
+        "max": 215.7228,
+        "p50": 0.1757,
+        "p95": 0.2098,
+        "p99": 0.5656,
+        "standardDeviation": 13.0964
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 759.2968,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 5,
+      "elapsedMs": 1000.1569,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1102,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1101.8271,
+      "latencyMs": {
+        "count": 1102,
+        "min": 0.1565,
+        "median": 0.1752,
+        "mean": 0.8974,
+        "max": 200.9803,
+        "p50": 0.1752,
+        "p95": 0.2121,
+        "p99": 0.5125,
+        "standardDeviation": 11.8468
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 760.9664,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.query",
+      "category": "routing",
+      "repeat": 1,
+      "elapsedMs": 1000.1633,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 922,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 921.8495,
+      "latencyMs": {
+        "count": 922,
+        "min": 0.1517,
+        "median": 0.1752,
+        "mean": 1.0742,
+        "max": 212.9443,
+        "p50": 0.1752,
+        "p95": 0.2302,
+        "p99": 0.5317,
+        "standardDeviation": 13.4502
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 768.9185,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.query",
+      "category": "routing",
+      "repeat": 2,
+      "elapsedMs": 1009.0421,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 955,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 946.4422,
+      "latencyMs": {
+        "count": 955,
+        "min": 0.1534,
+        "median": 0.1755,
+        "mean": 1.0466,
+        "max": 209.9233,
+        "p50": 0.1755,
+        "p95": 0.2079,
+        "p99": 0.4979,
+        "standardDeviation": 13.3365
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 784.2368,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.query",
+      "category": "routing",
+      "repeat": 3,
+      "elapsedMs": 1000.0485,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1009,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1008.9511,
+      "latencyMs": {
+        "count": 1009,
+        "min": 0.1507,
+        "median": 0.1764,
+        "mean": 0.9813,
+        "max": 213.152,
+        "p50": 0.1764,
+        "p95": 0.2067,
+        "p99": 0.5407,
+        "standardDeviation": 12.6515
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 765.4897,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.query",
+      "category": "routing",
+      "repeat": 4,
+      "elapsedMs": 1000.089,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1010,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1009.9101,
+      "latencyMs": {
+        "count": 1010,
+        "min": 0.1511,
+        "median": 0.1749,
+        "mean": 0.98,
+        "max": 210.5942,
+        "p50": 0.1749,
+        "p95": 0.2145,
+        "p99": 0.5579,
+        "standardDeviation": 12.6489
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 762.5372,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.query",
+      "category": "routing",
+      "repeat": 5,
+      "elapsedMs": 1001.1956,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 954,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 952.8608,
+      "latencyMs": {
+        "count": 954,
+        "min": 0.152,
+        "median": 0.1712,
+        "mean": 1.0395,
+        "max": 220.8213,
+        "p50": 0.1712,
+        "p95": 0.2033,
+        "p99": 0.5701,
+        "standardDeviation": 13.2735
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 778.9593,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 1,
+      "elapsedMs": 1004.6959,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 893,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 888.8262,
+      "latencyMs": {
+        "count": 893,
+        "min": 0.1569,
+        "median": 0.1705,
+        "mean": 1.1149,
+        "max": 217.8645,
+        "p50": 0.1705,
+        "p95": 0.2048,
+        "p99": 0.5621,
+        "standardDeviation": 13.9716
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 760.8735,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 2,
+      "elapsedMs": 1010.9441,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1025,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1013.9037,
+      "latencyMs": {
+        "count": 1025,
+        "min": 0.1532,
+        "median": 0.1773,
+        "mean": 0.9754,
+        "max": 215.2895,
+        "p50": 0.1773,
+        "p95": 0.2149,
+        "p99": 0.5354,
+        "standardDeviation": 12.6295
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 762.4614,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 3,
+      "elapsedMs": 1000.0358,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 792,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 791.9716,
+      "latencyMs": {
+        "count": 792,
+        "min": 0.1536,
+        "median": 0.178,
+        "mean": 1.251,
+        "max": 225.4928,
+        "p50": 0.178,
+        "p95": 0.2254,
+        "p99": 0.6448,
+        "standardDeviation": 14.9418
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 776.4823,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 4,
+      "elapsedMs": 1000.1499,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1024,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1023.8465,
+      "latencyMs": {
+        "count": 1024,
+        "min": 0.153,
+        "median": 0.1732,
+        "mean": 0.9655,
+        "max": 213.0459,
+        "p50": 0.1732,
+        "p95": 0.2156,
+        "p99": 0.5628,
+        "standardDeviation": 12.5216
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 762.6139,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 5,
+      "elapsedMs": 1007.2761,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 991,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 983.8415,
+      "latencyMs": {
+        "count": 991,
+        "min": 0.152,
+        "median": 0.1689,
+        "mean": 1.0061,
+        "max": 207.7396,
+        "p50": 0.1689,
+        "p95": 0.2037,
+        "p99": 0.5556,
+        "standardDeviation": 13.0092
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 780.577,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 1,
+      "elapsedMs": 1018.8466,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 675,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 662.5139,
+      "latencyMs": {
+        "count": 675,
+        "min": 0.1916,
+        "median": 0.2155,
+        "mean": 1.4931,
+        "max": 237.6652,
+        "p50": 0.2155,
+        "p95": 0.2969,
+        "p99": 0.6835,
+        "standardDeviation": 16.4131
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 769.1753,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 2,
+      "elapsedMs": 1018.1867,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 885,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 869.1923,
+      "latencyMs": {
+        "count": 885,
+        "min": 0.1759,
+        "median": 0.1986,
+        "mean": 1.1373,
+        "max": 213.461,
+        "p50": 0.1986,
+        "p95": 0.2727,
+        "p99": 0.6054,
+        "standardDeviation": 13.7464
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 757.5359,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 3,
+      "elapsedMs": 1002.2861,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 935,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 932.8674,
+      "latencyMs": {
+        "count": 935,
+        "min": 0.1627,
+        "median": 0.1903,
+        "mean": 1.0604,
+        "max": 205.322,
+        "p50": 0.1903,
+        "p95": 0.2617,
+        "p99": 0.5558,
+        "standardDeviation": 13.0889
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 772.3529,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 4,
+      "elapsedMs": 1000.0764,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 877,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 876.933,
+      "latencyMs": {
+        "count": 877,
+        "min": 0.1604,
+        "median": 0.1848,
+        "mean": 1.1291,
+        "max": 210.7148,
+        "p50": 0.1848,
+        "p95": 0.2281,
+        "p99": 0.5697,
+        "standardDeviation": 13.8206
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 765.9302,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 5,
+      "elapsedMs": 1000.1787,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1003,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1002.8208,
+      "latencyMs": {
+        "count": 1003,
+        "min": 0.1654,
+        "median": 0.1789,
+        "mean": 0.9862,
+        "max": 207.8257,
+        "p50": 0.1789,
+        "p95": 0.2251,
+        "p99": 0.5804,
+        "standardDeviation": 12.6038
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "startupMs": 774.2294,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    }
+  ],
+  "resourceSamples": [
+    {
+      "at": "2026-12-22T10:58:15.542Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:16.004Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 3.3848,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:16.259Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:16.525Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:16.774Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:17.025Z",
+      "rssBytes": 3399680,
+      "cpuPercent": 12.4846,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:17.272Z",
+      "rssBytes": 3538944,
+      "cpuPercent": 6.331,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:17.527Z",
+      "rssBytes": 3674112,
+      "cpuPercent": 30.5975,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:17.792Z",
+      "rssBytes": 3735552,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:18.006Z",
+      "rssBytes": 3735552,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:18.861Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:19.321Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:19.581Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:19.895Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:20.089Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:20.346Z",
+      "rssBytes": 3461120,
+      "cpuPercent": 6.0708,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:20.610Z",
+      "rssBytes": 3600384,
+      "cpuPercent": 17.7643,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:20.853Z",
+      "rssBytes": 3674112,
+      "cpuPercent": 12.8605,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:21.132Z",
+      "rssBytes": 3813376,
+      "cpuPercent": 16.8158,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:21.343Z",
+      "rssBytes": 3813376,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:22.198Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:22.671Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:22.937Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:23.200Z",
+      "rssBytes": 3309568,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:23.429Z",
+      "rssBytes": 3395584,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:23.675Z",
+      "rssBytes": 3530752,
+      "cpuPercent": 6.3605,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:23.943Z",
+      "rssBytes": 3670016,
+      "cpuPercent": 23.2924,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:24.177Z",
+      "rssBytes": 3735552,
+      "cpuPercent": 6.6985,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:24.409Z",
+      "rssBytes": 3801088,
+      "cpuPercent": 6.7255,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:25.267Z",
+      "rssBytes": 3112960,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:25.725Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:25.990Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:26.245Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:26.522Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:26.756Z",
+      "rssBytes": 3399680,
+      "cpuPercent": 13.3493,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:27.006Z",
+      "rssBytes": 3534848,
+      "cpuPercent": 12.4869,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:27.272Z",
+      "rssBytes": 3665920,
+      "cpuPercent": 23.5131,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:27.511Z",
+      "rssBytes": 3805184,
+      "cpuPercent": 6.5424,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:27.732Z",
+      "rssBytes": 3809280,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:28.587Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:29.056Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:29.318Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:29.578Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:29.808Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:30.066Z",
+      "rssBytes": 3461120,
+      "cpuPercent": 6.0439,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:30.322Z",
+      "rssBytes": 3670016,
+      "cpuPercent": 12.2286,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:30.560Z",
+      "rssBytes": 3805184,
+      "cpuPercent": 13.1176,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:30.823Z",
+      "rssBytes": 3858432,
+      "cpuPercent": 11.8711,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:31.047Z",
+      "rssBytes": 3858432,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:31.896Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:32.355Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 3.4056,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:32.615Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:32.866Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:33.130Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:33.360Z",
+      "rssBytes": 3403776,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:33.613Z",
+      "rssBytes": 3543040,
+      "cpuPercent": 18.4861,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:33.857Z",
+      "rssBytes": 3682304,
+      "cpuPercent": 12.8299,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:34.133Z",
+      "rssBytes": 3842048,
+      "cpuPercent": 22.6069,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:34.335Z",
+      "rssBytes": 3842048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:35.183Z",
+      "rssBytes": 3117056,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:35.647Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:35.897Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:36.147Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:36.410Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 5.9483,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:36.650Z",
+      "rssBytes": 3469312,
+      "cpuPercent": 19.5407,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:36.902Z",
+      "rssBytes": 3600384,
+      "cpuPercent": 12.3909,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:37.152Z",
+      "rssBytes": 3817472,
+      "cpuPercent": 6.2633,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:37.447Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 15.8655,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:37.667Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:38.515Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:38.968Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:39.230Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:39.513Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:39.742Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:39.992Z",
+      "rssBytes": 3461120,
+      "cpuPercent": 18.7381,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:40.248Z",
+      "rssBytes": 3686400,
+      "cpuPercent": 18.3144,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:40.499Z",
+      "rssBytes": 3842048,
+      "cpuPercent": 18.6288,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:40.748Z",
+      "rssBytes": 3891200,
+      "cpuPercent": 18.8333,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:40.952Z",
+      "rssBytes": 3891200,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:41.812Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:42.273Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:42.528Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:42.788Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:43.026Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:43.278Z",
+      "rssBytes": 3538944,
+      "cpuPercent": 12.414,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:43.561Z",
+      "rssBytes": 3674112,
+      "cpuPercent": 11.0521,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:43.785Z",
+      "rssBytes": 3743744,
+      "cpuPercent": 6.9684,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:44.037Z",
+      "rssBytes": 3858432,
+      "cpuPercent": 24.8552,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:44.236Z",
+      "rssBytes": 3858432,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:45.086Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:45.559Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:45.808Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:46.077Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:46.328Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:46.575Z",
+      "rssBytes": 3473408,
+      "cpuPercent": 12.66,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:46.829Z",
+      "rssBytes": 3678208,
+      "cpuPercent": 18.4742,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:47.075Z",
+      "rssBytes": 3833856,
+      "cpuPercent": 19.0327,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:47.343Z",
+      "rssBytes": 3907584,
+      "cpuPercent": 11.633,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:47.542Z",
+      "rssBytes": 3907584,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:48.407Z",
+      "rssBytes": 3112960,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:48.866Z",
+      "rssBytes": 3342336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:49.126Z",
+      "rssBytes": 3342336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:49.380Z",
+      "rssBytes": 3342336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:49.635Z",
+      "rssBytes": 3338240,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:49.888Z",
+      "rssBytes": 3489792,
+      "cpuPercent": 12.3589,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:50.139Z",
+      "rssBytes": 3624960,
+      "cpuPercent": 12.4698,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:50.382Z",
+      "rssBytes": 3764224,
+      "cpuPercent": 19.2549,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:50.644Z",
+      "rssBytes": 3858432,
+      "cpuPercent": 11.9373,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:50.884Z",
+      "rssBytes": 3858432,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:51.738Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:52.202Z",
+      "rssBytes": 3338240,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:52.464Z",
+      "rssBytes": 3342336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:52.736Z",
+      "rssBytes": 3342336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:52.980Z",
+      "rssBytes": 3342336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:53.221Z",
+      "rssBytes": 3489792,
+      "cpuPercent": 19.4863,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:53.482Z",
+      "rssBytes": 3608576,
+      "cpuPercent": 17.9206,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:53.761Z",
+      "rssBytes": 3796992,
+      "cpuPercent": 22.4376,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:53.992Z",
+      "rssBytes": 3825664,
+      "cpuPercent": 6.7738,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:54.203Z",
+      "rssBytes": 3825664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:55.064Z",
+      "rssBytes": 3117056,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:55.520Z",
+      "rssBytes": 3346432,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:55.781Z",
+      "rssBytes": 3346432,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:56.059Z",
+      "rssBytes": 3346432,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:56.308Z",
+      "rssBytes": 3346432,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:56.554Z",
+      "rssBytes": 3485696,
+      "cpuPercent": 19.0121,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:56.820Z",
+      "rssBytes": 3657728,
+      "cpuPercent": 23.4785,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:57.066Z",
+      "rssBytes": 3760128,
+      "cpuPercent": 6.3529,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:57.312Z",
+      "rssBytes": 3854336,
+      "cpuPercent": 12.7148,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:57.514Z",
+      "rssBytes": 3854336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:58.356Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:58.870Z",
+      "rssBytes": 3338240,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:59.083Z",
+      "rssBytes": 3342336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:59.343Z",
+      "rssBytes": 3342336,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:59.589Z",
+      "rssBytes": 3338240,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:58:59.839Z",
+      "rssBytes": 3485696,
+      "cpuPercent": 18.7572,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:00.104Z",
+      "rssBytes": 3694592,
+      "cpuPercent": 11.7878,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:00.345Z",
+      "rssBytes": 3829760,
+      "cpuPercent": 12.9848,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:00.602Z",
+      "rssBytes": 3903488,
+      "cpuPercent": 24.2838,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:00.799Z",
+      "rssBytes": 3903488,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:01.648Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:02.119Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:02.386Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:02.666Z",
+      "rssBytes": 3334144,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:02.889Z",
+      "rssBytes": 3407872,
+      "cpuPercent": 6.9867,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:03.142Z",
+      "rssBytes": 3547136,
+      "cpuPercent": 18.5463,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:03.387Z",
+      "rssBytes": 3690496,
+      "cpuPercent": 12.7723,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:03.654Z",
+      "rssBytes": 3850240,
+      "cpuPercent": 11.6855,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:03.943Z",
+      "rssBytes": 3850240,
+      "cpuPercent": 5.4146,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:04.807Z",
+      "rssBytes": 3112960,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:05.271Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:05.538Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:05.786Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:06.046Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:06.292Z",
+      "rssBytes": 3473408,
+      "cpuPercent": 19.0225,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:06.540Z",
+      "rssBytes": 3616768,
+      "cpuPercent": 12.6126,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:06.794Z",
+      "rssBytes": 3813376,
+      "cpuPercent": 30.7795,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:07.050Z",
+      "rssBytes": 3887104,
+      "cpuPercent": 12.1862,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:07.271Z",
+      "rssBytes": 3887104,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:08.118Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:08.578Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:08.841Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:09.136Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:09.349Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 7.3384,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:09.605Z",
+      "rssBytes": 3526656,
+      "cpuPercent": 18.2961,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:09.865Z",
+      "rssBytes": 3670016,
+      "cpuPercent": 24.0628,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:10.095Z",
+      "rssBytes": 3809280,
+      "cpuPercent": 20.3695,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:10.345Z",
+      "rssBytes": 3858432,
+      "cpuPercent": 18.8103,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:11.179Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:11.638Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:11.900Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:12.158Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:12.431Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:12.666Z",
+      "rssBytes": 3391488,
+      "cpuPercent": 13.2948,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:12.914Z",
+      "rssBytes": 3600384,
+      "cpuPercent": 12.5862,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:13.180Z",
+      "rssBytes": 3796992,
+      "cpuPercent": 11.7434,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:13.416Z",
+      "rssBytes": 3846144,
+      "cpuPercent": 6.6272,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:13.638Z",
+      "rssBytes": 3850240,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:14.472Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:14.937Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:15.195Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:15.467Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:15.715Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:15.958Z",
+      "rssBytes": 3457024,
+      "cpuPercent": 12.8611,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:16.206Z",
+      "rssBytes": 3608576,
+      "cpuPercent": 31.4402,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:16.455Z",
+      "rssBytes": 3805184,
+      "cpuPercent": 25.1656,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:16.717Z",
+      "rssBytes": 3878912,
+      "cpuPercent": 11.9114,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:16.918Z",
+      "rssBytes": 3878912,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:17.773Z",
+      "rssBytes": 3088384,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:18.232Z",
+      "rssBytes": 3297280,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:18.496Z",
+      "rssBytes": 3297280,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:18.749Z",
+      "rssBytes": 3301376,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:18.995Z",
+      "rssBytes": 3297280,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:19.286Z",
+      "rssBytes": 3457024,
+      "cpuPercent": 16.1021,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:19.498Z",
+      "rssBytes": 3530752,
+      "cpuPercent": 7.3873,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:19.753Z",
+      "rssBytes": 3670016,
+      "cpuPercent": 12.2473,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:19.996Z",
+      "rssBytes": 3805184,
+      "cpuPercent": 25.7532,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:20.192Z",
+      "rssBytes": 3805184,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:21.057Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:21.514Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:21.777Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:22.044Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:22.281Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:22.536Z",
+      "rssBytes": 3469312,
+      "cpuPercent": 12.2685,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:22.780Z",
+      "rssBytes": 3670016,
+      "cpuPercent": 12.7652,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:23.030Z",
+      "rssBytes": 3805184,
+      "cpuPercent": 18.7812,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:23.300Z",
+      "rssBytes": 3878912,
+      "cpuPercent": 11.585,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:23.499Z",
+      "rssBytes": 3878912,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:24.401Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:24.865Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:25.130Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:25.393Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:25.648Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:25.895Z",
+      "rssBytes": 3457024,
+      "cpuPercent": 18.9838,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:26.158Z",
+      "rssBytes": 3670016,
+      "cpuPercent": 23.7533,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:26.393Z",
+      "rssBytes": 3809280,
+      "cpuPercent": 19.9489,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:26.645Z",
+      "rssBytes": 3883008,
+      "cpuPercent": 24.8349,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:26.863Z",
+      "rssBytes": 3883008,
+      "cpuPercent": 7.1566,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:27.729Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:28.200Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:28.441Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:28.703Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:28.961Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:29.205Z",
+      "rssBytes": 3473408,
+      "cpuPercent": 6.4097,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:29.508Z",
+      "rssBytes": 3678208,
+      "cpuPercent": 10.2928,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:29.708Z",
+      "rssBytes": 3678208,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:29.964Z",
+      "rssBytes": 3813376,
+      "cpuPercent": 30.5183,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:30.175Z",
+      "rssBytes": 3813376,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:31.020Z",
+      "rssBytes": 3112960,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:31.508Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:31.747Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:31.997Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:32.249Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:32.513Z",
+      "rssBytes": 3473408,
+      "cpuPercent": 17.7951,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:32.748Z",
+      "rssBytes": 3612672,
+      "cpuPercent": 19.9454,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:32.990Z",
+      "rssBytes": 3743744,
+      "cpuPercent": 12.8917,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:33.255Z",
+      "rssBytes": 3866624,
+      "cpuPercent": 11.7972,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:33.473Z",
+      "rssBytes": 3866624,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:34.327Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:34.800Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:35.062Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:35.330Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:35.566Z",
+      "rssBytes": 3399680,
+      "cpuPercent": 19.85,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:35.810Z",
+      "rssBytes": 3608576,
+      "cpuPercent": 38.3654,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:36.068Z",
+      "rssBytes": 3809280,
+      "cpuPercent": 18.2049,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:36.312Z",
+      "rssBytes": 3883008,
+      "cpuPercent": 19.2267,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:36.533Z",
+      "rssBytes": 3907584,
+      "cpuPercent": 14.1349,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:37.389Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:37.852Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:38.100Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:38.353Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:38.645Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:38.858Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 7.3291,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:39.125Z",
+      "rssBytes": 3543040,
+      "cpuPercent": 11.7278,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:39.365Z",
+      "rssBytes": 3686400,
+      "cpuPercent": 13.0013,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:39.618Z",
+      "rssBytes": 3837952,
+      "cpuPercent": 12.384,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:39.887Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:40.753Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:41.210Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:41.475Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 5.8877,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:41.749Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 5.7092,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:41.996Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:42.250Z",
+      "rssBytes": 3465216,
+      "cpuPercent": 18.4417,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:42.496Z",
+      "rssBytes": 3649536,
+      "cpuPercent": 12.6917,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:42.755Z",
+      "rssBytes": 3809280,
+      "cpuPercent": 18.1395,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:43.005Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 12.4926,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:43.208Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:44.056Z",
+      "rssBytes": 3112960,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:44.521Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:44.808Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:45.073Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:45.291Z",
+      "rssBytes": 3399680,
+      "cpuPercent": 7.1736,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:45.539Z",
+      "rssBytes": 3534848,
+      "cpuPercent": 31.4236,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:45.805Z",
+      "rssBytes": 3747840,
+      "cpuPercent": 17.641,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:46.038Z",
+      "rssBytes": 3842048,
+      "cpuPercent": 13.3869,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:46.280Z",
+      "rssBytes": 3895296,
+      "cpuPercent": 12.9369,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:47.124Z",
+      "rssBytes": 3112960,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:47.588Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:47.838Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:48.101Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:48.363Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:48.608Z",
+      "rssBytes": 3473408,
+      "cpuPercent": 19.1303,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:48.856Z",
+      "rssBytes": 3645440,
+      "cpuPercent": 18.905,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:49.117Z",
+      "rssBytes": 3813376,
+      "cpuPercent": 17.9355,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:49.351Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 13.3498,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:49.567Z",
+      "rssBytes": 3887104,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:50.431Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:50.896Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:51.158Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:51.430Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:51.685Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:51.929Z",
+      "rssBytes": 3461120,
+      "cpuPercent": 31.9997,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:52.201Z",
+      "rssBytes": 3674112,
+      "cpuPercent": 23.0294,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:52.425Z",
+      "rssBytes": 3747840,
+      "cpuPercent": 6.9696,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:52.686Z",
+      "rssBytes": 3866624,
+      "cpuPercent": 11.9556,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:52.898Z",
+      "rssBytes": 3866624,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:53.746Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:54.206Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:54.469Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:54.739Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:54.978Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:55.246Z",
+      "rssBytes": 3473408,
+      "cpuPercent": 11.6737,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:55.494Z",
+      "rssBytes": 3612672,
+      "cpuPercent": 12.5917,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:55.726Z",
+      "rssBytes": 3756032,
+      "cpuPercent": 20.1796,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:55.982Z",
+      "rssBytes": 3870720,
+      "cpuPercent": 18.2947,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:56.184Z",
+      "rssBytes": 3870720,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:57.030Z",
+      "rssBytes": 3112960,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:57.499Z",
+      "rssBytes": 3334144,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:57.759Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:58.001Z",
+      "rssBytes": 3334144,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:58.252Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:58.493Z",
+      "rssBytes": 3477504,
+      "cpuPercent": 19.4992,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:58.748Z",
+      "rssBytes": 3686400,
+      "cpuPercent": 18.3286,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:58.998Z",
+      "rssBytes": 3825664,
+      "cpuPercent": 25.0683,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:59.263Z",
+      "rssBytes": 3899392,
+      "cpuPercent": 17.6694,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T10:59:59.465Z",
+      "rssBytes": 3899392,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:00.334Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:00.798Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:01.058Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:01.337Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:01.575Z",
+      "rssBytes": 3399680,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:01.841Z",
+      "rssBytes": 3538944,
+      "cpuPercent": 17.6169,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:02.073Z",
+      "rssBytes": 3608576,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:02.317Z",
+      "rssBytes": 3780608,
+      "cpuPercent": 19.2244,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:02.552Z",
+      "rssBytes": 3817472,
+      "cpuPercent": 6.6347,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:03.401Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:03.862Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:04.119Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:04.393Z",
+      "rssBytes": 3330048,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:04.654Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:04.894Z",
+      "rssBytes": 3469312,
+      "cpuPercent": 19.53,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:05.142Z",
+      "rssBytes": 3674112,
+      "cpuPercent": 18.8913,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:05.410Z",
+      "rssBytes": 3801088,
+      "cpuPercent": 17.5029,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:05.645Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 26.5953,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:05.859Z",
+      "rssBytes": 3891200,
+      "cpuPercent": 7.2862,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:06.722Z",
+      "rssBytes": 3117056,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:07.183Z",
+      "rssBytes": 3334144,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:07.429Z",
+      "rssBytes": 3338240,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:07.711Z",
+      "rssBytes": 3338240,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:07.942Z",
+      "rssBytes": 3334144,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:08.197Z",
+      "rssBytes": 3473408,
+      "cpuPercent": 24.4383,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:08.448Z",
+      "rssBytes": 3678208,
+      "cpuPercent": 12.4555,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:08.691Z",
+      "rssBytes": 3821568,
+      "cpuPercent": 19.3349,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:08.949Z",
+      "rssBytes": 3870720,
+      "cpuPercent": 24.218,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:09.152Z",
+      "rssBytes": 3870720,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:10.004Z",
+      "rssBytes": 3108864,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:10.480Z",
+      "rssBytes": 3317760,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:10.736Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:10.991Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:11.239Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:11.494Z",
+      "rssBytes": 3469312,
+      "cpuPercent": 24.4443,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:11.752Z",
+      "rssBytes": 3608576,
+      "cpuPercent": 18.1749,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:12.034Z",
+      "rssBytes": 3743744,
+      "cpuPercent": 16.6643,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:12.257Z",
+      "rssBytes": 3743744,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:12.456Z",
+      "rssBytes": 3743744,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:13.299Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:13.759Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:14.025Z",
+      "rssBytes": 3309568,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:14.274Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:14.525Z",
+      "rssBytes": 3309568,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:14.783Z",
+      "rssBytes": 3457024,
+      "cpuPercent": 24.2284,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:15.036Z",
+      "rssBytes": 3596288,
+      "cpuPercent": 6.1719,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:15.277Z",
+      "rssBytes": 3739648,
+      "cpuPercent": 32.5092,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:15.543Z",
+      "rssBytes": 3837952,
+      "cpuPercent": 17.5846,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:15.745Z",
+      "rssBytes": 3837952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:16.608Z",
+      "rssBytes": 3112960,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:17.120Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:17.337Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:17.586Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:17.844Z",
+      "rssBytes": 3325952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:18.090Z",
+      "rssBytes": 3469312,
+      "cpuPercent": 19.0635,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:18.340Z",
+      "rssBytes": 3608576,
+      "cpuPercent": 18.7021,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:18.590Z",
+      "rssBytes": 3739648,
+      "cpuPercent": 12.5329,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:18.846Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 6.0963,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:19.048Z",
+      "rssBytes": 3862528,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:19.900Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:20.370Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:20.637Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:20.922Z",
+      "rssBytes": 3321856,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:21.143Z",
+      "rssBytes": 3366912,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:21.403Z",
+      "rssBytes": 3538944,
+      "cpuPercent": 18.0144,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:21.650Z",
+      "rssBytes": 3682304,
+      "cpuPercent": 6.34,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:21.895Z",
+      "rssBytes": 3809280,
+      "cpuPercent": 12.7362,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:22.149Z",
+      "rssBytes": 3837952,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:23.018Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:23.486Z",
+      "rssBytes": 3309568,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:23.738Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:23.996Z",
+      "rssBytes": 3309568,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:24.253Z",
+      "rssBytes": 3313664,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:24.491Z",
+      "rssBytes": 3461120,
+      "cpuPercent": 32.8079,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:24.741Z",
+      "rssBytes": 3637248,
+      "cpuPercent": 12.5017,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:25.003Z",
+      "rssBytes": 3805184,
+      "cpuPercent": 23.8536,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:25.245Z",
+      "rssBytes": 3850240,
+      "cpuPercent": 12.8772,
+      "source": "PowerShell Get-Process CPU delta"
+    },
+    {
+      "at": "2026-12-22T11:00:25.462Z",
+      "rssBytes": 3878912,
+      "cpuPercent": 0,
+      "source": "PowerShell Get-Process CPU delta"
+    }
+  ],
+  "resourceSummary": {
+    "sampleCount": 393,
+    "peakRssBytes": 3907584,
+    "minimumRssBytes": 3088384,
+    "cpuSampleCount": 353,
+    "peakCpuPercent": 38.3654,
+    "meanCpuPercent": 7.3682
+  },
+  "startupSummary": {
+    "sampleCount": 40,
+    "medianMs": 766.7528,
+    "minimumMs": 750.8844,
+    "maximumMs": 810.3734
+  },
+  "generatedAt": "2026-12-22T11:00:25.547Z",
+  "baselineComparison": {
+    "status": "INCONCLUSIVE",
+    "rows": [],
+    "reason": "no verified baseline was supplied"
+  }
+}

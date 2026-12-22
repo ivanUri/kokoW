@@ -3,6 +3,34 @@
 Baseline: 0.1.0-dev, Zig 0.17.1. This ledger tracks initial scope rather than
 inventing a percentage for all possible framework capabilities.
 
+### Performance evidence contract and verified baseline - 2026-12-22
+
+The Performance Lab now validates response status, complete body, media type
+and declared headers; exercises keep-alive, connection churn, chunked POST,
+404, query routing and 1K/100K buffered rendering; and records startup through
+the first valid response, sampled RSS and process CPU. Baseline comparison is
+isolated in a tested module and treats missing repetitions/RSS as
+`INCONCLUSIVE`, with a peak RSS regression threshold of 5%. A scheduled
+standard profile is configured for weekly CI/manual execution; it has not been
+claimed as locally completed in this batch.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` and `git diff --check` | PASS: Zig 0.17.1; no whitespace errors |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `zig build perf-test` | PASS: 9/9 TypeScript tests, including four regression cases |
+| `zig build perf-app -Doptimize=ReleaseFast` | PASS: native KokoW adapter build on Windows x64 |
+| `zig build perf-quick` | PASS: 8/8 observations, complete response contracts and zero errors |
+| targeted new workloads (`connection-churn`, `echo.chunked`, `not-found`, `render.buffered.1k`, `render.buffered.100k`) | PASS: 5/5 observations; zero transport/validation errors |
+| `zig build test --summary all`; ReleaseSafe equivalent | PASS: 7/7 build steps in each mode on Windows x64 |
+| `node scripts/progress.ts` | PASS: 7/11 initial P0 records verified; feature matrix parsed (32 records) |
+| clean baseline `node benchmarks/performance/harness/runner.ts --profile quick --framework kokow --repeats 5 --duration 1000 --warmup 300` | PASS: commit `1117b20`, `dirty: false`, 40 observations, peak RSS 3,907,584 bytes, 353 CPU samples, startup median 766.7528 ms |
+
+The verified artifact is
+`benchmarks/performance/baselines/verified/2026-12-22T10-58-14-423Z_kokow_win32_1117b20`.
+It is a Windows x64 loopback baseline, not a production SLA; target deployment
+budgets and native Linux/macOS standard evidence remain separate release work.
+
 ### Native HTML rendering engine - 2026-12-22
 
 P0 foundation is implemented in src/web/template.zig. Template source is
