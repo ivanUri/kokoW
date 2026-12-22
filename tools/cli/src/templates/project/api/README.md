@@ -1,6 +1,6 @@
 # KokoW api starter
 
-Use Zig 0.17.1. Node.js 24 is required for contract code generation during build and test.
+Use Zig 0.17.1. Node.js 22.18 or newer is required for contract code generation during build and test.
 
 ```sh
 zig build run

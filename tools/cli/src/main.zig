@@ -60,10 +60,41 @@ const fullstack = [_]Template{
 const ProjectCommand = enum { build_cmd, test_cmd, generate_cmd, run_cmd };
 const ScaffoldKind = enum { route, module, middleware, service };
 const cli_version = "0.1.0-dev";
+const zig_version = "0.17.1";
+/// First release that runs the TypeScript generators without a flag.
+const node_minimum = "22.18.0";
 const pinned_framework = "https://github.com/ivanUri/kokoW#77b523727d564fb006aef0472982375a53b12e58";
 const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulqIwEQApEZrpJG_DFB7xMBUvQmYyrLEZdCpeAf9D";
 
 pub fn main(init: std.process.Init) !void {
+    run(init) catch |err| {
+        const message = explain(err) orelse return err;
+        if (message.len != 0) std.debug.print("kokow: {s}\n", .{message});
+        std.process.exit(1);
+    };
+}
+
+/// Text for the mistakes a user can make. An empty string means the cause was
+/// already printed. `null` keeps the error trace, which helps report a defect.
+fn explain(err: anyerror) ?[]const u8 {
+    return switch (err) {
+        error.InvalidArguments, error.ReportedFailure => "",
+        error.InvalidProjectName => "invalid project name. Use a single directory name without spaces, path separators or : \" < > |",
+        error.UnknownTemplate => "unknown template. Choose minimal, api or fullstack.",
+        error.ProjectAlreadyExists => "that directory already exists. Pick another name or remove it first.",
+        error.CrossVolumeFrameworkPath => "--framework-path must be on the same drive as the new project. Create the project on that drive, or omit the option to use the pinned release.",
+        error.FrameworkPathNotFound => "--framework-path does not point to a KokoW checkout (no build.zig.zon there).",
+        error.InvalidGeneratorName => "expected one name made of letters, digits and _, not starting with a digit. Example: kokow generate route users",
+        error.GeneratedFileAlreadyExists => "that file already exists and was left unchanged.",
+        error.ChildProcessFailed => "the command above failed.",
+        error.NotAProject => "no build.zig and build.zig.zon here. Run this inside a project, or create one with: kokow new <name>",
+        error.ZigUnavailable => "cannot run zig. Install Zig " ++ zig_version ++ " and put it on PATH.",
+        error.NodeUnavailable => "cannot run node. Install Node.js " ++ node_minimum ++ " or newer and put it on PATH.",
+        else => null,
+    };
+}
+
+fn run(init: std.process.Init) !void {
     const allocator = init.arena.allocator();
     const args = try init.minimal.args.toSlice(allocator);
     if (args.len < 2) return usage();
@@ -174,6 +205,7 @@ fn newProject(io: std.Io, allocator: std.mem.Allocator, args: []const []const u8
     }
 
     const templates: []const Template = if (std.mem.eql(u8, template_name, "minimal")) &minimal else if (std.mem.eql(u8, template_name, "api")) &api else if (std.mem.eql(u8, template_name, "fullstack")) &fullstack else return error.UnknownTemplate;
+    if (framework_path) |path| try requireCheckout(io, allocator, path);
     const normalized_framework_path: ?[]u8 = if (framework_path) |path| try localDependencyPath(io, allocator, name, path) else null;
     defer if (normalized_framework_path) |path| allocator.free(path);
     const cwd = std.Io.Dir.cwd();
@@ -231,7 +263,6 @@ fn localDependencyPath(io: std.Io, allocator: std.mem.Allocator, project_name: [
     const relative_path = try std.fs.path.relativeAlloc(allocator, cwd_path, null, project_path, framework_absolute);
     errdefer allocator.free(relative_path);
     if (std.fs.path.isAbsolute(relative_path)) {
-        std.debug.print("kokow new: --framework-path must be on the project volume\n", .{});
         return error.CrossVolumeFrameworkPath;
     }
     const normalized = try std.mem.replaceOwned(u8, allocator, relative_path, "\\", "/");
@@ -250,7 +281,20 @@ fn validProjectName(name: []const u8) bool {
     return true;
 }
 
+fn requireCheckout(io: std.Io, allocator: std.mem.Allocator, framework_path: []const u8) !void {
+    const manifest = try std.fs.path.join(allocator, &.{ framework_path, "build.zig.zon" });
+    defer allocator.free(manifest);
+    std.Io.Dir.cwd().access(io, manifest, .{}) catch return error.FrameworkPathNotFound;
+}
+
+fn requireProject(io: std.Io) !void {
+    for ([_][]const u8{ "build.zig", "build.zig.zon" }) |path| {
+        std.Io.Dir.cwd().access(io, path, .{}) catch return error.NotAProject;
+    }
+}
+
 fn runProjectCommand(io: std.Io, allocator: std.mem.Allocator, command: ProjectCommand, extra: []const []const u8) !void {
+    try requireProject(io);
     var argv: std.ArrayList([]const u8) = .empty;
     defer argv.deinit(allocator);
     try argv.append(allocator, "zig");
@@ -275,23 +319,70 @@ fn checkProject(io: std.Io, allocator: std.mem.Allocator, extra: []const []const
     try runChild(io, &.{ "node", "scripts/architecture.ts" });
 }
 
+/// Reports every problem rather than stopping at the first one.
 fn doctor(io: std.Io, allocator: std.mem.Allocator) !void {
-    _ = allocator;
+    var healthy = true;
     const cwd = std.Io.Dir.cwd();
-    for ([_][]const u8{ "build.zig", "build.zig.zon" }) |path| {
-        cwd.access(io, path, .{}) catch {
-            std.debug.print("doctor: missing {s}\n", .{path});
-            return error.InvalidProject;
-        };
+    const in_project = if (requireProject(io)) true else |_| false;
+    if (in_project) {
+        std.debug.print("ok    project files\n", .{});
+    } else std.debug.print("note  not inside a project; checking tools only\n", .{});
+
+    if (toolVersion(io, allocator, &.{ "zig", "version" })) |found| {
+        if (std.mem.eql(u8, found, zig_version)) {
+            std.debug.print("ok    zig {s}\n", .{found});
+        } else {
+            std.debug.print("fail  zig {s}; this release is built and tested with {s}\n", .{ found, zig_version });
+            healthy = false;
+        }
+    } else |_| {
+        std.debug.print("fail  zig is not on PATH\n", .{});
+        healthy = false;
     }
-    runChild(io, &.{ "zig", "version" }) catch {
-        std.debug.print("doctor: Zig executable is unavailable\n", .{});
-        return error.ZigUnavailable;
-    };
-    std.debug.print("doctor: project files and Zig toolchain are available\n", .{});
+
+    const needs_node = if (cwd.access(io, "contracts", .{})) true else |_| false;
+    if (toolVersion(io, allocator, &.{ "node", "--version" })) |found| {
+        if (atLeast(found, node_minimum)) {
+            std.debug.print("ok    node {s}\n", .{found});
+        } else {
+            std.debug.print("{s}  node {s}; code generation needs {s} or newer\n", .{ if (needs_node) "fail" else "note", found, node_minimum });
+            if (needs_node) healthy = false;
+        }
+    } else |_| {
+        std.debug.print("{s}  node is not on PATH; only contract code generation needs it\n", .{if (needs_node) "fail" else "note"});
+        if (needs_node) healthy = false;
+    }
+
+    if (portIsFree(io, default_port)) {
+        std.debug.print("ok    port {d} is free\n", .{default_port});
+    } else std.debug.print("note  port {d} is unavailable; run with another one: kokow run -- 9000\n", .{default_port});
+
+    if (!healthy) return error.ReportedFailure;
+}
+
+const default_port: u16 = 8080;
+
+fn toolVersion(io: std.Io, allocator: std.mem.Allocator, argv: []const []const u8) ![]const u8 {
+    const result = try std.process.run(allocator, io, .{ .argv = argv });
+    if (result.term != .exited or result.term.exited != 0) return error.ToolFailed;
+    return std.mem.trim(u8, result.stdout, " \r\n\t");
+}
+
+fn atLeast(version: []const u8, minimum: []const u8) bool {
+    const found = std.SemanticVersion.parse(std.mem.trimStart(u8, version, "v")) catch return false;
+    const wanted = std.SemanticVersion.parse(minimum) catch return false;
+    return found.order(wanted) != .lt;
+}
+
+fn portIsFree(io: std.Io, port: u16) bool {
+    const address: std.Io.net.IpAddress = .{ .ip4 = .loopback(port) };
+    var listener = address.listen(io, .{}) catch return false;
+    listener.deinit(io);
+    return true;
 }
 
 fn dev(io: std.Io, allocator: std.mem.Allocator, extra: []const []const u8) !void {
+    try requireProject(io);
     const auto_generate = extra.len == 0 or !std.mem.eql(u8, extra[0], "--no-generate");
     const flags = if (auto_generate) extra else extra[1..];
     const build_flags = flags[0..for (flags, 0..) |arg, index| {
@@ -401,10 +492,34 @@ fn projectFingerprint(io: std.Io, allocator: std.mem.Allocator) !Fingerprint {
 }
 
 fn runChild(io: std.Io, argv: []const []const u8) !void {
-    var child = try std.process.spawn(io, .{ .argv = argv });
+    var child = std.process.spawn(io, .{ .argv = argv }) catch |err| switch (err) {
+        error.FileNotFound => return if (std.mem.eql(u8, argv[0], "node")) error.NodeUnavailable else error.ZigUnavailable,
+        else => return err,
+    };
     const term = try child.wait(io);
     switch (term) {
         .exited => |code| if (code != 0) return error.ChildProcessFailed,
         else => return error.ChildProcessFailed,
     }
+}
+
+test "user mistakes are explained and defects keep their trace" {
+    for ([_]anyerror{ error.InvalidProjectName, error.UnknownTemplate, error.ProjectAlreadyExists, error.CrossVolumeFrameworkPath, error.FrameworkPathNotFound, error.InvalidGeneratorName, error.GeneratedFileAlreadyExists, error.NotAProject, error.ZigUnavailable, error.NodeUnavailable }) |err| {
+        try std.testing.expect(explain(err).?.len != 0);
+    }
+    try std.testing.expectEqual(@as(?[]const u8, null), explain(error.OutOfMemory));
+}
+
+test "project and symbol names are bounded to safe characters" {
+    for ([_][]const u8{ "app", "my-app", "app_2" }) |name| try std.testing.expect(validProjectName(name));
+    for ([_][]const u8{ "", ".", "..", "a b", "a/b", "a\\b", "c:x", "a\"b" }) |name| try std.testing.expect(!validProjectName(name));
+    try std.testing.expect(validSymbolName("users_v2"));
+    for ([_][]const u8{ "", "2users", "user-list", "a.b" }) |name| try std.testing.expect(!validSymbolName(name));
+}
+
+test "tool versions are compared by release number" {
+    try std.testing.expect(atLeast("v22.23.5", node_minimum));
+    try std.testing.expect(atLeast("v24.0.0", node_minimum));
+    try std.testing.expect(!atLeast("v22.17.1", node_minimum));
+    try std.testing.expect(!atLeast("not a version", node_minimum));
 }

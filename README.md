@@ -35,6 +35,11 @@ The example listens on loopback only. Do not expose it directly to the public
 Internet: TLS, distributed rate limiting and a concrete application identity
 provider are still outside the verified framework scope.
 
+Writing handlers: [guide](docs/GUIDE.md). Something fails:
+[troubleshooting](docs/TROUBLESHOOTING.md). See also
+[contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md) and the
+[MIT license](LICENSE).
+
 ## Start a project
 
 Follow the [Quickstart](docs/QUICKSTART.md) to create a minimal, API or

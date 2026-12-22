@@ -4,6 +4,7 @@
 //! It owns no request bytes or handler state. The caller owns all tables for
 //! the lifetime of App; runtime ownership transfer remains in Builder.
 const std = @import("std");
+const builtin = @import("builtin");
 const http = @import("../http/root.zig");
 const routing = @import("../routing/routing.zig");
 const middleware = @import("../middleware/chain.zig");
@@ -13,6 +14,18 @@ const cancellation = @import("../runtime/cancellation.zig");
 const deadline = @import("../runtime/deadline.zig");
 const cors = @import("../http/cors.zig");
 const query_path = @import("../routing/path.zig");
+
+const log = std.log.scoped(.kokow);
+
+/// The client only sees a generic 500, so this is where the cause is reported.
+/// The query string is left out because it may carry credentials.
+fn logFailure(stage: []const u8, request: http.Request, err: anyerror) void {
+    const format = "{s} failed with error.{s}: {s} {f}";
+    const path = std.zig.fmtString(request.path[0..@min(request.path.len, 256)]);
+    const values = .{ stage, @errorName(err), @tagName(request.method), path };
+    // The Zig test runner fails any test that logs an error.
+    if (builtin.is_test) log.warn(format, values) else log.err(format, values);
+}
 
 pub const Context = context.Context;
 pub const Handler = middleware.Handler;
@@ -300,8 +313,12 @@ pub const App = struct {
             .middleware = self.middleware,
             .route_middleware = found.route.middleware,
             .handler = found.route.handler,
-        }).run(&ctx) catch http.Response.text("Internal server error").withStatus(.internal_server_error);
-        return self.applyCors(allocator, routed_request, response, false) catch {
+        }).run(&ctx) catch |err| failed: {
+            logFailure("handler", routed_request, err);
+            break :failed http.Response.text("Internal server error").withStatus(.internal_server_error);
+        };
+        return self.applyCors(allocator, routed_request, response, false) catch |err| {
+            logFailure("CORS processing", routed_request, err);
             // The handler's response is dropped here, so release it here.
             var dropped = response;
             dropped.deinit();

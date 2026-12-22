@@ -1,6 +1,6 @@
 # KokoW minimal starter
 
-Use Zig 0.17.1. Node.js 24 is needed only for optional contract generation.
+Use Zig 0.17.1. Node.js 22.18 or newer is needed only for optional contract generation.
 
 ```sh
 zig build run

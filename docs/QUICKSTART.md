@@ -1,7 +1,8 @@
 # KokoW Quick Start
 
-Install Git and Zig **0.17.1**. Install Node.js **24** if you want the
-contract-first API/fullstack templates or want to run code generation.
+Install Git and Zig **0.17.1**. Install Node.js **22.18 or newer**
+(CI uses 24) if you want the contract-first API/fullstack templates or want to
+run code generation. `kokow doctor` checks both tools.
 
 ## Create and run a minimal app
 

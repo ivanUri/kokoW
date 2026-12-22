@@ -1,0 +1,38 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+      - name: Pin new projects to the tagged revision
+        run: node scripts/update-pin.ts "$(git rev-parse HEAD)"
+      - run: zig build test
+      - name: Build the CLI for each platform
+        run: |
+          mkdir dist
+          for target in x86_64-windows aarch64-macos x86_64-macos x86_64-linux-musl; do
+            zig build -Dtarget="$target" -Doptimize=ReleaseSafe --prefix "out/$target"
+            case "$target" in
+              *windows) cp "out/$target/bin/kokow.exe" "dist/kokow-$GITHUB_REF_NAME-$target.exe" ;;
+              *) cp "out/$target/bin/kokow" "dist/kokow-$GITHUB_REF_NAME-$target" ;;
+            esac
+          done
+          (cd dist && sha256sum kokow-* > SHA256SUMS)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md

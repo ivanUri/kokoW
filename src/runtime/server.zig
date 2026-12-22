@@ -674,6 +674,15 @@ fn destroyConnection(raw: *anyopaque) void {
     task.allocator.destroy(task);
 }
 
+fn logListenFailure(address: std.Io.net.IpAddress, err: anyerror) void {
+    const hint = if (builtin.os.tag == .windows)
+        "Check that no other process uses the port. Windows also reserves ranges: netsh interface ipv4 show excludedportrange protocol=tcp"
+    else
+        "Check that no other process uses the port and that you may bind it (ports below 1024 need privileges).";
+    const format = "cannot listen on {f}: error.{s}. {s}";
+    if (builtin.is_test) std.log.warn(format, .{ address, @errorName(err), hint }) else std.log.err(format, .{ address, @errorName(err), hint });
+}
+
 /// Accepts streams and transfers each accepted stream to the bounded worker
 /// pool. The runtime owns each accepted stream exactly once: either the task
 /// owns it after submission, or this function closes it on rejection.
@@ -709,6 +718,7 @@ pub fn serveWithShutdown(
     if (options.health) |state| state.markStarting();
     var listener = address.listen(io, .{ .reuse_address = true }) catch |err| {
         if (options.health) |state| state.markFailed();
+        logListenFailure(address, err);
         return err;
     };
     var listener_released = false;

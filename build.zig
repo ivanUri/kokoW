@@ -110,6 +110,15 @@ pub fn build(b: *std.Build) !void {
     test_step.dependOn(&run_tests.step);
     test_step.dependOn(&run_integration_tests.step);
 
+    const cli_tests = b.addTest(.{ .root_module = cli.root_module });
+    test_step.dependOn(&b.addRunArtifact(cli_tests).step);
+
+    const compile_fail = b.addSystemCommand(&.{"node"});
+    compile_fail.addFileArg(b.path("tests/compile_fail/run.js"));
+    compile_fail.setEnvironmentVariable("ZIG", b.graph.zig_exe);
+    compile_fail.has_side_effects = true;
+    b.step("compile-fail", "Check that unsafe templates are rejected at compile time").dependOn(&compile_fail.step);
+
     const taxonomy_step = b.step("taxonomy-test", "Run repository-level taxonomy tests");
     const taxonomy_tests = b.addTest(.{
         .root_module = b.createModule(.{

@@ -26,7 +26,7 @@ The default dependency is the pinned KokoW repository revision. Pass
 the generators through Zig's dependency path and pin the host Koko-IDL compiler.
 Each starter separates process startup, application composition, local config,
 route handlers and tests. API and fullstack compile and test an IDL-backed
-health route; minimal uses a handwritten route. Node.js 24 is used for code
+health route; minimal uses a handwritten route. Node.js 22.18 or newer is used for code
 generation, not for serving the native app. See the [Quickstart](QUICKSTART.md)
 for shell-specific instructions and the folder map.
 `dev` watches the project build files, `src/`, `contracts/` and root-level

@@ -1475,3 +1475,17 @@ peers. Fixed in `src/runtime/socket_windows.zig` (ADR-0067).
 | `node scripts/architecture.ts`, `zig build fmt` | PASS |
 | `zig build` for `x86_64-linux-gnu` and `aarch64-macos` | PASS: cross-build only, not executed |
 | `node scripts/shutdown-smoke.ts` | SKIP on Windows (POSIX signals) |
+
+### Developer experience, tests and release files - 2026-12-23
+
+| Command / probe (Windows 10 x64, Zig 0.17.1, Node 22.23.5) | Result |
+|---|---|
+| `zig build test`, `zig build compile-fail`, `zig build fmt` | PASS: 8/8 compile-fail fixtures |
+| `node scripts/architecture.ts`, `node scripts/smoke.ts` | PASS |
+| `node scripts/cli-smoke.ts` (local framework path) | PASS: three templates and explained CLI mistakes |
+| `zig build` for `x86_64-linux-gnu` and `aarch64-macos` | PASS: cross-build only |
+| stress profile, concurrency 50, 1 repeat, 128-byte payload | PASS: zero errors and timeouts |
+| keep-alive load, 128 connections, before and after ADR-0067 (ad hoc Node client) | 7,755 to 11,465 requests/s; server CPU 98 s to 3.2 s |
+| second server on a port already in use | FAIL: binds without error; `doctor` reports the port free |
+
+`release.yml`, `update-pin.ts` and the `frontend` CI job have not been run.

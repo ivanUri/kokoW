@@ -41,6 +41,7 @@ jobs:
           zig build
           node scripts/cli-smoke.ts
       - run: zig build fmt
+      - run: zig build compile-fail
       - run: zig build test --summary all
       - run: zig build test -Doptimize=ReleaseSafe --summary all
       - run: node scripts/smoke.ts
@@ -115,6 +116,21 @@ jobs:
         with:
           name: performance-standard
           path: benchmarks/performance/results
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+      - name: Type-check and build the dashboard
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm run build
+
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 20

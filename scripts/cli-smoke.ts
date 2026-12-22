@@ -1,6 +1,6 @@
 /** Exercise the installed CLI from clean project directories. */
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,27 @@ mkdirSync(temporaryRoot, { recursive: true });
 const workspace = mkdtempSync(join(temporaryRoot, "kokow cli "));
 function run(args: string[], cwd: string) {
   execFileSync(cli, args, { cwd, stdio: "inherit", timeout: 120_000 });
+}
+
+// A mistake must end with a readable explanation, never an error trace.
+function fails(args: string[], cwd: string, message: RegExp) {
+  const result = spawnSync(cli, args, { cwd, encoding: "utf8", timeout: 120_000 });
+  assert.equal(result.status, 1, `${args.join(" ")}: ${result.stderr}`);
+  assert.match(result.stderr, message);
+  assert.doesNotMatch(result.stderr, /main\.zig:\d+/);
+}
+
+function mistakes() {
+  fails(["new", "bad name"], workspace, /invalid project name/);
+  fails(["new", "x", "--template", "nope"], workspace, /unknown template/);
+  fails(["new", "x", "--framework-path", "missing"], workspace, /does not point to a KokoW checkout/);
+  fails(["new", "minimal-local"], workspace, /already exists/);
+  fails(["test"], workspace, /kokow new <name>/);
+  const project = join(workspace, "minimal-local");
+  run(["generate", "route", "users"], project);
+  fails(["generate", "route", "users"], project, /already exists/);
+  fails(["generate", "route", "user-list"], project, /letters, digits and _/);
+  console.log("CLI mistakes are explained PASS");
 }
 
 async function devSmoke(project: string) {
@@ -145,6 +166,7 @@ try {
     if (template === "api") await devSmoke(project);
     console.log(`CLI project smoke: ${name} PASS`);
   }
+  mistakes();
 } finally {
   rmSync(workspace, { recursive: true, force: true });
 }
