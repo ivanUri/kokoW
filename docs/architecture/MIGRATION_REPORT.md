@@ -400,3 +400,8 @@ showed no change (about 5.5k requests/s before and after). Throughput with a
 new connection per request could not be measured: a Node control server showed
 the same loopback connect timeouts on this host, which also failed
 `koko-app/sdk-smoke.ts` on `main`. Linux and macOS were not run.
+
+## Windows socket deadlines - 2026-12-23
+
+Added `src/runtime/socket_windows.zig` inside the runtime module (ADR-0067). No
+module dependency or required path changed.

@@ -6,8 +6,6 @@ contracts and their evidence are recorded in `docs/PROGRESS.md`,
 
 ## P0 — verification and release gates
 
-- Resolve the two backend-dependent Windows deadline skips with a supported
-  Zig/Windows timed-I/O backend.
 - Validate the documented load budgets on representative target hardware.
 - Exit: native integration and failure-path gates are green, limits and budgets
   are documented, and no public-production claim is made without deployment

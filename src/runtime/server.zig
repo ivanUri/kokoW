@@ -936,6 +936,7 @@ const DrainFixture = struct {
     budget_ms: u64,
     request_timeout_ms: ?u64 = null,
     running: std.atomic.Value(usize) = .init(0),
+    connection_threads: usize = core_config.default_connection_threads,
 
     fn dispatch(raw: *anyopaque, _: std.mem.Allocator, _: http.Request, token: *const cancellation.Token, _: *const deadline.Deadline, io: ?std.Io) http.Response {
         const fixture: *DrainFixture = @ptrCast(@alignCast(raw));
@@ -962,6 +963,7 @@ const DrainFixture = struct {
             .queue_capacity = 2,
             .shutdown_timeout_ms = fixture.budget_ms,
             .request_timeout_ms = fixture.request_timeout_ms,
+            .connection_threads = fixture.connection_threads,
         }, fixture.controller) catch |err| {
             fixture.result = err;
         };
@@ -1105,6 +1107,28 @@ test "stalled connections do not take handler slots from other requests" {
     try writer.interface.flush();
     // The single handler slot must be free although eight peers are stalled.
     try fixture.entered.waitTimeout(io, connection.timeoutFromMilliseconds(2000));
+}
+
+test "silent peers that ignore the close are released at the read deadline" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 100, .request_timeout_ms = 200, .connection_threads = 1 };
+    fixture.release.store(true, .release);
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        controller.request();
+        thread.join();
+    }
+    // These peers never close, so only the server can free its single thread.
+    const silent = try fixture.connect();
+    defer silent.close(io);
+    const peer = try fixture.connect();
+    defer peer.close(io);
+    var write_buffer: [128]u8 = undefined;
+    var writer = peer.writer(io, &write_buffer);
+    try writer.interface.writeAll("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    try writer.interface.flush();
+    try fixture.entered.waitTimeout(io, connection.timeoutFromMilliseconds(3000));
 }
 
 test "handlers never run concurrently beyond max_workers" {

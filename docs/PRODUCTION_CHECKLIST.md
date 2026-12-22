@@ -7,8 +7,6 @@ implementation và evidence được xóa khỏi checklist; lịch sử xác min
 ## P0 — deployment và identity
 
 - [ ] Xác minh DNS, public TLS, UDP 443 và certificate renewal trên target thật.
-- [ ] Resolve hai case deadline đang skip trên Windows khi Zig có backend timed-I/O
-  được hỗ trợ; Linux và macOS native verification đã pass trong CI.
 - [ ] Bổ sung identity provider/login flow nếu product yêu cầu; không lưu
   plaintext password.
 - [ ] Diễn tập production backup/restore, secret rotation và rollback trên

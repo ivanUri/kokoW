@@ -1459,3 +1459,19 @@ lifecycle remain outside core. See ADR-0040.
 | `docs/architecture/MODULE_MATRIX.json` and `docs/FEATURE_MATRIX.json` parse | PASS |
 | `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
 | `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |
+
+### Windows socket deadline defect and fix - 2026-12-23
+
+Before the fix, expired or canceled reads stayed pending on Windows until the
+peer closed. Both socket deadline tests hung when their Windows skip was
+removed, and the demo server stopped answering after 200 half-open silent
+peers. Fixed in `src/runtime/socket_windows.zig` (ADR-0067).
+
+| Command / probe (Windows 10 x64, Zig 0.17.1) | Result |
+|---|---|
+| `zig build test --summary all`, Debug and ReleaseSafe | PASS: 183/183 tests (Debug), no Windows socket skips |
+| demo server, 200 and 1,000 half-open silent peers, then `/health` after 15 s | PASS: 200 response (was: no response) |
+| `node scripts/smoke.ts`, `node scripts/websocket-smoke.ts`, `websocket-check` | PASS |
+| `node scripts/architecture.ts`, `zig build fmt` | PASS |
+| `zig build` for `x86_64-linux-gnu` and `aarch64-macos` | PASS: cross-build only, not executed |
+| `node scripts/shutdown-smoke.ts` | SKIP on Windows (POSIX signals) |

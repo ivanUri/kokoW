@@ -1,5 +1,9 @@
 # ADR 0027: Bounded socket deadlines on Zig 0.17.1 Windows
 
+## Status
+Superseded by [ADR-0067](0067-windows-overlapped-socket-io.md): the guard did
+not interrupt a pending receive.
+
 ## Context
 The Windows threaded I/O backend returns ConcurrencyUnavailable when TCP
 read/write operations are submitted to a timed batch. A configured deadline

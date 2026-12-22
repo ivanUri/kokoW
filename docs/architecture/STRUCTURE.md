@@ -300,8 +300,9 @@ The optional WebSocket adapter can enable the existing codec heartbeat when
 the transport owner polls the session. The blocking serve loop has no timer
 wakeup. See [ADR 0044](adr/0044-websocket-poll-driven-heartbeat.md).
 
-Finite socket timeouts remain runtime-owned. The Windows deadline guard is
-joined before the operation releases its socket; see [ADR 0027](adr/0027-windows-socket-deadlines.md).
+Finite socket timeouts remain runtime-owned. On Windows the runtime issues socket
+reads and writes itself so it can bound and cancel them; see
+[ADR 0067](adr/0067-windows-overlapped-socket-io.md).
 Request head and body share one absolute read deadline, and socket timeouts are
 finite by default; see [ADR 0065](adr/0065-absolute-request-read-deadline.md).
 Connection threads are bounded separately from handler slots; see
