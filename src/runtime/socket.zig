@@ -45,9 +45,23 @@ pub const Socket = struct {
     write_active: std.atomic.Value(bool) = .init(false),
     canceled: std.atomic.Value(bool) = .init(false),
     timed_out: std.atomic.Value(bool) = .init(false),
+    /// Absolute bound shared by several reads. Owned by the reading thread.
+    read_deadline: std.Io.Timeout = .none,
 
     pub fn init(io: std.Io, stream: std.Io.net.Stream, options: Options) Socket {
         return .{ .io = io, .stream = stream, .options = options };
+    }
+
+    /// Turns the configured read timeout into one absolute deadline shared by
+    /// every read until `disarmReadDeadline`, so a peer cannot extend it by
+    /// sending a few bytes at a time. Call only from the reading thread.
+    pub fn armReadDeadline(self: *Socket) void {
+        self.read_deadline = self.options.read_timeout.toDeadline(self.io);
+    }
+
+    /// Restores the per-operation read timeout.
+    pub fn disarmReadDeadline(self: *Socket) void {
+        self.read_deadline = .none;
     }
 
     /// Performs one low-level read. One read may be active at a time; one read
@@ -62,7 +76,8 @@ pub const Socket = struct {
         defer self.endOperation(.read);
         if (self.timed_out.load(.acquire)) return error.Timeout;
 
-        const timeout = prepareTimeout(self.io, self.options.read_timeout) catch |err|
+        const configured = if (self.read_deadline != .none) self.read_deadline else self.options.read_timeout;
+        const timeout = prepareTimeout(self.io, configured) catch |err|
             return self.normalizeReadError(err);
         const result = self.operateUntil(.{ .net_read = .{
             .socket_handle = self.stream.socket.handle,

@@ -48,6 +48,15 @@ pub const Connection = struct {
         return self.owner.writer(&self.write_storage);
     }
 
+    /// Bounds all following reads by one deadline; see `Socket`.
+    pub fn armReadDeadline(self: *Connection) void {
+        self.owner.armReadDeadline();
+    }
+
+    pub fn disarmReadDeadline(self: *Connection) void {
+        self.owner.disarmReadDeadline();
+    }
+
     pub fn cancel(self: *Connection) void {
         self.owner.cancel();
     }

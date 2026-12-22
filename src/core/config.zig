@@ -1,6 +1,9 @@
 //! Configuration owned by the application builder.
 const std = @import("std");
 
+/// Default bound for socket I/O so a silent peer cannot hold a worker forever.
+pub const default_io_timeout_ms: u64 = 10_000;
+
 pub const Config = struct {
     max_routes: usize = 512,
     max_middleware: usize = 32,
@@ -12,8 +15,8 @@ pub const Config = struct {
     max_connections: ?usize = null,
     max_workers: usize = 4,
     queue_capacity: usize = 64,
-    read_timeout_ms: ?u64 = null,
-    write_timeout_ms: ?u64 = null,
+    read_timeout_ms: ?u64 = default_io_timeout_ms,
+    write_timeout_ms: ?u64 = default_io_timeout_ms,
     shutdown_timeout_ms: ?u64 = null,
 
     pub fn validate(self: Config) !void {

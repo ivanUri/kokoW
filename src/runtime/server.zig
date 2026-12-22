@@ -139,8 +139,10 @@ pub const Options = struct {
     max_body_bytes: usize = 1024 * 1024,
     max_headers: usize = max_headers,
     max_response_headers: usize = max_response_headers,
-    request_timeout_ms: ?u64 = null,
-    write_timeout_ms: ?u64 = null,
+    /// Absolute budget for receiving one request (head and body), counted
+    /// from when a worker starts waiting for it. `null` removes the bound.
+    request_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
+    write_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
     shutdown_timeout_ms: ?u64 = null,
     max_workers: usize = 4,
     queue_capacity: usize = 64,
@@ -307,7 +309,7 @@ pub fn handleOneWithIo(
     try options.validate();
     var http_server = std.http.Server.init(input, output);
     var loop = try http1.RequestLoop.init(1);
-    _ = try handleRequest(io, dispatcher, allocator, &http_server, options, true, &loop, null, null);
+    _ = try handleRequest(io, dispatcher, allocator, &http_server, options, true, &loop, null, null, null);
 }
 
 /// Serves a bounded request sequence on one already-owned connection. The
@@ -340,7 +342,7 @@ fn handleControlledConnection(
     while (true) {
         const force_close = options.max_requests_per_connection != null and
             loop.served + 1 >= options.max_requests_per_connection.?;
-        const keep_alive = try handleRequest(io, dispatcher, allocator, &http_server, options, force_close, &loop, control, token);
+        const keep_alive = try handleRequest(io, dispatcher, allocator, &http_server, options, force_close, &loop, control, token, null);
         if (!keep_alive or (control != null and control.?.draining.load(.acquire))) break;
     }
 }
@@ -355,12 +357,16 @@ fn handleRequest(
     loop: *http1.RequestLoop,
     control: ?*DrainControl,
     connection_token: ?*const cancellation.Token,
+    owned: ?*connection.Connection,
 ) !bool {
     var scope = transport.RequestScope.init(allocator, io, options.request_timeout_ms, options.write_timeout_ms);
     defer scope.close();
     const token = connection_token orelse &scope.cancellation;
     try token.check();
     try scope.begin();
+    // Caller-owned readers have no socket here; their owner bounds them.
+    if (owned) |conn| conn.armReadDeadline();
+    defer if (owned) |conn| conn.disarmReadDeadline();
     var req = try http_server.receiveHead();
     try loop.accept();
 
@@ -447,6 +453,8 @@ fn handleRequest(
         if (total > options.max_body_bytes) return writeErrorAndClose(&req, .payload_too_large, "Request body too large", options);
         request.body = body[0..total];
     }
+    // The request is complete; an upgraded session must not inherit it.
+    if (owned) |conn| conn.disarmReadDeadline();
 
     try token.check();
     try scope.dispatch();
@@ -612,7 +620,7 @@ fn runConnection(raw: *anyopaque) void {
     const task: *ConnectionTask = @ptrCast(@alignCast(raw));
     const force_close = task.options.max_requests_per_connection != null and
         task.loop.served + 1 >= task.options.max_requests_per_connection.?;
-    const keep_alive = handleRequest(task.io, task.dispatcher, task.allocator, &task.http_server, task.options, force_close, &task.loop, task.control, &task.token) catch |err| {
+    const keep_alive = handleRequest(task.io, task.dispatcher, task.allocator, &task.http_server, task.options, force_close, &task.loop, task.control, &task.token, &task.owned) catch |err| {
         if (err == error.Timeout or (if (task.reader.last_error) |e| e == error.Timeout else false) or (if (task.writer.last_error) |e| e == error.Timeout else false)) {
             if (task.options.observability) |hooks| {
                 if (hooks.metrics) |metrics| metrics.recordTimeout();
@@ -904,6 +912,7 @@ const DrainFixture = struct {
     done: std.Io.Event = .unset,
     result: ?anyerror = null,
     budget_ms: u64,
+    request_timeout_ms: ?u64 = null,
 
     fn dispatch(raw: *anyopaque, _: std.mem.Allocator, _: http.Request, token: *const cancellation.Token, _: *const deadline.Deadline, io: ?std.Io) http.Response {
         const fixture: *DrainFixture = @ptrCast(@alignCast(raw));
@@ -927,6 +936,7 @@ const DrainFixture = struct {
             .max_workers = 1,
             .queue_capacity = 2,
             .shutdown_timeout_ms = fixture.budget_ms,
+            .request_timeout_ms = fixture.request_timeout_ms,
         }, fixture.controller) catch |err| {
             fixture.result = err;
         };
@@ -996,4 +1006,45 @@ test "drain deadline cancels cooperative handler and disposes queued connection"
     try fixture.done.waitTimeout(io, connection.timeoutFromMilliseconds(3000));
     try std.testing.expect(fixture.result == null);
     try std.testing.expect(fixture.canceled.load(.acquire));
+}
+
+test "request read deadline is absolute and releases the worker from a trickling peer" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 2000, .request_timeout_ms = 300 };
+    fixture.release.store(true, .release);
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        controller.request();
+        thread.join();
+    }
+    const slow = try fixture.connect();
+    defer slow.close(io);
+    var write_buffer: [64]u8 = undefined;
+    var writer = slow.writer(io, &write_buffer);
+    try writer.interface.writeAll("GET / HTTP/1.1\r\nHost: localhost\r\nX-Slow: ");
+    try writer.interface.flush();
+    // Each byte arrives well inside the timeout; only an absolute deadline can
+    // end this request before the loop does.
+    var server_closed = false;
+    for (0..30) |_| {
+        try std.Io.sleep(io, .fromMilliseconds(100), .awake);
+        writer.interface.writeAll("a") catch {
+            server_closed = true;
+            break;
+        };
+        writer.interface.flush() catch {
+            server_closed = true;
+            break;
+        };
+    }
+    try std.testing.expect(server_closed);
+}
+
+test "socket I/O is bounded by default" {
+    try std.testing.expect((Options{}).request_timeout_ms != null);
+    try std.testing.expect((Options{}).write_timeout_ms != null);
+    const configured = Options.fromConfig(.{});
+    try std.testing.expect(configured.request_timeout_ms != null);
+    try std.testing.expect(configured.write_timeout_ms != null);
 }

@@ -373,3 +373,15 @@ instead of falling back to the innermost loop type. The compile-time search
 uses `std.mem.indexOfPos`, and the regression suite covers three nested loops,
 typed components/partials, unknown nested fields and stream release on HEAD or
 writer failure. See ADR-0058.
+
+## Request read deadline - 2026-12-22
+
+Request head and body reads now share one absolute deadline, and socket I/O
+timeouts default to 10 seconds (ADR-0065). No module dependency or required
+path changed, so `MODULE_MATRIX.json` is unchanged. Idle connections still
+occupy a worker until the deadline.
+
+Verified on Windows 10 with Zig 0.17.1: `zig build test` in Debug and
+ReleaseSafe, `zig build fmt`, `node scripts/architecture.ts`, the smoke,
+shutdown, CLI and WebSocket smoke scripts, `idl-check`, `websocket-check`,
+`perf-test` and `perf-quick`. Linux and macOS were not run.
