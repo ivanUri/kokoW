@@ -22,25 +22,12 @@ pub const ListOptions = struct {
             .sort = std.meta.stringToEnum(Sort, input.sort orelse "id_asc") orelse return error.InvalidField,
         };
         if (input.filter) |raw| {
-            if (raw.len > options.filter_buffer.len * 3) return error.InvalidField;
-            // URLSearchParams encoding is decoded after the query was split.
-            var index: usize = 0;
-            while (index < raw.len) : (index += 1) {
-                if (options.filter_len == options.filter_buffer.len) return error.InvalidField;
-                const byte = switch (raw[index]) {
-                    '+' => ' ',
-                    '%' => blk: {
-                        if (index + 2 >= raw.len) return error.InvalidField;
-                        const high = std.fmt.charToDigit(raw[index + 1], 16) catch return error.InvalidField;
-                        const low = std.fmt.charToDigit(raw[index + 2], 16) catch return error.InvalidField;
-                        index += 2;
-                        break :blk high * 16 + low;
-                    },
-                    else => raw[index],
-                };
-                options.filter_buffer[options.filter_len] = byte;
-                options.filter_len += 1;
-            }
+            // KokoW routing has already decoded this value exactly once.
+            // Copy the decoded bytes for the ListOptions lifetime; decoding
+            // here would turn literal '%' and '+' into a second transformation.
+            if (raw.len > options.filter_buffer.len) return error.InvalidField;
+            @memcpy(options.filter_buffer[0..raw.len], raw);
+            options.filter_len = raw.len;
             if (options.filter_len != 0) try validateName(options.filter());
         }
         return options;
@@ -70,4 +57,18 @@ pub fn idFromPath(raw: []const u8) !i64 {
 pub fn validateName(name: []const u8) !void {
     if (name.len == 0 or name.len > 200 or std.mem.indexOfScalar(u8, name, 0) != null or !std.unicode.utf8ValidateSlice(name))
         return error.InvalidName;
+}
+
+test "list options consume already-decoded query values exactly once" {
+    const options = try ListOptions.parse(.{
+        .limit = "1",
+        .offset = "2",
+        .filter = "Koko + café 100%",
+        .sort = "name_desc",
+    });
+    try std.testing.expectEqual(@as(u32, 1), options.limit);
+    try std.testing.expectEqual(@as(u32, 2), options.offset);
+    try std.testing.expectEqual(ListOptions.Sort.name_desc, options.sort);
+    try std.testing.expectEqualStrings("Koko + café 100%", options.filter());
+    try std.testing.expectError(error.InvalidName, ListOptions.parse(.{ .limit = null, .offset = null, .filter = "bad\x00", .sort = null }));
 }

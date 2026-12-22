@@ -78,31 +78,31 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Runtime server and connection ownership live below src/runtime", "Dispatch uses an explicit interface and does not import application modules"],
-      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/health.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md", "docs/architecture/adr/0010-operational-core-instrumentation.md", "src/runtime/signals.zig", "scripts/shutdown-smoke.ts", "scripts/websocket-smoke.ts", "docs/architecture/adr/0024-drain-upgrade-and-file-streaming.md", "docs/architecture/adr/0027-windows-socket-deadlines.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md"],
+      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/health.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md", "docs/architecture/adr/0010-operational-core-instrumentation.md", "src/runtime/signals.zig", "scripts/shutdown-smoke.ts", "scripts/websocket-smoke.ts", "docs/architecture/adr/0024-drain-upgrade-and-file-streaming.md", "docs/architecture/adr/0027-windows-socket-deadlines.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0059-cancellation-shutdown-ownership.md"],
       "blockers": ["Uncooperative handler hard kill belongs to supervisor; native TLS and heartbeat scheduling remain separate"]
     },
     {
       "module_id": "http",
       "path": "src/http",
       "responsibility": "HTTP request, response, headers, body and protocol validation primitives",
-      "public_api": ["Request", "Response", "Headers", "BodyStream", "multipart.parse", "websocket.Upgrade", "FileBody"],
+      "public_api": ["Request", "Response", "Headers", "BodyStream", "multipart.parse", "form.parse", "Form", "FormField", "FormFieldRange", "FormLimits", "websocket.Upgrade", "FileBody"],
       "allowed_dependencies": ["core", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["HTTP primitives are independent of application and transport", "Request/response contracts have bounded parsing and deterministic tests"],
-      "actual_evidence": ["src/http/headers.zig", "src/http/http1/root.zig", "src/http/request.zig", "src/http/response.zig", "src/http/root.zig", "src/http/multipart.zig", "src/http/form.zig", "tests/integration/http_server.zig", "src/http/websocket.zig", "src/http/response.zig", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0054-bounded-urlencoded-forms.md"],
+      "actual_evidence": ["src/http/headers.zig", "src/http/http1/root.zig", "src/http/request.zig", "src/http/response.zig", "src/http/root.zig", "src/http/multipart.zig", "src/http/form.zig", "tests/integration/http_server.zig", "src/http/websocket.zig", "src/http/response.zig", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0054-bounded-urlencoded-forms.md", "docs/architecture/adr/0057-query-decoding-and-inline-storage-ownership.md"],
       "blockers": []
     },
     {
       "module_id": "routing",
       "path": "src/routing",
       "responsibility": "route registration, matching, path parameters, bounded normalization and query decoding",
-      "public_api": ["Router", "Route", "Matcher", "Params", "QueryParams", "RouteIndex"],
+      "public_api": ["Router", "Route", "Matcher", "Params", "QueryParams", "QueryRange", "RouteIndex"],
       "allowed_dependencies": ["core", "http", "middleware"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Routing has no socket/listener dependency", "Matcher and params are independently testable"],
-      "actual_evidence": ["src/routing/routing.zig", "src/routing/router.zig", "src/routing/matcher.zig", "src/routing/params.zig", "src/routing/path.zig", "src/routing/index.zig", "src/http/cors.zig", "src/middleware/context.zig", "src/core/application.zig", "src/core/builder.zig", "tests/integration/http_server.zig", "tests/unit/contracts.zig", "docs/architecture/adr/0011-route-completeness-and-cors.md", "docs/architecture/adr/0012-safe-path-normalization-and-compiled-route-index.md", "docs/architecture/adr/0050-bounded-query-decoding.md"],
+      "actual_evidence": ["src/routing/routing.zig", "src/routing/router.zig", "src/routing/matcher.zig", "src/routing/params.zig", "src/routing/path.zig", "src/routing/index.zig", "src/http/cors.zig", "src/middleware/context.zig", "src/core/application.zig", "src/core/builder.zig", "tests/integration/http_server.zig", "tests/unit/contracts.zig", "docs/architecture/adr/0011-route-completeness-and-cors.md", "docs/architecture/adr/0012-safe-path-normalization-and-compiled-route-index.md", "docs/architecture/adr/0050-bounded-query-decoding.md", "docs/architecture/adr/0057-query-decoding-and-inline-storage-ownership.md"],
       "blockers": ["Dynamic route registration and product-specific CORS policy remain application-owned"]
     },
     {
@@ -162,7 +162,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Frontend integration is optional and does not enter the native runtime by default"],
-      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0053-static-page-fail-closed.md", "docs/architecture/adr/0056-static-page-media-types.md", "tests/integration/http_server.zig", "tests/compile_fail/run.js", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
+      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0053-static-page-fail-closed.md", "docs/architecture/adr/0056-static-page-media-types.md", "docs/architecture/adr/0058-template-root-scope-and-search-cost.md", "tests/integration/http_server.zig", "tests/compile_fail/run.js", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
       "blockers": []
     },
     {

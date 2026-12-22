@@ -133,7 +133,9 @@ fn stripVariable(comptime bindings: []const Binding, expression: []const u8) str
             return .{ .T = bindings[i].T, .path = if (dot == expr.len) "" else expr[dot + 1 ..], .depth = bindings[i].depth };
         }
     }
-    return .{ .T = bindings[bindings.len - 1].T, .path = expr, .depth = bindings[bindings.len - 1].depth };
+    // Unqualified names not shadowed by a loop binding belong to the root
+    // model, even while rendering a deeply nested loop.
+    return .{ .T = bindings[0].T, .path = expr, .depth = 0 };
 }
 
 fn optionalChild(comptime T: type) type {
@@ -337,11 +339,7 @@ fn makeEachFn(comptime T: type, comptime path: []const u8, comptime depth: usize
 
 fn findFrom(source: []const u8, start: usize, needle: []const u8) ?usize {
     if (needle.len == 0 or start > source.len or needle.len > source.len - start) return null;
-    var index = start;
-    while (index <= source.len - needle.len) : (index += 1) {
-        if (std.mem.eql(u8, source[index .. index + needle.len], needle)) return index;
-    }
-    return null;
+    return std.mem.indexOfPos(u8, source, start, needle);
 }
 
 const HtmlInterpolationContext = enum { text, quoted_attribute, url_attribute, unquoted_attribute, tag_name, attribute_name, dangerous };
@@ -893,6 +891,42 @@ test "nested loops keep lexical outer scopes and allow shadowing" {
     const body = try Page.renderAlloc(std.testing.allocator, &model);
     defer std.testing.allocator.free(body);
     try std.testing.expectEqualStrings("one:one/a;one/b;two:two/c;", body);
+}
+
+test "deep nested loops resolve root, outer and shadowed bindings" {
+    const Tag = struct { label: []const u8 };
+    const Item = struct { label: []const u8, tags: []const Tag };
+    const Group = struct { label: []const u8, items: []const Item };
+    const Model = struct { root_label: []const u8, groups: []const Group, note: ?struct { value: []const u8 } };
+    const Page = Template(
+        "{{ root_label }}|{% if note %}{{ note.value }}{% else %}none{% endif %}|{% for group in groups %}{% for item in group.items %}{% for label in item.tags %}{{ root_label }}/{{ label.label }}/{{ item.label }}/{{ group.label }}/{{ label.label }};{% endfor %}{% endfor %}{% endfor %}",
+        Model,
+    );
+    const first_tags = [_]Tag{ .{ .label = "tag-a" }, .{ .label = "tag-b" } };
+    const second_tags = [_]Tag{.{ .label = "tag-c" }};
+    const first_items = [_]Item{.{ .label = "item-a", .tags = &first_tags }};
+    const second_items = [_]Item{.{ .label = "item-b", .tags = &second_tags }};
+    const groups = [_]Group{
+        .{ .label = "group-a", .items = &first_items },
+        .{ .label = "group-b", .items = &second_items },
+    };
+    const model = Model{ .root_label = "root", .groups = &groups, .note = .{ .value = "present" } };
+    const body = try Page.renderAlloc(std.testing.allocator, &model);
+    defer std.testing.allocator.free(body);
+    try std.testing.expectEqualStrings("root|present|root/tag-a/item-a/group-a/tag-a;root/tag-b/item-a/group-a/tag-b;root/tag-c/item-b/group-b/tag-c;", body);
+}
+
+test "components and partials retain typed props while layouts own the slot" {
+    const Props = struct { title: []const u8 };
+    const Card = Component("<article>{{ title }}</article>", Props);
+    const Note = Partial("<aside>{{ title }}</aside>", Props);
+    const props = Props{ .title = "typed" };
+    const card = try Card.renderAlloc(std.testing.allocator, &props);
+    defer std.testing.allocator.free(card);
+    const note = try Note.renderAlloc(std.testing.allocator, &props);
+    defer std.testing.allocator.free(note);
+    try std.testing.expectEqualStrings("<article>typed</article>", card);
+    try std.testing.expectEqualStrings("<aside>typed</aside>", note);
 }
 
 test "HTML scanner handles case-insensitive and single-quoted URL attributes" {

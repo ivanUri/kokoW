@@ -976,6 +976,71 @@ updated with ADR-0036.
 | `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
 | `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |
 
+## Audit final verification checkpoint - 2026-12-22
+
+The framework audit changes are verified locally on Windows x64 with Zig
+0.17.1. The latest remote KokoW CI run identified the original double-decode
+failure in `koko-app/sdk-smoke.ts`; that code path is fixed in this batch. The
+local PostgreSQL SDK smoke could not be repeated to completion because the
+developer PostgreSQL service timed out while creating a disposable database;
+the native framework and Koko-app build/test gates remain independent and pass.
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build test --summary all` | PASS: 169/171, 2 explicit Windows skips |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 169/171, 2 explicit Windows skips |
+| `zig build`, taxonomy, IDL/WebSocket checks | PASS: 18/18 taxonomy; 2/2 IDL; WebSocket 5/5 steps |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `node tests/compile_fail/run.js` | PASS: 8 fixtures |
+| `zig build cli; node scripts/cli-smoke.ts --local-only` | PASS: minimal/api/fullstack and dev recovery |
+| `node scripts/smoke.ts` / `node scripts/websocket-smoke.ts` | PASS: HTTP 7/7; WebSocket rejection/upgrade cases pass |
+| `node scripts/shutdown-smoke.ts` | SKIP: POSIX supervisor signal smoke is not applicable on Windows |
+| `koko-app: zig build test; zig build -Doptimize=ReleaseSafe` | PASS: 11/11 and ReleaseSafe build |
+| `node benchmarks/facade.ts` | BLOCKED locally by Windows loopback TCP `TIME_WAIT`/port exhaustion after repeated smoke runs; CI quality baseline passed |
+| `zig build taxonomy-test --fuzz=10000` | BLOCKED by Zig 0.17.1: fuzz is not implemented on Windows |
+
+## Runtime cancellation wakeup batch - 2026-12-22
+
+`Socket.cancel` now shuts down both directions of the owned connection. This
+is required for Zig 0.17.1's Windows threaded backend to wake a pending receive
+before the worker is joined; the cancellation test previously timed out in the
+full suite. The public HTTP form range alias was also added to keep the
+copy-safe metadata contract explicit at the root facade. See ADR-0059.
+
+### Query decoding and inline ownership audit - 2026-12-22
+
+The Koko application no longer decodes list filters after the routing boundary
+has already decoded query components. Query and form records now use ranges
+into their own inline storage, so value copies remain valid; parser reuse
+clears state on both success and failure. Regression coverage includes literal
+plus, spaces, Unicode, percent, encoded delimiters, repeated keys, empty
+values, malformed escapes, byte/field limits, filter/sort/pagination and the
+KokoB-backed generated SDK smoke.
+
+| Command | Result |
+|---|---|
+| `zig test src/routing/path.zig` | PASS: 5/5 |
+| `zig test src/http/form.zig` | PASS: 7/7 |
+| `zig build test --summary all` | PASS: 166/168, with 2 explicit Windows pipe-disconnect skips |
+| `koko-app: zig build generate; zig build test --summary all` | PASS: 13/13 |
+| `koko-app: zig build -Doptimize=ReleaseSafe` | PASS |
+| `node koko-app/sdk-smoke.ts` | PASS: generated SDK CRUD, Unicode/filter pagination, auth, restart and KokoB audit inspection |
+
+### Template scope and stream lifecycle regression batch - 2026-12-22
+
+Nested templates now resolve unshadowed root model fields from lexical depth
+zero, while nearest loop bindings continue to shadow them. The scanner search
+uses `std.mem.indexOfPos`; compile-fail diagnostics and stream ownership tests
+cover the corrected boundary.
+
+| Command | Result |
+|---|---|
+| `zig build test --summary all` | PASS: 169/171, with 2 explicit Windows pipe-disconnect skips |
+| `node tests/compile_fail/run.js` | PASS: 8 compile-fail fixtures |
+| `zig test tests/integration/http_server.zig` via root build | PASS: 17/17 integration tests |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
 ### Koko-app KokoB primary-storage batch - 2026-12-20
 
 `koko-app` now uses one KokoB lifecycle for KokoWatch observations, health

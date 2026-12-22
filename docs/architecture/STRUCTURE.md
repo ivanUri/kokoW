@@ -121,8 +121,9 @@ particular:
 
 - HTTP primitives are independent of application modules.
 - Routing may consume HTTP request metadata but never a socket or listener.
-- Routing owns only bounded query syntax and decoding; application-specific
-  query objects and repeated-key policy remain above the framework boundary.
+- Routing owns only bounded query syntax and the single URL decode; application
+  DTOs consume decoded values and repeated-key policy remains above the
+  framework boundary. Query/form metadata uses copy-safe inline ranges.
 - Middleware depends on request/response contracts, never on transport.
 - `Context` request/response helpers delegate to canonical HTTP constructors,
   bounded form parsers and request-scoped allocation; they do not create a
@@ -273,6 +274,9 @@ wakeup. See [ADR 0044](adr/0044-websocket-poll-driven-heartbeat.md).
 
 Finite socket timeouts remain runtime-owned. The Windows deadline guard is
 joined before the operation releases its socket; see [ADR 0027](adr/0027-windows-socket-deadlines.md).
+Cancellation is terminal and shuts down both socket directions before the
+runtime releases the handle, so blocked Windows reads can join safely; see
+[ADR 0059](adr/0059-cancellation-shutdown-ownership.md).
 
 The optional OpenAPI explorer lives in `src/web/api_docs.zig`; applications
 provide and mount the assets. See [ADR 0028](adr/0028-optional-openapi-explorer.md).
@@ -284,7 +288,9 @@ explicit types; `StaticPage` fails at compile time if template syntax is
 present and supports explicit media types without taking conditional-request
 policy, while streaming state is released by Runtime after serialization. The
 engine is an optional presentation adapter and does not own HTTP dispatch.
-See ADR-0048, ADR-0049, ADR-0053 and ADR-0056.
+Root model paths remain available through nested lexical scopes and compile-time
+search is bounded by the standard library primitive. See ADR-0048, ADR-0049,
+ADR-0053, ADR-0056 and ADR-0058.
 
 The PostgreSQL example owns its identity provisioning and record ownership
 policy; see [ADR 0029](adr/0029-postgres-crud-owner-boundary.md).

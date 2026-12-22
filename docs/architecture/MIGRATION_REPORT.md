@@ -310,6 +310,11 @@ boundaries explicit. Runtime now releases optional stream state exactly once
 after serialization. No HTTP parser, router, socket or application dispatch
 implementation moved into the web subsystem. See ADR-0048.
 
+The runtime cancellation path treats cancellation as terminal connection
+shutdown and wakes both read/write directions before close. This fixes the
+Windows threaded-backend case where receive-only shutdown left a blocked read
+unjoined. See ADR-0059.
+
 ## Template context and stream ownership hardening - 2026-12-22
 
 The rendering engine now uses lexical scope depth for nested loops and a
@@ -335,3 +340,20 @@ ETag and revalidation headers. See ADR-0053.
 `StaticPage.responseWithContentType` now lets immutable XML/text resources use
 the same compiled body, ETag and cache policy while leaving conditional-request
 matching to the HTTP/static-resource adapter. See ADR-0056.
+
+## Query decoding and inline storage ownership - 2026-12-22
+
+The application list filter no longer performs a second URL decode after
+`Context.query`; literal plus, percent, Unicode, spaces and encoded delimiters
+now survive the framework boundary unchanged. `QueryParams` and `Form` store
+offset/length ranges instead of self-referencing slices, reset before parsing
+and clear on failure. Copy/reuse regressions cover the ownership contract.
+See ADR-0057.
+
+## Template root scope and lifecycle regression batch - 2026-12-22
+
+Nested template resolution now keeps unshadowed root-model fields at depth zero
+instead of falling back to the innermost loop type. The compile-time search
+uses `std.mem.indexOfPos`, and the regression suite covers three nested loops,
+typed components/partials, unknown nested fields and stream release on HEAD or
+writer failure. See ADR-0058.

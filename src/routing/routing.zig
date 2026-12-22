@@ -22,4 +22,5 @@ pub const ambiguityScore = router.ambiguityScore;
 pub const decodePath = path.decodePath;
 pub const parseQuery = path.parseQuery;
 pub const QueryParams = path.QueryParams;
+pub const QueryRange = path.QueryRange;
 pub const RouteIndex = index.Index;

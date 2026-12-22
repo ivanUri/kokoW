@@ -170,17 +170,12 @@ pub const Socket = struct {
         if (!self.beginControl()) return;
         defer self.endControl();
         if (self.canceled.swap(true, .acq_rel)) return;
-        const read_active = self.read_active.load(.acquire);
-        const write_active = self.write_active.load(.acquire);
-        const how: std.Io.net.ShutdownHow = if (read_active and write_active)
-            .both
-        else if (read_active)
-            .recv
-        else if (write_active)
-            .send
-        else
-            .both;
-        self.stream.shutdown(self.io, how) catch {};
+        // Cancellation terminates the connection, rather than merely
+        // canceling one direction. In particular, Windows' threaded socket
+        // backend does not reliably complete a pending receive after a
+        // receive-only shutdown; both directions are required to wake the
+        // blocked operation and preserve the join-before-close contract.
+        self.stream.shutdown(self.io, .both) catch {};
     }
 
     /// Shuts down, waits for all users, and closes the owned handle exactly

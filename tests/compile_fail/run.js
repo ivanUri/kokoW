@@ -6,10 +6,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const zig = process.env.ZIG ?? "zig";
 const cases = [
   ["unsafe_script.zig", "interpolation is forbidden in this HTML context"],
+  ["unsafe_event.zig", "interpolation is forbidden in this HTML context"],
+  ["unsafe_style.zig", "interpolation is forbidden in this HTML context"],
   ["url_composed.zig", "SafeUrl must occupy the complete URL attribute value"],
   ["unsupported_filter.zig", "template filters are not supported"],
   ["unquoted_attribute.zig", "interpolation is forbidden in this HTML context"],
   ["static_dynamic.zig", "StaticPage requires fully static HTML; interpolation is not allowed"],
+  ["unknown_nested_field.zig", "template field does not exist"],
 ];
 
 for (const [fixture, expected] of cases) {

@@ -177,6 +177,58 @@ test "streaming response uses HTTP/1 chunked framing" {
     try std.testing.expect(std.mem.find(u8, output.written(), "hello") != null);
 }
 
+const OwnedStreamState = struct {
+    writes: usize = 0,
+    releases: usize = 0,
+
+    fn write(context: *anyopaque, writer: *std.Io.Writer) !void {
+        const state: *OwnedStreamState = @ptrCast(@alignCast(context));
+        state.writes += 1;
+        try writer.writeAll("owned");
+    }
+
+    fn release(context: *anyopaque) void {
+        const state: *OwnedStreamState = @ptrCast(@alignCast(context));
+        state.releases += 1;
+    }
+};
+
+fn ownedStreaming(ctx: *w.Context) !w.Response {
+    const state = ctx.service(OwnedStreamState) orelse return error.MissingStreamState;
+    return w.Response.streaming("text/plain", .{
+        .context = @ptrCast(state),
+        .write = OwnedStreamState.write,
+        .deinit = OwnedStreamState.release,
+    });
+}
+
+test "streaming releases exactly once on HEAD and writer failure" {
+    var state = OwnedStreamState{};
+    var registry = w.services.Registry.init(std.testing.allocator);
+    defer registry.deinit();
+    try registry.provide(OwnedStreamState, &state);
+    const app = (try w.App.init(&.{.{ .method = .GET, .pattern = "/stream", .handler = ownedStreaming }}, &.{})).withServices(&registry);
+
+    var head_input = std.Io.Reader.fixed("HEAD /stream HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var head_output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer head_output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &head_input, &head_output.writer, .{});
+    try std.testing.expectEqual(@as(usize, 0), state.writes);
+    try std.testing.expectEqual(@as(usize, 1), state.releases);
+
+    state = .{};
+    var get_input = std.Io.Reader.fixed("GET /stream HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var small_output_buffer: [32]u8 = undefined;
+    var small_output = std.Io.Writer.fixed(&small_output_buffer);
+    if (w.server.handleOne(app, std.testing.allocator, &get_input, &small_output, .{})) |_| {
+        return error.ExpectedWriterFailure;
+    } else |_| {}
+    // The bounded writer may reject response headers before the body callback
+    // is entered; ownership still must be released exactly once.
+    try std.testing.expectEqual(@as(usize, 0), state.writes);
+    try std.testing.expectEqual(@as(usize, 1), state.releases);
+}
+
 test "rejected response closes keep-alive and metrics reflect wire status" {
     const app = try wireApp();
     var metrics = w.Metrics{};

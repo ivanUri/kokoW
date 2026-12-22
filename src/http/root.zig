@@ -25,6 +25,7 @@ pub const BodyStream = response.BodyStream;
 pub const CorsPolicy = cors.Policy;
 pub const Form = form.Form;
 pub const FormField = form.Field;
+pub const FormFieldRange = form.FieldRange;
 pub const FormLimits = form.Limits;
 pub const MultipartPart = multipart.Part;
 pub const MultipartLimits = multipart.Limits;

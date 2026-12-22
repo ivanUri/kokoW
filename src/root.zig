@@ -62,6 +62,7 @@ pub const Route = routing.Route;
 pub const Group = routing.Group;
 pub const group = routing.group;
 pub const QueryParams = routing.QueryParams;
+pub const QueryRange = routing.QueryRange;
 pub const RouteIndex = routing.RouteIndex;
 pub const Context = middleware.Context;
 pub const Next = middleware.Next;

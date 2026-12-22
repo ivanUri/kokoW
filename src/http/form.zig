@@ -7,9 +7,13 @@ const Request = @import("request.zig").Request;
 pub const max_fields = 32;
 pub const max_bytes = 4096;
 
+pub const FieldRange = struct { start: usize, len: usize };
+
+/// Field metadata stores offsets so copying a Form copies a self-contained
+/// value rather than slices into the old Form's inline storage.
 pub const Field = struct {
-    name: []const u8,
-    value: []const u8,
+    name: FieldRange,
+    value: FieldRange,
 };
 
 pub const Limits = struct {
@@ -23,9 +27,17 @@ pub const Form = struct {
     len: usize = 0,
     storage_len: usize = 0,
 
+    fn slice(self: *const Form, range: FieldRange) ?[]const u8 {
+        if (range.start > self.storage_len or range.len > self.storage_len - range.start) return null;
+        return self.storage[range.start .. range.start + range.len];
+    }
+
     pub fn get(self: *const Form, name: []const u8) ?[]const u8 {
         for (self.fields[0..self.len]) |field| {
-            if (std.mem.eql(u8, field.name, name)) return field.value;
+            const field_name = self.slice(field.name) orelse continue;
+            if (std.mem.eql(u8, field_name, name)) {
+                return self.slice(field.value);
+            }
         }
         return null;
     }
@@ -70,6 +82,12 @@ fn mediaType(value: []const u8) []const u8 {
 /// Parse a complete URL-encoded body. No result is valid after an error; the
 /// output value can be safely reused for a later request.
 pub fn parse(request: Request, result: *Form, limits: Limits) !void {
+    result.len = 0;
+    result.storage_len = 0;
+    errdefer {
+        result.len = 0;
+        result.storage_len = 0;
+    }
     if (limits.max_fields > result.fields.len or limits.max_bytes > result.storage.len)
         return error.InvalidLimit;
     if (request.body.len > limits.max_bytes) return error.ByteLimit;
@@ -83,28 +101,21 @@ pub fn parse(request: Request, result: *Form, limits: Limits) !void {
     if (!std.ascii.eqlIgnoreCase(mediaType(value), "application/x-www-form-urlencoded"))
         return error.InvalidMediaType;
 
-    result.len = 0;
-    result.storage_len = 0;
-    errdefer {
-        result.len = 0;
-        result.storage_len = 0;
-    }
     if (request.body.len == 0) return;
 
     var parts = std.mem.splitScalar(u8, request.body, '&');
     while (parts.next()) |part| {
         if (part.len == 0 or result.len == limits.max_fields) return error.FieldLimit;
         const equals = std.mem.findScalar(u8, part, '=') orelse part.len;
-        const name = try decodeComponent(part[0..equals], result, limits.max_bytes);
-        if (name.len == 0) return error.InvalidForm;
+        const name_start = result.storage_len;
+        _ = try decodeComponent(part[0..equals], result, limits.max_bytes);
+        const name_len = result.storage_len - name_start;
+        if (name_len == 0) return error.InvalidForm;
         const value_start = result.storage_len;
-        const field_value = if (equals == part.len)
-            ""
-        else
-            try decodeComponent(part[equals + 1 ..], result, limits.max_bytes);
+        if (equals != part.len) _ = try decodeComponent(part[equals + 1 ..], result, limits.max_bytes);
         result.fields[result.len] = .{
-            .name = name,
-            .value = if (equals == part.len) result.storage[value_start..value_start] else field_value,
+            .name = .{ .start = name_start, .len = name_len },
+            .value = .{ .start = value_start, .len = result.storage_len - value_start },
         };
         result.len += 1;
     }
@@ -128,4 +139,19 @@ test "urlencoded form rejects malformed, hostile and over-limit input" {
     try std.testing.expectError(error.ByteLimit, parse(try Request.init(.POST, "/", header_list, "abcdef"), &form, .{ .max_bytes = 3 }));
     try std.testing.expectError(error.InvalidMediaType, parse(try Request.init(.POST, "/", &.{.{ .name = "content-type", .value = "text/plain" }}, "a=b"), &form, .{}));
     try std.testing.expectError(error.DuplicateContentType, parse(try Request.init(.POST, "/", &.{ header_list[0], header_list[0] }, "a=b"), &form, .{}));
+}
+
+test "form clears failed results and remains valid after value copies" {
+    const header_list: []const @import("headers.zig").Header = &.{.{ .name = "content-type", .value = "application/x-www-form-urlencoded" }};
+    var form: Form = .{};
+    try parse(try Request.init(.POST, "/", header_list, "name=Alice"), &form, .{});
+    const copied = form;
+    try std.testing.expectEqualStrings("Alice", copied.get("name").?);
+    try std.testing.expectError(error.InvalidEscape, parse(try Request.init(.POST, "/", header_list, "bad=%"), &form, .{}));
+    try std.testing.expectEqual(@as(usize, 0), form.len);
+    try std.testing.expectEqualStrings("Alice", copied.get("name").?);
+    parse(try Request.init(.POST, "/", &.{}, "name=stale"), &form, .{}) catch |err| {
+        try std.testing.expectEqual(error.MissingContentType, err);
+    };
+    try std.testing.expectEqual(@as(usize, 0), form.len);
 }
