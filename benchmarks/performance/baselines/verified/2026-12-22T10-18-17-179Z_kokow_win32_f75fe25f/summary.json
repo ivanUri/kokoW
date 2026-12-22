@@ -1,0 +1,2256 @@
+{
+  "status": "PASS",
+  "observations": [
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 1,
+      "elapsedMs": 1000.2739,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 635,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 634.8261,
+      "latencyMs": {
+        "count": 635,
+        "min": 0.2037,
+        "median": 0.2467,
+        "mean": 1.5489,
+        "max": 221.8992,
+        "p50": 0.2467,
+        "p95": 0.3677,
+        "p99": 0.9352,
+        "standardDeviation": 16.1512
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 2,
+      "elapsedMs": 1000.1781,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 864,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 863.8461,
+      "latencyMs": {
+        "count": 864,
+        "min": 0.1965,
+        "median": 0.2187,
+        "mean": 1.1411,
+        "max": 198.4057,
+        "p50": 0.2187,
+        "p95": 0.3015,
+        "p99": 0.7473,
+        "standardDeviation": 13.3196
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 3,
+      "elapsedMs": 1000.1142,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 764,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 763.9128,
+      "latencyMs": {
+        "count": 764,
+        "min": 0.1914,
+        "median": 0.2035,
+        "mean": 1.2932,
+        "max": 227.4647,
+        "p50": 0.2035,
+        "p95": 0.2693,
+        "p99": 0.7417,
+        "standardDeviation": 14.8419
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 4,
+      "elapsedMs": 1005.8004,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 739,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 734.7382,
+      "latencyMs": {
+        "count": 739,
+        "min": 0.1856,
+        "median": 0.211,
+        "mean": 1.3441,
+        "max": 214.5434,
+        "p50": 0.211,
+        "p95": 0.294,
+        "p99": 0.8535,
+        "standardDeviation": 15.1929
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.plaintext",
+      "category": "http",
+      "repeat": 5,
+      "elapsedMs": 1002.241,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 883,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 881.0256,
+      "latencyMs": {
+        "count": 883,
+        "min": 0.1704,
+        "median": 0.1858,
+        "mean": 1.1238,
+        "max": 211.0184,
+        "p50": 0.1858,
+        "p95": 0.2285,
+        "p99": 0.7137,
+        "standardDeviation": 13.731
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 1,
+      "elapsedMs": 1000.1464,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 824,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 823.8794,
+      "latencyMs": {
+        "count": 824,
+        "min": 0.1589,
+        "median": 0.1867,
+        "mean": 1.2025,
+        "max": 214.7635,
+        "p50": 0.1867,
+        "p95": 0.2299,
+        "p99": 0.7086,
+        "standardDeviation": 14.4117
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 2,
+      "elapsedMs": 1000.1665,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 859,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 858.857,
+      "latencyMs": {
+        "count": 859,
+        "min": 0.1558,
+        "median": 0.1825,
+        "mean": 1.1529,
+        "max": 211.8126,
+        "p50": 0.1825,
+        "p95": 0.2341,
+        "p99": 0.6896,
+        "standardDeviation": 14.0333
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 3,
+      "elapsedMs": 1000.9304,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 930,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 929.1355,
+      "latencyMs": {
+        "count": 930,
+        "min": 0.1548,
+        "median": 0.1821,
+        "mean": 1.0669,
+        "max": 206.21,
+        "p50": 0.1821,
+        "p95": 0.2287,
+        "p99": 0.6816,
+        "standardDeviation": 13.2973
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 4,
+      "elapsedMs": 1000.1046,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 906,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 905.9052,
+      "latencyMs": {
+        "count": 906,
+        "min": 0.1519,
+        "median": 0.1836,
+        "mean": 1.0941,
+        "max": 209.4576,
+        "p50": 0.1836,
+        "p95": 0.2295,
+        "p99": 0.7154,
+        "standardDeviation": 13.518
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.json",
+      "category": "json",
+      "repeat": 5,
+      "elapsedMs": 1000.234,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 1023,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 1022.7607,
+      "latencyMs": {
+        "count": 1023,
+        "min": 0.1534,
+        "median": 0.179,
+        "mean": 0.9689,
+        "max": 205.275,
+        "p50": 0.179,
+        "p95": 0.213,
+        "p99": 0.6289,
+        "standardDeviation": 12.4856
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 1,
+      "elapsedMs": 1031.8039,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 879,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 851.9061,
+      "latencyMs": {
+        "count": 879,
+        "min": 0.1766,
+        "median": 0.1914,
+        "mean": 1.1633,
+        "max": 235.6145,
+        "p50": 0.1914,
+        "p95": 0.2555,
+        "p99": 0.6872,
+        "standardDeviation": 14.2226
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 2,
+      "elapsedMs": 1000.0788,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 946,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 945.9255,
+      "latencyMs": {
+        "count": 946,
+        "min": 0.1727,
+        "median": 0.1851,
+        "mean": 1.0468,
+        "max": 209.7104,
+        "p50": 0.1851,
+        "p95": 0.232,
+        "p99": 0.5853,
+        "standardDeviation": 13.064
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 3,
+      "elapsedMs": 1000.1511,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 932,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 931.8592,
+      "latencyMs": {
+        "count": 932,
+        "min": 0.1704,
+        "median": 0.1881,
+        "mean": 1.0626,
+        "max": 206.5953,
+        "p50": 0.1881,
+        "p95": 0.236,
+        "p99": 0.6406,
+        "standardDeviation": 13.1585
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 4,
+      "elapsedMs": 1000.2116,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 930,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 929.8033,
+      "latencyMs": {
+        "count": 930,
+        "min": 0.1634,
+        "median": 0.1804,
+        "mean": 1.0661,
+        "max": 211.3642,
+        "p50": 0.1804,
+        "p95": 0.2287,
+        "p99": 0.6563,
+        "standardDeviation": 13.3014
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "http.echo",
+      "category": "http",
+      "repeat": 5,
+      "elapsedMs": 1000.2857,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 987,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 986.7181,
+      "latencyMs": {
+        "count": 987,
+        "min": 0.1571,
+        "median": 0.1803,
+        "mean": 1.0044,
+        "max": 205.0096,
+        "p50": 0.1803,
+        "p95": 0.2136,
+        "p99": 0.6234,
+        "standardDeviation": 12.7811
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 1,
+      "elapsedMs": 1000.1282,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 852,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 851.8908,
+      "latencyMs": {
+        "count": 852,
+        "min": 0.1525,
+        "median": 0.1752,
+        "mean": 1.165,
+        "max": 231.2212,
+        "p50": 0.1752,
+        "p95": 0.218,
+        "p99": 0.6467,
+        "standardDeviation": 14.2928
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 2,
+      "elapsedMs": 1005.7371,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 914,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 908.7862,
+      "latencyMs": {
+        "count": 914,
+        "min": 0.1557,
+        "median": 0.1734,
+        "mean": 1.0918,
+        "max": 214.6574,
+        "p50": 0.1734,
+        "p95": 0.2046,
+        "p99": 0.6456,
+        "standardDeviation": 13.7313
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 3,
+      "elapsedMs": 1020.4858,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 871,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 853.5151,
+      "latencyMs": {
+        "count": 871,
+        "min": 0.1545,
+        "median": 0.1791,
+        "mean": 1.1628,
+        "max": 217.3807,
+        "p50": 0.1791,
+        "p95": 0.2236,
+        "p99": 0.6729,
+        "standardDeviation": 14.3445
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 4,
+      "elapsedMs": 1000.2306,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 800,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 799.8156,
+      "latencyMs": {
+        "count": 800,
+        "min": 0.1533,
+        "median": 0.1825,
+        "mean": 1.2406,
+        "max": 219.074,
+        "p50": 0.1825,
+        "p95": 0.2326,
+        "p99": 0.697,
+        "standardDeviation": 14.7475
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "routing.parameter",
+      "category": "routing",
+      "repeat": 5,
+      "elapsedMs": 1005.9565,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 921,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 915.5465,
+      "latencyMs": {
+        "count": 921,
+        "min": 0.1562,
+        "median": 0.1745,
+        "mean": 1.0836,
+        "max": 216.9409,
+        "p50": 0.1745,
+        "p95": 0.2069,
+        "p99": 0.6465,
+        "standardDeviation": 13.6419
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 1,
+      "elapsedMs": 1004.3614,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 929,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 924.9659,
+      "latencyMs": {
+        "count": 929,
+        "min": 0.1536,
+        "median": 0.1741,
+        "mean": 1.0722,
+        "max": 218.9501,
+        "p50": 0.1741,
+        "p95": 0.206,
+        "p99": 0.6299,
+        "standardDeviation": 13.5413
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 2,
+      "elapsedMs": 1012.0392,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 876,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 865.5791,
+      "latencyMs": {
+        "count": 876,
+        "min": 0.1526,
+        "median": 0.1839,
+        "mean": 1.1462,
+        "max": 215.0708,
+        "p50": 0.1839,
+        "p95": 0.2267,
+        "p99": 0.6626,
+        "standardDeviation": 14.0871
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 3,
+      "elapsedMs": 1011.1145,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 755,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 746.7008,
+      "latencyMs": {
+        "count": 755,
+        "min": 0.1578,
+        "median": 0.1834,
+        "mean": 1.3296,
+        "max": 244.8234,
+        "p50": 0.1834,
+        "p95": 0.2352,
+        "p99": 0.6687,
+        "standardDeviation": 15.5993
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 4,
+      "elapsedMs": 1010.8331,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 954,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 943.776,
+      "latencyMs": {
+        "count": 954,
+        "min": 0.1514,
+        "median": 0.1717,
+        "mean": 1.0509,
+        "max": 213.1238,
+        "p50": 0.1717,
+        "p95": 0.2076,
+        "p99": 0.6318,
+        "standardDeviation": 13.4218
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "render.template",
+      "category": "rendering",
+      "repeat": 5,
+      "elapsedMs": 1007.5332,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 974,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 966.7175,
+      "latencyMs": {
+        "count": 974,
+        "min": 0.1542,
+        "median": 0.173,
+        "mean": 1.0255,
+        "max": 213.7638,
+        "p50": 0.173,
+        "p95": 0.2026,
+        "p99": 0.6345,
+        "standardDeviation": 13.1493
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 1,
+      "elapsedMs": 1000.113,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 944,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 943.8933,
+      "latencyMs": {
+        "count": 944,
+        "min": 0.1601,
+        "median": 0.1767,
+        "mean": 1.0492,
+        "max": 207.3077,
+        "p50": 0.1767,
+        "p95": 0.2189,
+        "p99": 0.628,
+        "standardDeviation": 13.2176
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 2,
+      "elapsedMs": 1007.2083,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 908,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 901.5017,
+      "latencyMs": {
+        "count": 908,
+        "min": 0.1593,
+        "median": 0.1833,
+        "mean": 1.0993,
+        "max": 211.9631,
+        "p50": 0.1833,
+        "p95": 0.2234,
+        "p99": 0.6542,
+        "standardDeviation": 13.6528
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 3,
+      "elapsedMs": 1006.1189,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 765,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 760.3475,
+      "latencyMs": {
+        "count": 765,
+        "min": 0.1591,
+        "median": 0.1828,
+        "mean": 1.3048,
+        "max": 240.4531,
+        "p50": 0.1828,
+        "p95": 0.2177,
+        "p99": 0.6348,
+        "standardDeviation": 15.4155
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 4,
+      "elapsedMs": 1003.0589,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 845,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 842.4231,
+      "latencyMs": {
+        "count": 845,
+        "min": 0.1559,
+        "median": 0.1798,
+        "mean": 1.1779,
+        "max": 214.1306,
+        "p50": 0.1798,
+        "p95": 0.2167,
+        "p99": 0.6765,
+        "standardDeviation": 14.3484
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    },
+    {
+      "workload": "streaming.template",
+      "category": "streaming",
+      "repeat": 5,
+      "elapsedMs": 1001.2304,
+      "requestedConcurrency": 1,
+      "achievedConcurrency": 1,
+      "completed": 792,
+      "transportErrors": 0,
+      "timeoutErrors": 0,
+      "validationFailures": [],
+      "throughputPerSecond": 791.0267,
+      "latencyMs": {
+        "count": 792,
+        "min": 0.1561,
+        "median": 0.1789,
+        "mean": 1.2562,
+        "max": 222.0425,
+        "p50": 0.1789,
+        "p95": 0.2146,
+        "p99": 0.6637,
+        "standardDeviation": 15.0105
+      },
+      "expectedStatus": 200,
+      "payloadBytes": 128,
+      "stderr": "",
+      "stop": {
+        "code": 1,
+        "signal": null,
+        "portReleased": true
+      }
+    }
+  ],
+  "resourceSamples": [
+    {
+      "at": "2026-12-22T10:18:17.560Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:18.093Z",
+      "rssBytes": 3313664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:18.342Z",
+      "rssBytes": 3473408,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:18.592Z",
+      "rssBytes": 3543040,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:18.842Z",
+      "rssBytes": 3608576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:19.092Z",
+      "rssBytes": 3747840,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:19.303Z",
+      "rssBytes": 3801088,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:19.710Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:20.205Z",
+      "rssBytes": 3309568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:20.455Z",
+      "rssBytes": 3469312,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:20.705Z",
+      "rssBytes": 3604480,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:20.955Z",
+      "rssBytes": 3813376,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:21.205Z",
+      "rssBytes": 3862528,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:21.404Z",
+      "rssBytes": 3846144,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:21.801Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:22.268Z",
+      "rssBytes": 3305472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:22.517Z",
+      "rssBytes": 3391488,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:22.767Z",
+      "rssBytes": 3538944,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:23.017Z",
+      "rssBytes": 3670016,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:23.267Z",
+      "rssBytes": 3837952,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:23.509Z",
+      "rssBytes": 3821568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:23.912Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:24.391Z",
+      "rssBytes": 3313664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:24.640Z",
+      "rssBytes": 3469312,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:24.890Z",
+      "rssBytes": 3596288,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:25.140Z",
+      "rssBytes": 3731456,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:25.390Z",
+      "rssBytes": 3829760,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:25.605Z",
+      "rssBytes": 3813376,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:26.009Z",
+      "rssBytes": 3084288,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:26.490Z",
+      "rssBytes": 3305472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:26.739Z",
+      "rssBytes": 3465216,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:26.989Z",
+      "rssBytes": 3678208,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:27.239Z",
+      "rssBytes": 3817472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:27.489Z",
+      "rssBytes": 3866624,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:27.701Z",
+      "rssBytes": 3850240,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:28.117Z",
+      "rssBytes": 3092480,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:28.599Z",
+      "rssBytes": 3309568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:28.849Z",
+      "rssBytes": 3538944,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:29.099Z",
+      "rssBytes": 3670016,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:29.349Z",
+      "rssBytes": 3813376,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:29.599Z",
+      "rssBytes": 3842048,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:29.807Z",
+      "rssBytes": 3850240,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:30.240Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:30.726Z",
+      "rssBytes": 3309568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:30.975Z",
+      "rssBytes": 3469312,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:31.225Z",
+      "rssBytes": 3670016,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:31.475Z",
+      "rssBytes": 3817472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:31.725Z",
+      "rssBytes": 3870720,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:31.941Z",
+      "rssBytes": 3854336,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:32.347Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:32.833Z",
+      "rssBytes": 3309568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:33.082Z",
+      "rssBytes": 3538944,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:33.332Z",
+      "rssBytes": 3674112,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:33.582Z",
+      "rssBytes": 3837952,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:33.832Z",
+      "rssBytes": 3883008,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:34.038Z",
+      "rssBytes": 3870720,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:34.453Z",
+      "rssBytes": 3092480,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:34.936Z",
+      "rssBytes": 3309568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:35.186Z",
+      "rssBytes": 3473408,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:35.436Z",
+      "rssBytes": 3678208,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:35.686Z",
+      "rssBytes": 3817472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:35.936Z",
+      "rssBytes": 3862528,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:36.151Z",
+      "rssBytes": 3874816,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:36.542Z",
+      "rssBytes": 3076096,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:37.021Z",
+      "rssBytes": 3297280,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:37.270Z",
+      "rssBytes": 3530752,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:37.520Z",
+      "rssBytes": 3674112,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:37.770Z",
+      "rssBytes": 3837952,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:38.020Z",
+      "rssBytes": 3907584,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:38.226Z",
+      "rssBytes": 3895296,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:38.614Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:39.097Z",
+      "rssBytes": 3334144,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:39.347Z",
+      "rssBytes": 3559424,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:39.597Z",
+      "rssBytes": 3698688,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:39.847Z",
+      "rssBytes": 3833856,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:40.097Z",
+      "rssBytes": 3883008,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:40.333Z",
+      "rssBytes": 3870720,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:40.730Z",
+      "rssBytes": 3092480,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:41.229Z",
+      "rssBytes": 3317760,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:41.478Z",
+      "rssBytes": 3518464,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:41.728Z",
+      "rssBytes": 3686400,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:41.978Z",
+      "rssBytes": 3833856,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:42.228Z",
+      "rssBytes": 3911680,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:42.435Z",
+      "rssBytes": 3895296,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:42.840Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:43.320Z",
+      "rssBytes": 3321856,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:43.569Z",
+      "rssBytes": 3555328,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:43.819Z",
+      "rssBytes": 3694592,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:44.069Z",
+      "rssBytes": 3833856,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:44.319Z",
+      "rssBytes": 3903488,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:44.525Z",
+      "rssBytes": 3891200,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:44.943Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:45.419Z",
+      "rssBytes": 3334144,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:45.669Z",
+      "rssBytes": 3497984,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:45.919Z",
+      "rssBytes": 3698688,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:46.169Z",
+      "rssBytes": 3837952,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:46.419Z",
+      "rssBytes": 3887104,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:46.634Z",
+      "rssBytes": 3899392,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:47.043Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:47.522Z",
+      "rssBytes": 3330048,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:47.771Z",
+      "rssBytes": 3485696,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:48.021Z",
+      "rssBytes": 3690496,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:48.271Z",
+      "rssBytes": 3837952,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:48.521Z",
+      "rssBytes": 3907584,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:48.731Z",
+      "rssBytes": 3895296,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:49.133Z",
+      "rssBytes": 3092480,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:49.620Z",
+      "rssBytes": 3313664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:49.870Z",
+      "rssBytes": 3538944,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:50.120Z",
+      "rssBytes": 3674112,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:50.370Z",
+      "rssBytes": 3837952,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:50.620Z",
+      "rssBytes": 3866624,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:50.827Z",
+      "rssBytes": 3850240,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:51.249Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:51.714Z",
+      "rssBytes": 3317760,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:51.979Z",
+      "rssBytes": 3317760,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:52.228Z",
+      "rssBytes": 3559424,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:52.478Z",
+      "rssBytes": 3690496,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:52.728Z",
+      "rssBytes": 3850240,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:52.978Z",
+      "rssBytes": 3895296,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:53.192Z",
+      "rssBytes": 3883008,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:53.610Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:54.089Z",
+      "rssBytes": 3313664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:54.339Z",
+      "rssBytes": 3543040,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:54.589Z",
+      "rssBytes": 3686400,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:54.839Z",
+      "rssBytes": 3850240,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:55.089Z",
+      "rssBytes": 3870720,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:55.303Z",
+      "rssBytes": 3858432,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:55.735Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:56.229Z",
+      "rssBytes": 3317760,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:56.479Z",
+      "rssBytes": 3538944,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:56.729Z",
+      "rssBytes": 3674112,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:56.979Z",
+      "rssBytes": 3817472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:57.229Z",
+      "rssBytes": 3842048,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:57.430Z",
+      "rssBytes": 3825664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:57.847Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:58.314Z",
+      "rssBytes": 3313664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:58.566Z",
+      "rssBytes": 3313664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:58.815Z",
+      "rssBytes": 3543040,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:59.065Z",
+      "rssBytes": 3674112,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:59.315Z",
+      "rssBytes": 3846144,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:59.565Z",
+      "rssBytes": 3895296,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:18:59.772Z",
+      "rssBytes": 3878912,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:00.191Z",
+      "rssBytes": 3084288,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:00.669Z",
+      "rssBytes": 3301376,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:00.918Z",
+      "rssBytes": 3465216,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:01.168Z",
+      "rssBytes": 3670016,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:01.418Z",
+      "rssBytes": 3842048,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:01.668Z",
+      "rssBytes": 3891200,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:01.888Z",
+      "rssBytes": 3874816,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:02.306Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:02.818Z",
+      "rssBytes": 3317760,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:03.067Z",
+      "rssBytes": 3538944,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:03.317Z",
+      "rssBytes": 3686400,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:03.567Z",
+      "rssBytes": 3825664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:03.817Z",
+      "rssBytes": 3878912,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:04.031Z",
+      "rssBytes": 3862528,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:04.435Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:04.901Z",
+      "rssBytes": 3309568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:05.164Z",
+      "rssBytes": 3309568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:05.413Z",
+      "rssBytes": 3579904,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:05.663Z",
+      "rssBytes": 3747840,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:05.913Z",
+      "rssBytes": 3747840,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:06.163Z",
+      "rssBytes": 3846144,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:06.367Z",
+      "rssBytes": 3833856,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:06.770Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:07.252Z",
+      "rssBytes": 3305472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:07.501Z",
+      "rssBytes": 3543040,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:07.751Z",
+      "rssBytes": 3682304,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:08.001Z",
+      "rssBytes": 3842048,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:08.251Z",
+      "rssBytes": 3891200,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:08.462Z",
+      "rssBytes": 3878912,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:08.867Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:09.347Z",
+      "rssBytes": 3313664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:09.596Z",
+      "rssBytes": 3551232,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:09.846Z",
+      "rssBytes": 3682304,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:10.096Z",
+      "rssBytes": 3850240,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:10.346Z",
+      "rssBytes": 3895296,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:10.556Z",
+      "rssBytes": 3883008,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:10.961Z",
+      "rssBytes": 3088384,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:11.446Z",
+      "rssBytes": 3305472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:11.696Z",
+      "rssBytes": 3473408,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:11.946Z",
+      "rssBytes": 3678208,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:12.196Z",
+      "rssBytes": 3817472,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:12.446Z",
+      "rssBytes": 3891200,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:12.658Z",
+      "rssBytes": 3874816,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:13.050Z",
+      "rssBytes": 3100672,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:13.530Z",
+      "rssBytes": 3313664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:13.780Z",
+      "rssBytes": 3538944,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:14.030Z",
+      "rssBytes": 3682304,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:14.280Z",
+      "rssBytes": 3821568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:14.530Z",
+      "rssBytes": 3895296,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:14.742Z",
+      "rssBytes": 3878912,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:15.139Z",
+      "rssBytes": 3092480,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:15.609Z",
+      "rssBytes": 3301376,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:15.858Z",
+      "rssBytes": 3534848,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:16.108Z",
+      "rssBytes": 3538944,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:16.358Z",
+      "rssBytes": 3743744,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:16.608Z",
+      "rssBytes": 3833856,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:16.820Z",
+      "rssBytes": 3821568,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:17.222Z",
+      "rssBytes": 3096576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:17.694Z",
+      "rssBytes": 3317760,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:17.943Z",
+      "rssBytes": 3543040,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:18.193Z",
+      "rssBytes": 3608576,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:18.443Z",
+      "rssBytes": 3743744,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:18.693Z",
+      "rssBytes": 3858432,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:18.905Z",
+      "rssBytes": 3842048,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:19.310Z",
+      "rssBytes": 3104768,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:19.795Z",
+      "rssBytes": 3321856,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:20.045Z",
+      "rssBytes": 3555328,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:20.295Z",
+      "rssBytes": 3690496,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:20.545Z",
+      "rssBytes": 3825664,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:20.795Z",
+      "rssBytes": 3846144,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    },
+    {
+      "at": "2026-12-22T10:19:21.003Z",
+      "rssBytes": 3833856,
+      "cpuPercent": "NOT_MEASURED",
+      "source": "PowerShell Get-Process"
+    }
+  ],
+  "resourceSummary": {
+    "sampleCount": 213,
+    "peakRssBytes": 3911680,
+    "minimumRssBytes": 3076096
+  },
+  "generatedAt": "2026-12-22T10:19:21.340Z",
+  "baselineComparison": {
+    "status": "INCONCLUSIVE",
+    "rows": [],
+    "reason": "no verified baseline was supplied"
+  }
+}

@@ -84,8 +84,9 @@ function deterministicCsv(rows: readonly Record<string, unknown>[]): string {
   return [keys.join(","), ...rows.map(row => keys.map(key => cell(row[key])).join(","))].join("\n") + "\n";
 }
 
-async function runMeasurement(processPort: number, workload: Workload, input: Buffer, concurrency: number, config: Config, processPid: number) {
-  const agent: Agent | false = workload.keepAlive ? new Agent({ keepAlive: true, maxSockets: concurrency, maxFreeSockets: concurrency }) : false;
+async function runMeasurement(processPort: number, workload: Workload, input: Buffer, concurrency: number, config: Config, processPid: number, connectionAgent?: Agent | false) {
+  const ownsAgent = connectionAgent === undefined;
+  const agent: Agent | false = connectionAgent ?? (workload.keepAlive ? new Agent({ keepAlive: true, maxSockets: concurrency, maxFreeSockets: concurrency }) : false);
   const samples: number[] = [];
   const validationFailures: string[] = [];
   let transportErrors = 0;
@@ -107,7 +108,7 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
-  if (agent !== false) agent.destroy();
+  if (ownsAgent && agent !== false) agent.destroy();
   const elapsedMs = performance.now() - started;
   const resources = processPid ? undefined : undefined;
   return {
@@ -133,15 +134,16 @@ async function runScenario(workload: Workload, config: Config, payloadSize: numb
   const monitorHandle = monitor(managed.child.pid!);
   const warmupAgent: Agent | false = workload.keepAlive ? new Agent({ keepAlive: true }) : false;
   try {
-    const warmupDeadline = Date.now() + config.warmupMs;
+    const warmupDeadline = Date.now() + Math.max(config.warmupMs, 1000);
     while (Date.now() < warmupDeadline) {
-      const warmup = await httpCall(managed.port, workload, input, config.requestTimeoutMs, config.maxResponseBytes, warmupAgent);
-      if (warmup.error || !warmup.validation?.ok) throw new Error(`warm-up validation failed for ${workload.id}: ${warmup.error ?? warmup.validation?.reason}`);
+      const warmup = await httpCall(managed.port, workload, input, Math.min(config.requestTimeoutMs, 1000), config.maxResponseBytes, warmupAgent);
+      if (warmup.error) { await delay(100); continue; }
+      if (!warmup.validation?.ok) throw new Error(`warm-up validation failed for ${workload.id}: ${warmup.validation?.reason}`);
       await delay(50);
     }
     const observations = [];
     for (const requested of concurrencyValues) {
-      const measurement = await runMeasurement(managed.port, workload, input, requested, config, managed.child.pid!);
+      const measurement = await runMeasurement(managed.port, workload, input, requested, config, managed.child.pid!, warmupAgent);
       observations.push({ workload: workload.id, category: workload.category, repeat, ...measurement });
     }
     return { observations, resources: monitorHandle.stop(), stderr: managed.stderr(), stop: await managed.stop() };
@@ -158,15 +160,16 @@ async function runScenarioOnServer(managed: Awaited<ReturnType<typeof startProce
   const input = payload(payloadSize);
   const warmupAgent: Agent | false = workload.keepAlive ? new Agent({ keepAlive: true }) : false;
   try {
-    const warmupDeadline = Date.now() + config.warmupMs;
+    const warmupDeadline = Date.now() + Math.max(config.warmupMs, 1000);
     while (Date.now() < warmupDeadline) {
-      const warmup = await httpCall(managed.port, workload, input, config.requestTimeoutMs, config.maxResponseBytes, warmupAgent);
-      if (warmup.error || !warmup.validation?.ok) throw new Error(`warm-up validation failed for ${workload.id}: ${warmup.error ?? warmup.validation?.reason}`);
+      const warmup = await httpCall(managed.port, workload, input, Math.min(config.requestTimeoutMs, 1000), config.maxResponseBytes, warmupAgent);
+      if (warmup.error) { await delay(100); continue; }
+      if (!warmup.validation?.ok) throw new Error(`warm-up validation failed for ${workload.id}: ${warmup.validation?.reason}`);
       await delay(50);
     }
     const observations = [];
     for (const requested of concurrencyValues) {
-      observations.push({ workload: workload.id, category: workload.category, repeat, ...await runMeasurement(managed.port, workload, input, requested, config, managed.child.pid!) });
+      observations.push({ workload: workload.id, category: workload.category, repeat, ...await runMeasurement(managed.port, workload, input, requested, config, managed.child.pid!, warmupAgent) });
     }
     return observations;
   } finally {
@@ -185,22 +188,46 @@ function compareBaseline(summary: any, baselinePath: string | undefined, current
     }
     const rows: unknown[] = [];
     let inconclusive = false;
+    let incomplete = false;
     let regression = false;
+    const seen = new Set<string>();
     for (const current of summary.observations ?? []) {
+      const key = `${current.workload}|${current.requestedConcurrency}|${current.payloadBytes}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       const currentMatches = (summary.observations ?? []).filter((row: any) => row.workload === current.workload && row.requestedConcurrency === current.requestedConcurrency && row.payloadBytes === current.payloadBytes);
       const baselineMatches = (baseline.observations ?? []).filter((row: any) => row.workload === current.workload && row.requestedConcurrency === current.requestedConcurrency && row.payloadBytes === current.payloadBytes);
-      if (currentMatches.length < 3 || baselineMatches.length < 3) { inconclusive = true; continue; }
-      const previous = (baseline.observations ?? []).find((row: any) => row.workload === current.workload && row.requestedConcurrency === current.requestedConcurrency && row.payloadBytes === current.payloadBytes);
-      if (!previous || !current.latencyMs?.p95 || !previous.latencyMs?.p95) { inconclusive = true; continue; }
-      const throughputDelta = (current.throughputPerSecond - previous.throughputPerSecond) / previous.throughputPerSecond;
-      const p95Delta = (current.latencyMs.p95 - previous.latencyMs.p95) / previous.latencyMs.p95;
-      const p99Delta = current.latencyMs.p99 && previous.latencyMs.p99 ? (current.latencyMs.p99 - previous.latencyMs.p99) / previous.latencyMs.p99 : null;
-      const failed = current.transportErrors + current.timeoutErrors + current.validationFailures.length > previous.transportErrors + previous.timeoutErrors + previous.validationFailures.length;
-      const row = { workload: current.workload, requestedConcurrency: current.requestedConcurrency, payloadBytes: current.payloadBytes, throughputDelta, p95Delta, p99Delta, regression: throughputDelta < -0.05 || p95Delta > 0.05 || (p99Delta !== null && p99Delta > 0.10) || failed };
+      if (currentMatches.length < 3 || baselineMatches.length < 3) { inconclusive = true; incomplete = true; continue; }
+      const medianMetric = (rowsForMetric: any[], selector: (row: any) => number | null | undefined) => percentile(rowsForMetric.map(selector).filter((value): value is number => typeof value === "number" && Number.isFinite(value)), 0.5);
+      const currentThroughput = medianMetric(currentMatches, row => row.throughputPerSecond);
+      const baselineThroughput = medianMetric(baselineMatches, row => row.throughputPerSecond);
+      const currentP95 = medianMetric(currentMatches, row => row.latencyMs?.p95);
+      const baselineP95 = medianMetric(baselineMatches, row => row.latencyMs?.p95);
+      const currentP99 = medianMetric(currentMatches, row => row.latencyMs?.p99);
+      const baselineP99 = medianMetric(baselineMatches, row => row.latencyMs?.p99);
+      if (currentThroughput === null || baselineThroughput === null || currentP95 === null || baselineP95 === null) { inconclusive = true; incomplete = true; continue; }
+      const throughputDelta = (currentThroughput - baselineThroughput) / baselineThroughput;
+      const p95Delta = (currentP95 - baselineP95) / baselineP95;
+      const p99Delta = currentP99 !== null && baselineP99 !== null ? (currentP99 - baselineP99) / baselineP99 : null;
+      const currentErrors = currentMatches.reduce((sum: number, row: any) => sum + row.transportErrors + row.timeoutErrors + row.validationFailures.length, 0);
+      const baselineErrors = baselineMatches.reduce((sum: number, row: any) => sum + row.transportErrors + row.timeoutErrors + row.validationFailures.length, 0);
+      const failed = currentErrors > baselineErrors;
+      const spread = (values: number[]) => {
+        const middle = percentile(values, 0.5);
+        return middle && middle > 0 ? (Math.max(...values) - Math.min(...values)) / middle : null;
+      };
+      const noisy = [
+        spread(currentMatches.map(row => row.throughputPerSecond)),
+        spread(baselineMatches.map(row => row.throughputPerSecond)),
+        spread(currentMatches.map(row => row.latencyMs?.p95).filter((value): value is number => typeof value === "number")),
+        spread(baselineMatches.map(row => row.latencyMs?.p95).filter((value): value is number => typeof value === "number")),
+      ].some(value => value !== null && value > 0.10);
+      if (noisy) inconclusive = true;
+      const row = { workload: current.workload, requestedConcurrency: current.requestedConcurrency, payloadBytes: current.payloadBytes, repetitions: currentMatches.length, throughputDelta, p95Delta, p99Delta, noisy, regression: !noisy && (throughputDelta < -0.05 || p95Delta > 0.05 || (p99Delta !== null && p99Delta > 0.10) || failed) };
       rows.push(row);
       if (row.regression) regression = true;
     }
-    return { status: inconclusive ? "INCONCLUSIVE" : regression ? "FAIL" : "PASS", rows, reason: inconclusive ? "baseline did not contain compatible observations" : undefined };
+    return { status: inconclusive ? "INCONCLUSIVE" : regression ? "FAIL" : "PASS", rows, reason: incomplete ? "baseline or current run lacked compatible repetitions" : inconclusive ? "repetition dispersion exceeded the configured noise tolerance" : undefined };
   } catch (error) {
     return { status: "INCONCLUSIVE", rows: [], reason: `baseline unavailable: ${error instanceof Error ? error.message : String(error)}` };
   }

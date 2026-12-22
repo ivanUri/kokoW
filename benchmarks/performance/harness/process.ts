@@ -47,21 +47,22 @@ export async function startProcess(binary: string, args: readonly string[], star
     // Windows threaded transport keeps the first keep-alive connection in its
     // worker lifecycle; the scenario warm-up is the real protocol readiness
     // check and validates the expected route body.
-    while (Date.now() < deadline) {
+    const startupGate = Date.now() + 500;
+    while (Date.now() < deadline && Date.now() < startupGate) {
       if (child.exitCode !== null) throw new Error(`benchmark server exited during startup: ${errorText}`);
       await delay(100);
-      return {
-        child,
-        port,
-        stderr: () => errorText,
-          stop: async () => {
-          await killTree(child);
-            const status = await Promise.race([exit, delay(5000, { code: null, signal: null } as { code: null; signal: null }, { ref: false })]);
-            return { ...status, portReleased: await portReleased(port) };
-        },
-      };
     }
-    throw new Error(`benchmark server process readiness timeout: ${errorText}`);
+    if (Date.now() >= deadline || child.exitCode !== null) throw new Error(`benchmark server process readiness timeout: ${errorText}`);
+    return {
+      child,
+      port,
+      stderr: () => errorText,
+      stop: async () => {
+        await killTree(child);
+        const status = await Promise.race([exit, delay(5000, { code: null, signal: null } as { code: null; signal: null }, { ref: false })]);
+        return { ...status, portReleased: await portReleased(port) };
+      },
+    };
   } catch (error) {
     await killTree(child);
     await Promise.race([exit, delay(2000, undefined, { ref: false })]);

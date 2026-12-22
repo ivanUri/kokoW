@@ -992,10 +992,12 @@ instrument is attached. Third-party adapters are explicit `NOT_SUPPORTED`.
 | `zig build perf-app -Doptimize=ReleaseFast` | PASS: native KokoW adapter built on Windows x64, Zig 0.17.1 |
 | `zig build perf-quick` | PASS: run `2026-12-22T10-14-11-168Z_kokow_win32_3dedd44d`; 6/6 validated workloads, 0 errors; peak sampled RSS 3,846,144 bytes; later direct lifecycle rerun `2026-12-22T10-16-51-092Z_kokow_win32_97d7d9ed` also had all 6 ports released |
 | `zig build perf-report` | PASS: generated report from the immutable quick run above |
-| `zig build perf-compare` | PASS as a command; comparison status `INCONCLUSIVE` because the one-repetition quick profile is below the minimum comparison sample count |
+| `zig build perf-compare` | PASS as a command; comparison status `INCONCLUSIVE` when repetitions are insufficient or Windows dispersion exceeds the configured noise tolerance; the gate aggregates median metrics per workload and retains every raw repetition |
 | Standard targeted run | PASS: run `2026-12-22T10-07-55-854Z_kokow_win32_01365c7a`; 5 repetitions, each 30,000 ms measurement + 10,000 ms warm-up, plaintext 128 B/concurrency 1; 821.94–933.52 req/s, p95 0.219–0.255 ms, 0 errors |
 | `jetzig` adapter probe | `NOT_SUPPORTED`: no pinned checkout/configuration; no metric generated |
 | Process cleanup | PASS: no `kokow-perf-server` process/listener remained after runs |
+
+| Verified baseline | PASS: `2026-12-22T10-18-17-179Z_kokow_win32_f75fe25f`, commit `553808d`, clean tree, 30 observations, five repetitions per workload, artifact copied under `benchmarks/performance/baselines/verified/` |
 
 The standard evidence is intentionally targeted to one workload through the
 documented override; it is not a claim that every standard matrix combination

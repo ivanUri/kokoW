@@ -1,0 +1,6 @@
+{
+  "framework": "kokow",
+  "commit": "553808d298c9b99dea6c4429971615aa86306fde",
+  "adapter": "benchmarks/performance/adapters/kokow/server.zig",
+  "compiler": "0.17.1"
+}

@@ -1,3 +1,6 @@
 # Verified baselines are controlled artifacts and are not silently replaced.
 *
 !.gitignore
+!README.md
+!verified/
+!verified/**

@@ -1,0 +1,212 @@
+[
+  {
+    "workload": "http.plaintext",
+    "repeat": 1,
+    "completed": 635,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.plaintext",
+    "repeat": 2,
+    "completed": 864,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.plaintext",
+    "repeat": 3,
+    "completed": 764,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.plaintext",
+    "repeat": 4,
+    "completed": 739,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.plaintext",
+    "repeat": 5,
+    "completed": 883,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.json",
+    "repeat": 1,
+    "completed": 824,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.json",
+    "repeat": 2,
+    "completed": 859,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.json",
+    "repeat": 3,
+    "completed": 930,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.json",
+    "repeat": 4,
+    "completed": 906,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.json",
+    "repeat": 5,
+    "completed": 1023,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.echo",
+    "repeat": 1,
+    "completed": 879,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.echo",
+    "repeat": 2,
+    "completed": 946,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.echo",
+    "repeat": 3,
+    "completed": 932,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.echo",
+    "repeat": 4,
+    "completed": 930,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "http.echo",
+    "repeat": 5,
+    "completed": 987,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "routing.parameter",
+    "repeat": 1,
+    "completed": 852,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "routing.parameter",
+    "repeat": 2,
+    "completed": 914,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "routing.parameter",
+    "repeat": 3,
+    "completed": 871,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "routing.parameter",
+    "repeat": 4,
+    "completed": 800,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "routing.parameter",
+    "repeat": 5,
+    "completed": 921,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "render.template",
+    "repeat": 1,
+    "completed": 929,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "render.template",
+    "repeat": 2,
+    "completed": 876,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "render.template",
+    "repeat": 3,
+    "completed": 755,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "render.template",
+    "repeat": 4,
+    "completed": 954,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "render.template",
+    "repeat": 5,
+    "completed": 974,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "streaming.template",
+    "repeat": 1,
+    "completed": 944,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "streaming.template",
+    "repeat": 2,
+    "completed": 908,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "streaming.template",
+    "repeat": 3,
+    "completed": 765,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "streaming.template",
+    "repeat": 4,
+    "completed": 845,
+    "errors": 0,
+    "validationFailures": []
+  },
+  {
+    "workload": "streaming.template",
+    "repeat": 5,
+    "completed": 792,
+    "errors": 0,
+    "validationFailures": []
+  }
+]
