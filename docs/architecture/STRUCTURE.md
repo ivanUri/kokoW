@@ -124,8 +124,9 @@ particular:
 - Routing owns only bounded query syntax and decoding; application-specific
   query objects and repeated-key policy remain above the framework boundary.
 - Middleware depends on request/response contracts, never on transport.
-- `Context` response helpers delegate to canonical HTTP constructors and use
-  only the request-scoped allocator; they do not create a second runtime.
+- `Context` request/response helpers delegate to canonical HTTP constructors,
+  bounded form parsers and request-scoped allocation; they do not create a
+  second runtime or persistence owner. See ADR-0051, ADR-0054 and ADR-0055.
 - Runtime calls an explicit dispatch interface; it does not import an example.
 - Contract adapters map generated types to application handlers without owning
   the HTTP runtime.

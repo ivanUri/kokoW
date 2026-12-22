@@ -33,6 +33,12 @@ pub const Context = struct {
         return self.params.get(name);
     }
 
+    /// Return a borrowed request header without copying or normalizing its
+    /// value. Repeated header semantics remain available through request.
+    pub fn header(self: *const Context, name: []const u8) ?[]const u8 {
+        return self.request.header(name);
+    }
+
     /// Returns a borrowed cookie value from the request's Cookie header. The
     /// parser does not allocate or decode cookie values; applications that use
     /// a signed/encoded cookie remain responsible for that policy.
@@ -53,6 +59,12 @@ pub const Context = struct {
 
     pub fn json(self: *const Context, value: anytype) !http.Response {
         return http.Response.json(self.allocator, value);
+    }
+
+    /// Parse JSON into request-allocator-owned storage. The caller owns the
+    /// returned Parsed value and must call deinit when it is no longer used.
+    pub fn parseJson(self: *const Context, comptime T: type) !std.json.Parsed(T) {
+        return self.request.parseJson(self.allocator, T);
     }
 
     pub fn redirect(self: *const Context, location: []const u8) !http.Response {
@@ -84,6 +96,20 @@ pub const Context = struct {
 
     pub fn parseFormWithLimits(self: *const Context, output: *http.Form, limits: http.FormLimits) !void {
         return http.form.parse(self.request, output, limits);
+    }
+
+    /// Parse bounded multipart parts into caller-owned output slots. File
+    /// persistence and filename policy remain outside the context boundary.
+    pub fn parseMultipart(self: *const Context, output: []http.MultipartPart, limits: http.MultipartLimits) ![]http.MultipartPart {
+        return http.multipart.parse(self.request, output, limits);
+    }
+
+    pub fn file(_: *const Context, content_type: []const u8, body: http.response.FileBody) http.Response {
+        return http.Response.file(content_type, body);
+    }
+
+    pub fn stream(_: *const Context, content_type: []const u8, body: http.BodyStream) http.Response {
+        return http.Response.streaming(content_type, body);
     }
 
     pub fn service(self: *const Context, comptime T: type) ?*T {
@@ -118,4 +144,30 @@ test "context response helpers reuse canonical response ownership" {
     try std.testing.expectEqualStrings("/login", redirect.headers[0].value);
     try std.testing.expectError(error.InvalidRedirectStatus, context.redirectWithStatus("/login", .ok));
     try std.testing.expectError(error.InvalidRedirectLocation, context.redirectWithStatus("/bad\r\n", .see_other));
+}
+
+test "context exposes typed request and body-boundary helpers" {
+    const request = try http.Request.init(.POST, "/submit", &.{
+        .{ .name = "X-Request-Id", .value = "req-1" },
+        .{ .name = "content-type", .value = "application/x-www-form-urlencoded" },
+    }, "name=Alice");
+    var context: Context = .{ .allocator = std.testing.allocator, .request = request };
+    try std.testing.expectEqualStrings("req-1", context.header("x-request-id").?);
+    var form: http.Form = .{};
+    try context.parseForm(&form);
+    try std.testing.expectEqualStrings("Alice", form.get("name").?);
+
+    const json_request = try http.Request.init(.POST, "/json", &.{}, "{\"value\":42}");
+    context.request = json_request;
+    const parsed = try context.parseJson(struct { value: u32 });
+    defer parsed.deinit();
+    try std.testing.expectEqual(@as(u32, 42), parsed.value.value);
+
+    const stream_response = context.stream("text/plain", .{
+        .context = undefined,
+        .write = struct {
+            fn write(_: *anyopaque, _: *std.Io.Writer) anyerror!void {}
+        }.write,
+    });
+    try std.testing.expect(stream_response.stream != null);
 }

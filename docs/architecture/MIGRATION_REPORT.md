@@ -286,6 +286,13 @@ and response ownership model; no second runtime or reflection layer was added.
 Evidence: `src/middleware/context.zig`, `src/http/request.zig`,
 `tests/unit/contracts.zig`, and ADR-0051.
 
+## Typed context boundary adapters - 2026-12-22
+
+`Context` now exposes borrowed header lookup, request-allocator-owned JSON
+parsing, caller-owned bounded multipart parsing and thin file/stream response
+constructors. The adapters do not add dispatch, reflection, persistence or a
+second ownership model. See ADR-0055.
+
 ## Native CLI workflow and scaffold batch - 2026-12-22
 
 The CLI now exposes `run`, `check`, `doctor`, and bounded non-overwriting

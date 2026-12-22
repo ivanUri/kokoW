@@ -26,6 +26,8 @@ pub const CorsPolicy = cors.Policy;
 pub const Form = form.Form;
 pub const FormField = form.Field;
 pub const FormLimits = form.Limits;
+pub const MultipartPart = multipart.Part;
+pub const MultipartLimits = multipart.Limits;
 
 test {
     _ = headers;
