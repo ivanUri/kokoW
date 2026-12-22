@@ -34,7 +34,7 @@ export function fingerprint(root: string, options: FingerprintOptions) {
     capturedAt: new Date().toISOString(),
     host: hostname(),
     operatingSystem: { platform: platform(), release: release(), arch: process.arch },
-    cpu: { model: cpu?.model ?? "NOT_MEASURED", logicalCores: cpus().length || "NOT_MEASURED", speedMHz: cpu?.speed || "NOT_MEASURED" },
+    cpu: { model: cpu?.model?.trim() ?? "NOT_MEASURED", logicalCores: cpus().length || "NOT_MEASURED", speedMHz: cpu?.speed || "NOT_MEASURED" },
     memory: { totalBytes: totalmem(), freeBytesAtCapture: freemem() },
     toolchain: { node: process.version, zig, compilerEnvironment: compiler === "NOT_MEASURED" ? "NOT_MEASURED" : "captured" },
     repository: {
