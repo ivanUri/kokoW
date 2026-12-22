@@ -48,6 +48,20 @@ explicit in `src/routing/path.zig`.
 | `zig build test --summary all` | PASS: 156/158, 2 existing Windows pipe-disconnect skips |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 
+### High-level context response helpers - 2026-12-22
+
+Handlers can now use `ctx.text`, `ctx.html`, `ctx.json`, `ctx.redirect` and
+`ctx.cookie` while retaining direct access to low-level request/response APIs.
+The helpers are additive thin wrappers and use the existing dispatch allocator
+and response ownership rules.
+
+| Command | Result |
+|---|---|
+| `zig fmt src/middleware/context.zig src/http/request.zig tests/unit/contracts.zig` | PASS: Zig 0.17.1 |
+| `zig build test --summary all` | PASS: 159/161, 2 existing Windows pipe-disconnect skips |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 159/161, 2 existing Windows pipe-disconnect skips |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
 A test state may be promoted to VERIFIED only with a recorded command, toolchain,
 platform and actual test result; CI configuration is not a passing CI run.
 

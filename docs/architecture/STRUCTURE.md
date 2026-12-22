@@ -88,7 +88,7 @@ owns the destination stream.
 | `runtime` | listener, connection, transport I/O, deadlines, cancellation, dispatch execution | route matching policy, IDL compiler semantics |
 | `http` | method/target/headers/body/response types, protocol validation and framing contracts | listener ownership, application services |
 | `routing` | route registration, matching, params, bounded path normalization and query decoding | socket/transport details |
-| `middleware` | ordered request/response interception contracts | socket access and business persistence |
+| `middleware` | ordered request/response interception contracts, borrowed request helpers and high-level response conveniences | socket access and business persistence |
 | `services` | typed registry and service lifecycle contracts | global mutable application state |
 | `contract` | Koko IDL adapter boundary, versioned HTTP mapping, field validation and generated contract consumption | a duplicate IDL compiler or HTTP server |
 | `security` | security policy interfaces and enforcement adapters | mandatory provider dependencies in core |
@@ -124,6 +124,8 @@ particular:
 - Routing owns only bounded query syntax and decoding; application-specific
   query objects and repeated-key policy remain above the framework boundary.
 - Middleware depends on request/response contracts, never on transport.
+- `Context` response helpers delegate to canonical HTTP constructors and use
+  only the request-scoped allocator; they do not create a second runtime.
 - Runtime calls an explicit dispatch interface; it does not import an example.
 - Contract adapters map generated types to application handlers without owning
   the HTTP runtime.

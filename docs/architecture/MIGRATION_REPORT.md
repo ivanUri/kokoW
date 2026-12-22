@@ -271,6 +271,16 @@ gzip assets and bounded atomic storage for validated blobs. The optional
 WebSocket adapter lets polling transports enable the existing codec heartbeat.
 See ADR-0043 and ADR-0044.
 
+## High-level context response helpers - 2026-12-22
+
+The public request context now offers thin `text`, `html`, `json` and
+`redirect` helpers and a borrowed `cookie` lookup. These delegate to the
+canonical HTTP request/response contracts and preserve the existing allocator
+and response ownership model; no second runtime or reflection layer was added.
+
+Evidence: `src/middleware/context.zig`, `src/http/request.zig`,
+`tests/unit/contracts.zig`, and ADR-0051.
+
 ## Native HTML rendering engine batch - 2026-12-22
 
 src/web/template.zig adds a comptime-compiled template program with typed

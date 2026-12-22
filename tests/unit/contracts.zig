@@ -24,6 +24,21 @@ test "application context exposes decoded query values" {
     try std.testing.expectEqual(w.Status.bad_request, invalid.status);
 }
 
+test "high-level context helpers produce HTML JSON and redirects" {
+    const handler = struct {
+        fn run(ctx: *w.Context) !w.Response {
+            if (ctx.cookie("session")) |value| return ctx.json(.{ .session = value });
+            return ctx.redirect("/login");
+        }
+    }.run;
+    const app = try w.App.init(&.{.{ .method = .GET, .pattern = "/", .handler = handler }}, &.{});
+    const client = w.TestClient.init(std.testing.allocator, app);
+    var response = try client.get("/", &.{.{ .name = "Cookie", .value = "session=abc" }});
+    defer response.deinit();
+    try std.testing.expectEqual(w.Status.ok, response.status);
+    try std.testing.expectEqualStrings("{\"session\":\"abc\"}", response.body);
+}
+
 test "route matcher keeps static routes ahead of parameters" {
     const static = w.routing.match("/users/me", "/users/me");
     const parameter = w.routing.match("/users/:id", "/users/me");

@@ -109,12 +109,12 @@
       "module_id": "middleware",
       "path": "src/middleware",
       "responsibility": "ordered request/response interception contracts and composition",
-      "public_api": ["Middleware", "MiddlewareChain", "Next"],
+      "public_api": ["Middleware", "MiddlewareChain", "Next", "Context", "Context.text", "Context.html", "Context.json", "Context.redirect", "Context.redirectWithStatus", "Context.cookie"],
       "allowed_dependencies": ["core", "http", "routing", "services", "observability", "runtime"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Middleware depends on contracts rather than socket details", "Ordering, short-circuit and error propagation are tested"],
-      "actual_evidence": ["src/middleware/middleware.zig", "src/middleware/context.zig", "src/middleware/chain.zig"],
+      "actual_evidence": ["src/middleware/middleware.zig", "src/middleware/context.zig", "src/middleware/chain.zig", "src/http/request.zig", "tests/unit/contracts.zig", "docs/architecture/adr/0051-context-response-helpers.md"],
       "blockers": []
     },
     {

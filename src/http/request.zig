@@ -62,6 +62,22 @@ pub const Request = struct {
         return null;
     }
 
+    /// Return the first borrowed cookie value with the requested name. Cookie
+    /// values remain encoded and are never copied; callers own any validation,
+    /// signing or decoding policy beyond the header grammar.
+    pub fn cookie(self: Request, name: []const u8) ?[]const u8 {
+        if (name.len == 0) return null;
+        const header_value = self.header("cookie") orelse return null;
+        var parts = std.mem.splitScalar(u8, header_value, ';');
+        while (parts.next()) |part| {
+            const pair = std.mem.trim(u8, part, " \t");
+            const equals = std.mem.indexOfScalar(u8, pair, '=') orelse continue;
+            if (std.mem.eql(u8, std.mem.trim(u8, pair[0..equals], " \t"), name))
+                return std.mem.trim(u8, pair[equals + 1 ..], " \t");
+        }
+        return null;
+    }
+
     /// Allocates parsed JSON through `allocator`; the returned Parsed value
     /// owns its allocations and must be deinitialized by the caller.
     pub fn parseJson(self: Request, allocator: std.mem.Allocator, comptime T: type) !std.json.Parsed(T) {
@@ -88,4 +104,11 @@ test "request parses typed JSON with caller-owned lifetime" {
     const parsed = try r.parseJson(allocator, struct { value: u32 });
     defer parsed.deinit();
     try std.testing.expectEqual(@as(u32, 42), parsed.value.value);
+}
+
+test "request cookie lookup is borrowed and allocation-free" {
+    const request = try Request.init(.GET, "/", &.{.{ .name = "Cookie", .value = "session=abc; theme=dark" }}, "");
+    try std.testing.expectEqualStrings("abc", request.cookie("session").?);
+    try std.testing.expectEqualStrings("dark", request.cookie("theme").?);
+    try std.testing.expect(request.cookie("missing") == null);
 }
