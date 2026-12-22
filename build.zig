@@ -31,6 +31,8 @@ pub fn build(b: *std.Build) !void {
             .optimize = optimize,
         }),
     });
+    // `doctor` must judge a port exactly as the server will.
+    cli.root_module.addAnonymousImport("listener", .{ .root_source_file = b.path("src/runtime/listener.zig") });
     b.installArtifact(cli);
     b.step("cli", "Build the KokoW developer CLI").dependOn(&cli.step);
 

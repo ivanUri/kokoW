@@ -1489,3 +1489,13 @@ peers. Fixed in `src/runtime/socket_windows.zig` (ADR-0067).
 | second server on a port already in use | FAIL: binds without error; `doctor` reports the port free |
 
 `release.yml`, `update-pin.ts` and the `frontend` CI job have not been run.
+
+### Port sharing defect fixed - 2026-12-23
+
+| Command / probe (Zig 0.17.1) | Result |
+|---|---|
+| Windows 10: `zig build test --summary all` | PASS: 188/188 |
+| Windows 10: second server on a busy port; `doctor` with a server on 8080 | PASS: `AddressInUse`; port reported unavailable |
+| Windows 10: ten immediate restarts after killing a server with 20 live clients | PASS: 10/10 started |
+| Linux (static musl build, Alpine under WSL2): unit, integration, CLI, taxonomy, smoke, SIGTERM drain, busy port, restart | PASS |
+| `zig build` for `aarch64-macos` and `x86_64-macos` | PASS: cross-build only |

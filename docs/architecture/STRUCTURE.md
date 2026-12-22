@@ -303,6 +303,8 @@ wakeup. See [ADR 0044](adr/0044-websocket-poll-driven-heartbeat.md).
 Finite socket timeouts remain runtime-owned. On Windows the runtime issues socket
 reads and writes itself so it can bound and cancel them; see
 [ADR 0067](adr/0067-windows-overlapped-socket-io.md).
+The runtime also creates the listening socket, so two servers cannot share a
+port; see [ADR 0068](adr/0068-exclusive-listening-socket.md).
 Request head and body share one absolute read deadline, and socket timeouts are
 finite by default; see [ADR 0065](adr/0065-absolute-request-read-deadline.md).
 Connection threads are bounded separately from handler slots; see

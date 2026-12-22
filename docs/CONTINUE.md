@@ -5,32 +5,13 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ## Bắt đầu từ đâu (cập nhật 2026-12-23)
 
-- kokoW: nhánh `feat/phase1-runtime-verification`, chưa push, chưa merge `main`.
-- koko-idl (`../koko-idl`): nhánh `fix/quiet-successful-generation`, chưa push.
-- Đọc `AGENTS.md` trước. Đổi ranh giới hoặc public API cần ADR (tiếp từ 0068).
+- kokoW và koko-idl: làm trên `main`; `git pull` trước khi bắt đầu.
+- Đọc `AGENTS.md` trước. Đổi ranh giới hoặc public API cần ADR (tiếp từ 0069).
 - Hỏi chủ repo trước khi push, tag hoặc release.
 - Mục tiêu đã chốt: production trên Windows và macOS; app đầu tiên là
   `../koko-webv2`; chưa cần xác thực; license MIT.
 
-## 1. Lỗi đã biết, sửa trước
-
-### Hai server cùng bind được một port
-
-Trên Windows 10, chạy server thứ hai vào port đang dùng vẫn thành công và không
-báo gì. `kokow doctor` cũng báo `port 8080 is free` khi server đang chạy ở đó.
-
-- Nguyên nhân: `src/runtime/server.zig` gọi
-  `address.listen(io, .{ .reuse_address = true })`. Trong Zig 0.17.1, cờ này đặt
-  `SO_REUSEADDR` trên Windows, và cả `SO_REUSEPORT` trên POSIX
-  (`std/Io/Threaded.zig`). Linux và macOS chưa được chạy thử.
-- Hệ quả: thông báo `cannot listen on ...` và mục tương ứng trong
-  `docs/TROUBLESHOOTING.md` không xảy ra với port bận.
-- Lưu ý khi sửa: trên POSIX, bỏ hẳn cờ sẽ làm restart lỗi vì `TIME_WAIT`; cần
-  `SO_REUSEADDR` mà không có `SO_REUSEPORT`.
-- Nghiệm thu: test bind lần hai phải lỗi trên cả ba hệ điều hành; restart ngay
-  sau khi dừng vẫn được; `doctor` báo port bận.
-
-## 2. Phần còn thiếu theo plan
+## 1. Phần còn thiếu theo plan
 
 ### Phase 1: runtime
 
@@ -59,8 +40,7 @@ báo gì. `kokow doctor` cũng báo `port 8080 is free` khi server đang chạy 
 
 - [ ] Test cho log lỗi 500. Code đã có (`logFailure` trong
   `src/core/application.zig`), chưa kiểm tra output trên server thật.
-- [ ] Test cho thông báo bind (sau khi sửa mục 1).
-- [ ] Unit test `localDependencyPath`; CLI smoke cho khác ổ đĩa và port bận.
+- [ ] Unit test `localDependencyPath`; CLI smoke cho khác ổ đĩa.
 - [ ] Job `frontend` trong CI mới được viết, chưa chạy lần nào, kể cả local.
 
 ### Phase 4: docs và release
@@ -84,7 +64,7 @@ báo gì. `kokow doctor` cũng báo `port 8080 is free` khi server đang chạy 
   phút; công bố ngân sách p99, error rate, RAM.
 - [ ] Audit dependency và security header.
 
-## 3. Chờ chủ repo hoặc hạ tầng
+## 2. Chờ chủ repo hoặc hạ tầng
 
 - Domain và máy có IP công khai: TLS công khai, DNS, gia hạn chứng chỉ, gỡ
   `noindex`.

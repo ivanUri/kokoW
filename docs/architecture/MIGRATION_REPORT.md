@@ -405,3 +405,8 @@ the same loopback connect timeouts on this host, which also failed
 
 Added `src/runtime/socket_windows.zig` inside the runtime module (ADR-0067). No
 module dependency or required path changed.
+
+## Exclusive listening socket - 2026-12-23
+
+Added `src/runtime/listener.zig` (ADR-0068). `tools/cli` now imports that one
+runtime file as a build module; it depends only on the standard library.

@@ -14,6 +14,7 @@ const transport = @import("transport.zig");
 const concurrent = @import("concurrent.zig");
 const http1 = @import("../http/http1/root.zig");
 const connection = @import("connection.zig");
+const listening = @import("listener.zig");
 const health = @import("health.zig");
 const observability = @import("../observability/events.zig");
 
@@ -698,7 +699,7 @@ pub fn serve(
 
 fn releaseListener(io: std.Io, listener: *std.Io.net.Server, shutdown: ?*ShutdownController) void {
     const already_closed = if (shutdown) |controller| controller.detach(listener) else false;
-    if (!already_closed) listener.deinit(io);
+    if (!already_closed) listening.close(io, listener);
 }
 
 /// Serves until the connection limit is reached or `shutdown.request()` is
@@ -716,7 +717,7 @@ pub fn serveWithShutdown(
 ) !void {
     try options.validate();
     if (options.health) |state| state.markStarting();
-    var listener = address.listen(io, .{ .reuse_address = true }) catch |err| {
+    var listener = listening.listen(address) catch |err| {
         if (options.health) |state| state.markFailed();
         logListenFailure(address, err);
         return err;

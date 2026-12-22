@@ -2,6 +2,7 @@
 //! imported by the native framework runtime.
 const std = @import("std");
 const dev_process = @import("dev_process.zig");
+const listening = @import("listener");
 
 const Template = struct {
     path: []const u8,
@@ -376,8 +377,8 @@ fn atLeast(version: []const u8, minimum: []const u8) bool {
 
 fn portIsFree(io: std.Io, port: u16) bool {
     const address: std.Io.net.IpAddress = .{ .ip4 = .loopback(port) };
-    var listener = address.listen(io, .{}) catch return false;
-    listener.deinit(io);
+    var listener = listening.listen(address) catch return false;
+    listening.close(io, &listener);
     return true;
 }
 

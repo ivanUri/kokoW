@@ -11,6 +11,7 @@ here under **Changed**.
   could previously hold every connection thread (ADR-0067).
 - A request must arrive within one absolute deadline (ADR-0065).
 - A file opened for a single response can be closed after it is sent.
+- A second server can no longer bind a port already in use (ADR-0068).
 
 ### Changed
 
