@@ -1490,6 +1490,22 @@ peers. Fixed in `src/runtime/socket_windows.zig` (ADR-0067).
 
 `release.yml`, `update-pin.ts` and the `frontend` CI job have not been run.
 
+### Performance evidence rerun after latest push - 2026-12-23
+
+The Performance Lab was rerun after the repository advanced to `cb16e22`.
+The standard matrix was split into three complete tracked phases so each result
+could be reviewed and pushed independently: HTTP core 35/35 PASS, routing and
+rendering 60/60 with five retained timeouts, and streaming 15/15 PASS. The
+phase reports and aggregate totals are in
+`docs/PERFORMANCE_BENCHMARK_2026-12-23.md`.
+
+The official endurance profile produced 6/6 observations and two retained
+streaming timeouts at concurrency 50. A stress matrix smoke covered every
+configured concurrency, payload and variant with shortened 1-second scenarios;
+it produced 204/210 observations and retained high-concurrency reset/deadline
+failures. Quick correctness remained 21/21 with zero failures. A new
+three-repetition KokoW/http.zig comparison passed on the same host/config.
+
 ### Port sharing defect fixed - 2026-12-23
 
 | Command / probe (Zig 0.17.1) | Result |
