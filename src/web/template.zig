@@ -360,6 +360,7 @@ const HtmlScanner = struct {
     attribute_has_static: bool = false,
     attribute_has_dynamic: bool = false,
     comment_dash_count: usize = 0,
+    comment_is_comment: bool = false,
     raw_close_stage: usize = 0,
     raw_close_name: []const u8 = "",
 
@@ -469,7 +470,11 @@ const HtmlScanner = struct {
                         self.closing_tag = true;
                         self.state = .tag_name;
                     },
-                    '!' => self.state = .comment,
+                    '!' => {
+                        self.comment_dash_count = 0;
+                        self.comment_is_comment = false;
+                        self.state = .comment;
+                    },
                     else => {
                         self.appendTag(character);
                         self.state = .tag_name;
@@ -532,10 +537,27 @@ const HtmlScanner = struct {
                     self.attribute_has_static = true;
                 },
                 .comment => {
-                    if (character == '-') self.comment_dash_count += 1 else if (character == '>' and self.comment_dash_count >= 2) {
+                    if (!self.comment_is_comment) {
+                        if (character == '-') {
+                            self.comment_dash_count += 1;
+                            if (self.comment_dash_count >= 2) {
+                                self.comment_is_comment = true;
+                                self.comment_dash_count = 0;
+                            }
+                        } else if (character == '>') {
+                            self.state = .text;
+                            self.comment_dash_count = 0;
+                        } else {
+                            self.comment_dash_count = 0;
+                        }
+                    } else if (character == '-') {
+                        self.comment_dash_count += 1;
+                    } else if (character == '>' and self.comment_dash_count >= 2) {
                         self.state = .text;
                         self.comment_dash_count = 0;
-                    } else self.comment_dash_count = 0;
+                    } else {
+                        self.comment_dash_count = 0;
+                    }
                 },
             }
         }
