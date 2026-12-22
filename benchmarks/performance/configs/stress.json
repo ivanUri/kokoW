@@ -11,5 +11,10 @@
   "maxProcessRssBytes": 2147483648,
   "startupTimeoutMs": 20000,
   "requestTimeoutMs": 10000,
-  "safety": { "maxConcurrency": 10000, "maxDurationMs": 300000 }
+  "monitoring": "on",
+  "maxLoadGeneratorCpuPercent": 110,
+  "maxSockets": 1000,
+  "drainMs": 100,
+  "cooldownMs": 100,
+  "safety": { "maxConcurrency": 10000, "maxDurationMs": 300000, "maxScenarioMs": 180000 }
 }

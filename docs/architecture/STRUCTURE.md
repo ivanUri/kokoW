@@ -205,12 +205,15 @@ Every new error path needs a deterministic test at the owning boundary.
 `benchmarks/performance` is the official Performance Lab boundary. Zig owns
 native workload applications and TypeScript owns orchestration, process
 supervision, response-contract validation, resource sampling, statistics,
-regression comparison and report generation. Generated runs are immutable
-artifacts and are not production dependencies. An adapter without a pinned
-build and equivalent response contract is `NOT_SUPPORTED`, never a placeholder
-score. The result contract includes startup-to-first-valid-response, sampled
-RSS/CPU and an explicit `INCONCLUSIVE` state when comparison evidence is
-insufficient.
+regression comparison and report generation. Resource monitoring is isolated
+in a child worker; the runner records effective configuration, immutable
+checksums, open/closed load mode, connection lifecycle and attempted versus
+successful requests. Generated runs are immutable artifacts and are not
+production dependencies. An adapter without a pinned build and equivalent
+response contract is `NOT_SUPPORTED`, never a placeholder score. The result
+contract includes spawn/listen/first-valid-response phases, sampled RSS/CPU,
+MAD/CV regression evidence and explicit `REGRESSION`, `INVALID`, `INCONCLUSIVE`
+and `NOT_RUN` states.
 
 The existing colocated tests remain valid during migration, but a subsystem is
 not considered migrated until its tests move with its implementation or an

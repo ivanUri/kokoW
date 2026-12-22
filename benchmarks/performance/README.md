@@ -25,8 +25,10 @@ node benchmarks/performance/harness/runner.ts --profile quick --framework kokow
 
 Useful options are `--framework`, `--workload`, `--profile`, `--concurrency`,
 `--payload` (bytes), `--duration` and `--warmup` (milliseconds), `--repeats`,
-`--optimize`, `--baseline`, and `--output`. `--baseline` must point to a verified prior run;
-the runner never invents or silently promotes a baseline.
+`--monitoring on|off`, `--mode closed|open`, `--rate` (requests/second),
+`--max-load-cpu` (percent), `--optimize`, `--baseline`, and `--output`.
+`--baseline` must point to a verified prior run; the runner never invents or
+silently promotes a baseline. `--output` must name a new directory.
 
 The current repository contains one executable adapter: `kokow`. The requested
 third-party adapters are represented by an explicit support matrix in
@@ -35,25 +37,32 @@ buildable configuration is added. No cross-framework number is reported for an
 unsupported adapter.
 
 Results are immutable run directories under `results/` and are ignored by Git.
-Each run contains the exact configuration, environment fingerprint, raw
-observations, validation, summary, CSV and generated Markdown report. A result
-is only comparable when the environment and workload contract match.
+Each run contains the exact effective configuration, environment fingerprint,
+raw observations, validation, summary, CSV, commands, SHA-256 checksums and
+generated Markdown report. Resource monitoring runs in a child worker so
+PowerShell/`ps`/`/proc` sampling cannot block the load-generator event loop.
+A result is only comparable when the full environment/toolchain/configuration
+and symmetric workload contract match.
 
 ## Status vocabulary
 
-`PASS`, `FAIL`, `BUILD_FAILED`, `NOT_SUPPORTED`, `NOT_MEASURED`, `SKIPPED`,
-`BLOCKED`, and `INCONCLUSIVE` are deliberately distinct. In particular,
-missing baseline data is `INCONCLUSIVE`, not a passing regression gate.
+`PASS`, `REGRESSION`, `INVALID`, `INCONCLUSIVE`, `NOT_SUPPORTED`, `NOT_RUN`,
+`FAIL`, `BUILD_FAILED`, `NOT_MEASURED`, `SKIPPED`, and `BLOCKED` are deliberately
+distinct. In particular, missing baseline data is `INCONCLUSIVE`, not a
+passing regression gate; an incompatible or asymmetric baseline is `INVALID`.
 
 ## Scope
 
 The first native adapter covers real loopback HTTP requests for plaintext,
 JSON, empty/header responses, POST body parsing (including chunked requests),
 keep-alive versus connection churn, 404 handling, parameter/query/wildcard
-route matching, compile-time and sized buffered template rendering, and
-streamed template rendering. The harness validates complete response bodies,
-status, media type and declared headers. It records startup-to-first-valid-
-response, process RSS and CPU samples when the host exposes them. It does not
-claim allocation counts, hardware counters, or endurance completion when those
-instruments were not available or the configured duration was not actually
-run.
+route matching, compile-time and sized buffered template rendering, dynamic
+loop/conditional/escaping/Unicode rendering, and streamed template rendering.
+The harness validates complete response bodies, status, content length when
+declared, media type, declared headers, JSON semantics and SHA-256 checksums.
+It records spawn/listen/first-valid-response startup phases, attempted versus
+completed versus successful requests, in-flight/achieved concurrency,
+connection creation/reuse, RSS/CPU samples, open-loop and closed-loop mode,
+drain and cooldown. It does not claim allocation counts, hardware counters, or
+endurance completion when those instruments were not available or the
+configured duration was not actually run.

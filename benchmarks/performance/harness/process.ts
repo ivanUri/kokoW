@@ -1,9 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createConnection } from "node:net";
+import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 import { freePort } from "../../../scripts/loopback.ts";
 
-export type ManagedProcess = { child: ChildProcess; port: number; stderr: () => string; stop: () => Promise<{ code: number | null; signal: NodeJS.Signals | null; portReleased: boolean }> };
+export type ManagedProcess = { child: ChildProcess; port: number; spawnMs: number; listenMs: number; stderr: () => string; stop: () => Promise<{ code: number | null; signal: NodeJS.Signals | null; portReleased: boolean }> };
 
 function listening(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -37,25 +38,32 @@ async function killTree(child: ChildProcess): Promise<void> {
 
 export async function startProcess(binary: string, args: readonly string[], startupTimeoutMs: number, cwd: string): Promise<ManagedProcess> {
   const port = await freePort();
+  const spawnStarted = performance.now();
   const child = spawn(binary, [String(port), ...args], { cwd, stdio: ["ignore", "ignore", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
   let errorText = "";
   child.stderr?.setEncoding("utf8").on("data", chunk => { errorText = (errorText + String(chunk)).slice(-16384); });
   const exit = exited(child);
   const deadline = Date.now() + startupTimeoutMs;
   try {
-    // Do not probe with a disposable TCP/HTTP connection here. The native
-    // Windows threaded transport keeps the first keep-alive connection in its
-    // worker lifecycle; the scenario warm-up is the real protocol readiness
-    // check and validates the expected route body.
-    const startupGate = Date.now() + 500;
-    while (Date.now() < deadline && Date.now() < startupGate) {
+    await new Promise<void>((resolve, reject) => {
+      child.once("spawn", () => resolve());
+      child.once("error", reject);
+    });
+    let listenMs: number | null = null;
+    while (Date.now() < deadline) {
       if (child.exitCode !== null) throw new Error(`benchmark server exited during startup: ${errorText}`);
+      if (await listening(port)) {
+        listenMs = performance.now() - spawnStarted;
+        break;
+      }
       await delay(100);
     }
-    if (Date.now() >= deadline || child.exitCode !== null) throw new Error(`benchmark server process readiness timeout: ${errorText}`);
+    if (listenMs === null || child.exitCode !== null) throw new Error(`benchmark server listen timeout: ${errorText}`);
     return {
       child,
       port,
+      spawnMs: performance.now() - spawnStarted,
+      listenMs,
       stderr: () => errorText,
       stop: async () => {
         await killTree(child);

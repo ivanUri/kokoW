@@ -25,3 +25,11 @@ test("validator enforces media type and declared headers", () => {
   assert.equal(validateResponse(reply("ok", 200, { "content-type": "application/json" }), 200, "ok", 10, { expectedContentType: "text/plain" }).ok, false);
   assert.equal(validateResponse(reply("ok", 200, { "content-type": "text/plain" }), 200, "ok", 10, { expectedHeaders: { "x-contract": "present" } }).ok, false);
 });
+
+test("validator checks content length and JSON semantics", () => {
+  const valid = { status: 200, headers: { "content-length": "7", "content-type": "application/json" }, body: Buffer.from('{"ok":1}'), elapsedMs: 1 };
+  assert.equal(validateResponse(valid, 200, '{"ok":1}', 32, { expectedContentType: "application/json", expectedJson: { ok: 1 } }).ok, false);
+  const corrected = { ...valid, headers: { ...valid.headers, "content-length": "8" } };
+  assert.equal(validateResponse(corrected, 200, '{"ok":1}', 32, { expectedContentType: "application/json", expectedJson: { ok: 1 } }).ok, true);
+  assert.equal(validateResponse({ ...corrected, body: Buffer.from('{"ok":2}') }, 200, '{"ok":2}', 32, { expectedContentType: "application/json", expectedJson: { ok: 1 } }).ok, false);
+});

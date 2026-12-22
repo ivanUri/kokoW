@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export type Validation = { ok: boolean; reason?: string; expectedStatus: number; actualStatus: number; expectedBytes?: number; actualBytes: number };
 
 export type HttpReply = { status: number; headers: Record<string, string | string[] | undefined>; body: Buffer; elapsedMs: number };
@@ -5,6 +7,8 @@ export type HttpReply = { status: number; headers: Record<string, string | strin
 export type ResponseContract = {
   expectedContentType?: string;
   expectedHeaders?: Record<string, string>;
+  expectedJson?: Record<string, unknown>;
+  expectedSha256?: string;
 };
 
 function headerValue(reply: HttpReply, name: string): string | undefined {
@@ -33,11 +37,26 @@ export function validateResponse(
       return { ok: false, reason: `expected content-type ${contract.expectedContentType}, got ${actual ?? "missing"}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
     }
   }
+  const contentLength = headerValue(reply, "content-length");
+  if (contentLength !== undefined && (!/^\d+$/.test(contentLength) || Number(contentLength) !== reply.body.length)) {
+    return { ok: false, reason: `content-length ${contentLength} did not match received body length ${reply.body.length}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+  }
   for (const [name, expectedValue] of Object.entries(contract.expectedHeaders ?? {})) {
     const actual = headerValue(reply, name);
     if (actual?.toLowerCase() !== expectedValue.toLowerCase()) {
       return { ok: false, reason: `expected header ${name}: ${expectedValue}, got ${actual ?? "missing"}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
     }
+  }
+  if (contract.expectedJson) {
+    let actual: unknown;
+    try { actual = JSON.parse(reply.body.toString("utf8")); } catch { actual = undefined; }
+    if (JSON.stringify(actual) !== JSON.stringify(contract.expectedJson)) {
+      return { ok: false, reason: "JSON response semantics did not match the workload contract", expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+    }
+  }
+  if (contract.expectedSha256) {
+    const actual = createHash("sha256").update(reply.body).digest("hex");
+    if (actual !== contract.expectedSha256) return { ok: false, reason: `response SHA-256 ${actual} did not match expected ${contract.expectedSha256}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
   }
   const bodyOk = expected ? reply.body.equals(expected) : (expectedBody as (body: Buffer) => boolean)(reply.body);
   if (!bodyOk) return { ok: false, reason: "complete response body did not match the workload contract", expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };

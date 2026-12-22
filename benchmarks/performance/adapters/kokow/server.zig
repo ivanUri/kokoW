@@ -4,6 +4,11 @@ const w = @import("kokow");
 
 const PageModel = struct {};
 const Page = w.Template("<main><h1>KokoW</h1><p>benchmark</p></main>", PageModel);
+const DynamicItem = struct { name: []const u8 };
+const DynamicPageModel = struct { title: []const u8, note: ?[]const u8, items: []const DynamicItem, show_footer: bool };
+const DynamicPage = w.Template("<main><h1>{{ title }}</h1>{% if note %}<p>{{ note }}</p>{% endif %}<ul>{% for item in items %}<li>{{ item.name }}</li>{% endfor %}</ul>{% if show_footer %}<footer>ok</footer>{% endif %}</main>", DynamicPageModel);
+const dynamic_items = [_]DynamicItem{ .{ .name = "<alpha>" }, .{ .name = "βeta & gamma" } };
+const dynamic_model = DynamicPageModel{ .title = "Koko <performance>", .note = "A & B", .items = &dynamic_items, .show_footer = true };
 const Static = w.web.template.StaticPage("<!doctype html><title>KokoW static</title>");
 
 fn health(ctx: *w.Context) !w.Response {
@@ -46,6 +51,10 @@ fn render(ctx: *w.Context) !w.Response {
     return Page.response(ctx.allocator, &.{});
 }
 
+fn renderDynamic(ctx: *w.Context) !w.Response {
+    return DynamicPage.response(ctx.allocator, &dynamic_model);
+}
+
 fn renderSized(ctx: *w.Context) !w.Response {
     const raw_size = ctx.param("bytes") orelse return ctx.text("missing size").withStatus(.bad_request);
     const size = std.fmt.parseInt(usize, raw_size, 10) catch return ctx.text("invalid size").withStatus(.bad_request);
@@ -61,6 +70,10 @@ fn staticPage(_: *w.Context) !w.Response {
 
 fn stream(ctx: *w.Context) !w.Response {
     return Page.streaming(ctx.allocator, .{});
+}
+
+fn streamDynamic(ctx: *w.Context) !w.Response {
+    return DynamicPage.streaming(ctx.allocator, dynamic_model);
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -84,8 +97,21 @@ pub fn main(init: std.process.Init) !void {
     try app.get("/wild/*path", wildcard);
     try app.get("/query", query);
     try app.get("/render", render);
+    try app.get("/render/dynamic", renderDynamic);
     try app.get("/render/size/:bytes", renderSized);
     try app.get("/static", staticPage);
     try app.get("/stream", stream);
-    try app.runWithSignals(init);
+    try app.get("/stream/dynamic", streamDynamic);
+    // The benchmark fixture opts out of the runtime's conservative per-
+    // connection request cap so keep-alive measurements do not confound
+    // connection reuse with an adapter-forced close. `http.connection-churn`
+    // still sends an explicit close header for the contrasting workload.
+    var runtime = try app.build();
+    defer runtime.deinit() catch {};
+    try runtime.start();
+    defer runtime.shutdown() catch {};
+    const address = try std.Io.net.IpAddress.parse("127.0.0.1", port);
+    var server_options = w.server.Options.fromConfig(runtime.config);
+    server_options.max_requests_per_connection = null;
+    try w.server.serve(init.io, init.gpa, address, runtime.app, server_options);
 }

@@ -8,6 +8,8 @@ export type Summary = {
   p95: number | null;
   p99: number | null;
   standardDeviation: number | null;
+  medianAbsoluteDeviation: number | null;
+  coefficientOfVariation: number | null;
 };
 
 export function percentile(values: readonly number[], fraction: number): number | null {
@@ -19,19 +21,23 @@ export function percentile(values: readonly number[], fraction: number): number 
 }
 
 export function summarize(values: readonly number[]): Summary {
-  if (values.length === 0) return { count: 0, min: null, median: null, mean: null, max: null, p50: null, p95: null, p99: null, standardDeviation: null };
+  if (values.length === 0) return { count: 0, min: null, median: null, mean: null, max: null, p50: null, p95: null, p99: null, standardDeviation: null, medianAbsoluteDeviation: null, coefficientOfVariation: null };
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
   const variance = values.reduce((sum, value) => sum + ((value - mean) ** 2), 0) / values.length;
+  const median = percentile(values, 0.5);
+  const medianAbsoluteDeviation = median === null ? null : percentile(values.map(value => Math.abs(value - median)), 0.5);
   return {
     count: values.length,
     min: Math.min(...values),
-    median: percentile(values, 0.5),
+    median,
     mean,
     max: Math.max(...values),
     p50: percentile(values, 0.5),
     p95: percentile(values, 0.95),
     p99: percentile(values, 0.99),
     standardDeviation: Math.sqrt(variance),
+    medianAbsoluteDeviation,
+    coefficientOfVariation: mean !== 0 ? Math.sqrt(variance) / Math.abs(mean) : null,
   };
 }
 

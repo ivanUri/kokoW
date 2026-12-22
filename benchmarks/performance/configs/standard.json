@@ -6,10 +6,15 @@
   "concurrency": [1],
   "payloadBytes": [128],
   "optimize": "ReleaseFast",
-  "workloads": ["http.plaintext", "http.keepalive", "http.connection-churn", "http.json", "http.headers", "http.echo", "http.echo.chunked", "http.not-found", "routing.parameter", "routing.wildcard", "routing.query", "render.template", "render.static", "render.buffered.1k", "render.buffered.100k", "streaming.template"],
+  "workloads": ["http.plaintext", "http.keepalive", "http.json", "http.headers", "http.echo", "http.echo.chunked", "http.not-found", "routing.parameter", "routing.wildcard", "routing.query", "render.template", "render.dynamic", "render.static", "render.buffered.1k", "render.buffered.100k", "streaming.template", "streaming.dynamic"],
+  "monitoring": "on",
+  "maxLoadGeneratorCpuPercent": 110,
+  "maxSockets": 1000,
+  "drainMs": 100,
+  "cooldownMs": 100,
   "maxResponseBytes": 2097152,
   "maxProcessRssBytes": 1073741824,
   "startupTimeoutMs": 15000,
   "requestTimeoutMs": 5000,
-  "safety": { "maxConcurrency": 1000, "maxDurationMs": 300000 }
+  "safety": { "maxConcurrency": 1000, "maxDurationMs": 300000, "maxScenarioMs": 180000 }
 }

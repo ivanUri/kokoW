@@ -1,54 +1,42 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
 
-export type ResourceSample = { at: string; rssBytes: number | string; cpuPercent: number | string; source: string };
-type ProcessReading = { rssBytes: number | string; cpuTimeMs?: number; directCpuPercent?: number; source: string };
+export type ResourceSample = { at: string; monotonicMs: number; rssBytes: number | string; cpuPercent: number | string; source: string };
+export type MonitorResult = { samples: ResourceSample[]; stopOverheadMs: number };
 
-function processSample(pid: number): ProcessReading {
-  if (process.platform === "win32") {
-    try {
-      const raw = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-Process -Id ${pid} | Select-Object WorkingSet64,CPU | ConvertTo-Json -Compress)`], { encoding: "utf8", timeout: 3000, windowsHide: true });
-      const value = JSON.parse(raw) as { WorkingSet64?: number; CPU?: number };
-      return { rssBytes: value.WorkingSet64 ?? "NOT_MEASURED", cpuTimeMs: typeof value.CPU === "number" ? value.CPU * 1000 : undefined, source: "PowerShell Get-Process CPU delta" };
-    } catch { return { rssBytes: "NOT_MEASURED", source: "PowerShell unavailable" }; }
-  }
-  if (process.platform === "linux") {
-    try {
-      const status = readFileSync(`/proc/${pid}/status`, "utf8");
-      const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-      const rss = /^VmRSS:\s+(\d+)\s+kB/m.exec(status);
-      const endOfName = stat.lastIndexOf(") ");
-      const fields = endOfName >= 0 ? stat.slice(endOfName + 2).split(/\s+/) : [];
-      const userTicks = Number(fields[11]);
-      const systemTicks = Number(fields[12]);
-      const cpuTimeMs = Number.isFinite(userTicks) && Number.isFinite(systemTicks) ? (userTicks + systemTicks) * 10 : undefined;
-      return { rssBytes: rss ? Number(rss[1]) * 1024 : "NOT_MEASURED", cpuTimeMs, source: "/proc status+stat CPU delta" };
-    } catch { return { rssBytes: "NOT_MEASURED", source: "/proc unavailable" }; }
-  }
-  try {
-    const raw = execFileSync("ps", ["-o", "rss=,%cpu=", "-p", String(pid)], { encoding: "utf8", timeout: 3000 }).trim();
-    const match = /^(\d+)\s+([\d.]+)$/.exec(raw);
-    return { rssBytes: match ? Number(match[1]) * 1024 : "NOT_MEASURED", directCpuPercent: match ? Number(match[2]) : undefined, source: "ps RSS+CPU" };
-  } catch { return { rssBytes: "NOT_MEASURED", source: "ps unavailable" }; }
-}
-
-export function monitor(pid: number, intervalMs = 250) {
+export function monitor(pid: number, intervalMs = 250, enabled = true) {
+  if (!enabled) return { stop: async (): Promise<MonitorResult> => ({ samples: [], stopOverheadMs: 0 }) };
+  const workerPath = fileURLToPath(new URL("./monitor-worker.ts", import.meta.url));
+  const stripTypes = process.execArgv.filter(argument => argument === "--experimental-strip-types" || argument === "--no-warnings");
+  const worker = spawn(process.execPath, [...stripTypes, workerPath, String(pid), String(intervalMs)], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
   const samples: ResourceSample[] = [];
-  let previous = processSample(pid);
-  let previousAt = performance.now();
-  const append = () => {
-    const current = processSample(pid);
-    const now = performance.now();
-    const wallMs = now - previousAt;
-    const cpuPercent = current.directCpuPercent ?? (current.cpuTimeMs !== undefined && previous.cpuTimeMs !== undefined && wallMs > 0
-      ? Math.max(0, (current.cpuTimeMs - previous.cpuTimeMs) / wallMs * 100)
-      : "NOT_MEASURED");
-    samples.push({ at: new Date().toISOString(), rssBytes: current.rssBytes, cpuPercent, source: current.source });
-    previous = current;
-    previousAt = now;
+  let buffer = "";
+  worker.stdout?.setEncoding("utf8").on("data", chunk => {
+    buffer += String(chunk);
+    while (true) {
+      const newline = buffer.indexOf("\n");
+      if (newline < 0) break;
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (!line) continue;
+      try { samples.push(JSON.parse(line) as ResourceSample); } catch { /* malformed worker output is excluded from evidence */ }
+    }
+  });
+  const closed = new Promise<void>(resolve => worker.once("close", () => resolve()));
+  return {
+    stop: async (): Promise<MonitorResult> => {
+      const started = performance.now();
+      if (worker.exitCode === null) {
+        worker.stdin?.write("stop\n");
+        worker.stdin?.end();
+        await Promise.race([closed, new Promise(resolve => setTimeout(resolve, 3000))]);
+        if (worker.exitCode === null) worker.kill();
+      }
+      if (buffer.trim()) {
+        try { samples.push(JSON.parse(buffer.trim()) as ResourceSample); } catch { /* ignore incomplete line */ }
+      }
+      return { samples, stopOverheadMs: performance.now() - started };
+    },
   };
-  samples.push({ at: new Date().toISOString(), rssBytes: previous.rssBytes, cpuPercent: "NOT_MEASURED", source: previous.source });
-  const timer = setInterval(append, intervalMs);
-  return { stop: () => { clearInterval(timer); append(); return samples; } };
 }
