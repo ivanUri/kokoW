@@ -768,6 +768,7 @@ pub fn Template(comptime source: []const u8, comptime Model: type) type {
 /// Compose a layout and body at build time by replacing the literal slot
 /// marker. The body is compiled as part of the resulting program.
 pub fn Layout(comptime layout_source: []const u8, comptime body_source: []const u8, comptime Model: type) type {
+    @setEvalBranchQuota(5_000_000);
     const marker = "{{{slot}}}";
     const marker_pos = std.mem.indexOf(u8, layout_source, marker) orelse @compileError("layout is missing {{{slot}}}");
     if (findFrom(layout_source, marker_pos + marker.len, marker) != null) {
