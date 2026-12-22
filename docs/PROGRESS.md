@@ -55,6 +55,19 @@ Handlers can now use `ctx.text`, `ctx.html`, `ctx.json`, `ctx.redirect` and
 The helpers are additive thin wrappers and use the existing dispatch allocator
 and response ownership rules.
 
+### Native CLI workflow and scaffold batch - 2026-12-22
+
+The native CLI now has `run`, `check`, `doctor`, and non-overwriting source
+generators for route/module/middleware/service leaves. It remains a thin Zig
+build orchestrator and does not add a package manager or runtime dependency.
+
+| Command | Result |
+|---|---|
+| `zig fmt tools/cli/src/main.zig` | PASS: Zig 0.17.1 |
+| `zig build` and `zig build cli` | PASS: Windows x64 |
+| `kokow --help`, `kokow doctor`, `kokow check` | PASS; architecture check reports 0 errors and 0 warnings |
+| native generator smoke for route/module/middleware/service plus duplicate-file rejection | PASS |
+
 | Command | Result |
 |---|---|
 | `zig fmt src/middleware/context.zig src/http/request.zig tests/unit/contracts.zig` | PASS: Zig 0.17.1 |

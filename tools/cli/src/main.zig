@@ -57,10 +57,11 @@ const fullstack = [_]Template{
     .{ .path = "README.md", .contents = @embedFile("templates/project/fullstack/README.md") },
 };
 
-const ProjectCommand = enum { build_cmd, test_cmd, generate_cmd };
+const ProjectCommand = enum { build_cmd, test_cmd, generate_cmd, run_cmd };
+const ScaffoldKind = enum { route, module, middleware, service };
 const cli_version = "0.1.0-dev";
-const pinned_framework = "https://github.com/ivanUri/kokoW#2e1c9f477dc42ccd02bc074f29bf187f9801902e";
-const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulo0-CQC4wTH0hmsJ1tYDmIVCcrFk1keLi6LHRav1";
+const pinned_framework = "https://github.com/ivanUri/kokoW#eaa4633ed71df4255fd1a97e523276b81ff635b9";
+const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulvUQEQA5xprD4LlDHajygP_zi1QLJgeZhkmKDpHp";
 
 pub fn main(init: std.process.Init) !void {
     const allocator = init.arena.allocator();
@@ -85,8 +86,12 @@ pub fn main(init: std.process.Init) !void {
         return runProjectCommand(init.io, allocator, .test_cmd, args[2..]);
     }
     if (std.mem.eql(u8, args[1], "generate")) {
+        if (args.len >= 3) if (parseScaffoldKind(args[2])) |kind| return generateScaffold(init.io, allocator, kind, args[3..]);
         return runProjectCommand(init.io, allocator, .generate_cmd, args[2..]);
     }
+    if (std.mem.eql(u8, args[1], "run")) return runProjectCommand(init.io, allocator, .run_cmd, args[2..]);
+    if (std.mem.eql(u8, args[1], "check")) return checkProject(init.io, allocator, args[2..]);
+    if (std.mem.eql(u8, args[1], "doctor")) return doctor(init.io, allocator);
     return usage();
 }
 
@@ -97,9 +102,56 @@ fn usage() !void {
 
 fn printHelp() void {
     std.debug.print(
-        "KokoW native CLI {s}\n\nUsage:\n  kokow new <name> [--template minimal|api|fullstack] [--framework-path PATH]\n  kokow dev [--no-generate] [zig build options] [-- app arguments]\n  kokow build [zig build options]\n  kokow test [zig build options]\n  kokow generate [zig build options]\n  kokow --help\n  kokow --version\n",
+        "KokoW native CLI {s}\n\nUsage:\n  kokow new <name> [--template minimal|api|fullstack] [--framework-path PATH]\n  kokow dev [--no-generate] [zig build options] [-- app arguments]\n  kokow build [zig build options]\n  kokow run [zig build options] [-- app arguments]\n  kokow test [zig build options]\n  kokow check\n  kokow doctor\n  kokow generate [route|module|middleware|service] <name>\n  kokow generate [zig build options]\n  kokow --help\n  kokow --version\n",
         .{cli_version},
     );
+}
+
+fn parseScaffoldKind(value: []const u8) ?ScaffoldKind {
+    if (std.mem.eql(u8, value, "route")) return .route;
+    if (std.mem.eql(u8, value, "module")) return .module;
+    if (std.mem.eql(u8, value, "middleware")) return .middleware;
+    if (std.mem.eql(u8, value, "service")) return .service;
+    return null;
+}
+
+fn validSymbolName(name: []const u8) bool {
+    if (name.len == 0 or (std.ascii.isDigit(name[0]))) return false;
+    for (name) |character| if (!(std.ascii.isAlphanumeric(character) or character == '_')) return false;
+    return true;
+}
+
+fn generateScaffold(io: std.Io, allocator: std.mem.Allocator, kind: ScaffoldKind, args: []const []const u8) !void {
+    if (args.len != 1 or !validSymbolName(args[0])) return error.InvalidGeneratorName;
+    const name = args[0];
+    const subdirectory: []const u8 = switch (kind) {
+        .route => "routes",
+        .module => "modules",
+        .middleware => "middleware",
+        .service => "services",
+    };
+    const output_path = try std.fmt.allocPrint(allocator, "src/{s}/{s}.zig", .{ subdirectory, name });
+    defer allocator.free(output_path);
+    const cwd = std.Io.Dir.cwd();
+    cwd.access(io, output_path, .{}) catch |err| switch (err) {
+        error.FileNotFound => {},
+        else => return err,
+    };
+    if (cwd.access(io, output_path, .{})) |_| return error.GeneratedFileAlreadyExists else |_| {}
+    const source_dir = try std.fmt.allocPrint(allocator, "src/{s}", .{subdirectory});
+    defer allocator.free(source_dir);
+    try cwd.createDirPath(io, source_dir);
+    const contents = switch (kind) {
+        .route => try std.fmt.allocPrint(allocator, "const w = @import(\"kokow\");\n\npub fn handler(ctx: *w.Context) !w.Response {{\n    return ctx.text(\"TODO: implement {s}\");\n}}\n", .{name}),
+        .module => try std.fmt.allocPrint(allocator, "const w = @import(\"kokow\");\n\npub const definition: w.Module = .{{ .name = \"{s}\" }};\n", .{name}),
+        .middleware => try std.fmt.allocPrint(allocator, "const w = @import(\"kokow\");\n\npub fn middleware(ctx: *w.Context, next: w.Next) !w.Response {{\n    return next.run(ctx);\n}}\n", .{}),
+        .service => try std.fmt.allocPrint(allocator, "const std = @import(\"std\");\n\npub const Service = struct {{\n    allocator: std.mem.Allocator,\n\n    pub fn init(allocator: std.mem.Allocator) Service {{\n        return .{{ .allocator = allocator }};\n    }}\n}};\n", .{}),
+    };
+    defer allocator.free(contents);
+    const file = try cwd.createFile(io, output_path, .{ .exclusive = true });
+    defer file.close(io);
+    try file.writeStreamingAll(io, contents);
+    std.debug.print("Generated {s}\n", .{output_path});
 }
 
 fn newProject(io: std.Io, allocator: std.mem.Allocator, args: []const []const u8) !void {
@@ -207,9 +259,36 @@ fn runProjectCommand(io: std.Io, allocator: std.mem.Allocator, command: ProjectC
         .build_cmd => {},
         .test_cmd => try argv.append(allocator, "test"),
         .generate_cmd => try argv.append(allocator, "generate"),
+        .run_cmd => try argv.append(allocator, "run"),
     }
     try argv.appendSlice(allocator, extra);
     return runChild(io, argv.items);
+}
+
+fn checkProject(io: std.Io, allocator: std.mem.Allocator, extra: []const []const u8) !void {
+    try runProjectCommand(io, allocator, .test_cmd, extra);
+    const cwd = std.Io.Dir.cwd();
+    cwd.access(io, "scripts/architecture.ts", .{}) catch |err| switch (err) {
+        error.FileNotFound => return,
+        else => return err,
+    };
+    try runChild(io, &.{ "node", "scripts/architecture.ts" });
+}
+
+fn doctor(io: std.Io, allocator: std.mem.Allocator) !void {
+    _ = allocator;
+    const cwd = std.Io.Dir.cwd();
+    for ([_][]const u8{ "build.zig", "build.zig.zon" }) |path| {
+        cwd.access(io, path, .{}) catch {
+            std.debug.print("doctor: missing {s}\n", .{path});
+            return error.InvalidProject;
+        };
+    }
+    runChild(io, &.{ "zig", "version" }) catch {
+        std.debug.print("doctor: Zig executable is unavailable\n", .{});
+        return error.ZigUnavailable;
+    };
+    std.debug.print("doctor: project files and Zig toolchain are available\n", .{});
 }
 
 fn dev(io: std.Io, allocator: std.mem.Allocator, extra: []const []const u8) !void {

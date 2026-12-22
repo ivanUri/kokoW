@@ -205,12 +205,12 @@
       "module_id": "tools-cli",
       "path": "tools/cli",
       "responsibility": "repository and developer CLI commands",
-      "public_api": ["CLI commands"],
+      "public_api": ["CLI commands: new, dev, build, run, test, check, doctor, generate"],
       "allowed_dependencies": ["tools-codegen", "tools-templates", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["CLI remains optional and does not become a native runtime dependency"],
-      "actual_evidence": ["tools/cli/src/main.zig", "tools/cli/src/dev_process.zig", "build.zig", "tools/cli/src/templates/project", "docs/CLI.md", "docs/PROGRESS.md", "docs/architecture/adr/0016-native-cli-and-templates.md", "docs/architecture/adr/0039-cli-dev-process-cleanup.md", "docs/architecture/adr/0041-dev-watch-and-example-evidence.md"],
+      "actual_evidence": ["tools/cli/src/main.zig", "tools/cli/src/dev_process.zig", "build.zig", "tools/cli/src/templates/project", "docs/CLI.md", "docs/PROGRESS.md", "docs/architecture/adr/0016-native-cli-and-templates.md", "docs/architecture/adr/0039-cli-dev-process-cleanup.md", "docs/architecture/adr/0041-dev-watch-and-example-evidence.md", "docs/architecture/adr/0052-native-cli-workflows-and-scaffolds.md"],
       "blockers": []
     },
     {

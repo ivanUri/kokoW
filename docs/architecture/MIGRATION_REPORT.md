@@ -281,6 +281,13 @@ and response ownership model; no second runtime or reflection layer was added.
 Evidence: `src/middleware/context.zig`, `src/http/request.zig`,
 `tests/unit/contracts.zig`, and ADR-0051.
 
+## Native CLI workflow and scaffold batch - 2026-12-22
+
+The CLI now exposes `run`, `check`, `doctor`, and bounded non-overwriting
+generators for route/module/middleware/service source leaves. It continues to
+delegate build/test/generation to Zig and never edits the application
+composition root. See ADR-0052.
+
 ## Native HTML rendering engine batch - 2026-12-22
 
 src/web/template.zig adds a comptime-compiled template program with typed

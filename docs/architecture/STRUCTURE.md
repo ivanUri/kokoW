@@ -251,8 +251,11 @@ Scaffold source lives only under `tools/cli/src/templates/project` (see
 [ADR 0026](adr/0026-starter-project-layout.md)). HTTP generator templates remain
 under `tools/templates`.
 
-The CLI owns the dev watcher and its process tree. Clean scaffolds and the
-PostgreSQL example provide live application evidence. See [ADR 0041](adr/0041-dev-watch-and-example-evidence.md).
+The CLI owns the dev watcher and its process tree. It also delegates run/check
+and doctor diagnostics to existing project/toolchain commands and emits
+non-overwriting source leaves without mutating the composition root. Clean
+scaffolds and the PostgreSQL example provide live application evidence. See
+[ADR 0041](adr/0041-dev-watch-and-example-evidence.md) and ADR-0052.
 
 `koko-app` composes the KokoB lifecycle and storage boundary for KokoWatch and
 versioned typed CRUD. PostgreSQL remains an optional framework integration and

@@ -12,7 +12,11 @@ Commands:
 kokow new <name> [--template minimal|api|fullstack] [--framework-path PATH]
 kokow dev [--no-generate] [zig build options] [-- app arguments]
 kokow build [zig build options]
+kokow run [zig build options] [-- app arguments]
 kokow test [zig build options]
+kokow check
+kokow doctor
+kokow generate route|module|middleware|service <name>
 kokow generate [zig build options]
 ```
 
@@ -37,6 +41,13 @@ projects with a custom generation step.
 `build` and `test` forward extra options to Zig. `generate` exports the
 IDL-derived contract, native adapter, OpenAPI and TypeScript SDK in
 `generated/`. The fullstack frontend uses the generated SDK.
+
+`run` forwards to `zig build run`. `check` runs the project test step and, in
+the KokoW repository, the existing architecture governance script. `doctor`
+checks the two Zig build manifests and the Zig executable. Source generators
+create one non-overwriting file under `src/routes`, `src/modules`,
+`src/middleware` or `src/services`; they do not edit the application
+composition root, so registration remains explicit and reviewable.
 
 The CLI has no Python dependency and is not linked into native application
 runtime code.
