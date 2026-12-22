@@ -818,6 +818,7 @@ pub fn Partial(comptime source: []const u8, comptime Props: type) type {
 }
 
 pub fn StaticPage(comptime source: []const u8) type {
+    @setEvalBranchQuota(5_000_000);
     if (findFrom(source, 0, "{{")) |position| {
         compileErrorAt(source, position, "StaticPage requires fully static HTML; interpolation is not allowed");
     }
