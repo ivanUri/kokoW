@@ -1,0 +1,12 @@
+.{
+    .name = .zinc_perf,
+    .fingerprint = 0x3f71826d40cf936e,
+    .version = "0.0.0",
+    .dependencies = .{
+        .zinc = .{
+            .url = "git+https://github.com/zon-dev/zinc?ref=main#58acaa3295c80039d5f3c8845ec4667cf6e7c9d4",
+            .hash = "zinc-0.3.0-beta.1-uL00zREsBgDQvetPoiPGH_r8gifGdSK4jk1BPDP6NwN1",
+        },
+    },
+    .paths = .{ "build.zig", "server.zig", "README.md", "adapter.json" },
+}

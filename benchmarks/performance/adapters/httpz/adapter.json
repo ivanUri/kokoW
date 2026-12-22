@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "httpz",
+  "displayName": "http.zig",
+  "status": "IMPLEMENTED_PENDING_VERIFICATION",
+  "upstream": { "repository": "https://github.com/karlseguin/http.zig", "ref": "master", "commit": "f9ee9988b066a57b8dc4721608792118ae9f9901" },
+  "toolchain": { "zig": "0.17.1", "platforms": ["windows", "linux", "macos"], "optimization": "ReleaseFast", "notes": "The upstream master branch targets the latest stable Zig release." },
+  "artifacts": { "buildFile": "build.zig", "sourceFile": "server.zig", "binary": "zig-out/bin/httpz-perf-server" },
+  "commands": { "build": "zig build -Doptimize=ReleaseFast", "run": "zig-out/bin/httpz-perf-server <port>", "verify": "zig build -Doptimize=ReleaseFast" },
+  "contract": { "workloadContractVersion": 3, "routes": ["/health", "/plaintext", "/empty", "/headers", "/json", "/echo", "/does-not-exist", "/route/:id", "/wild/*path", "/query", "/render", "/render/dynamic", "/render/size/:bytes", "/static", "/stream", "/stream/dynamic"], "unsupportedWorkloads": [] },
+  "evidence": { "state": "NOT_RUN", "command": "zig build -Doptimize=ReleaseFast; loopback smoke for plaintext/json/headers/routing/query/size/stream/echo", "result": "PASS: ReleaseFast build and manual loopback smoke on Windows x64; full Performance Lab run NOT_RUN", "platform": "Windows x64 / Zig 0.17.1", "verifiedAt": "2026-12-22", "notes": "No metric is promoted until the runner validates every workload and writes an immutable result artifact." }
+}

@@ -1,4 +1,6 @@
-# Zinc adapter status
+# Zinc adapter
 
-`NOT_SUPPORTED`: no pinned official checkout and reproducible configuration is
-included in this repository, so no Zinc metric is generated.
+The manifest pins Zinc's current upstream and retains a standalone source
+adapter for a future Linux/macOS verification job. The upstream project
+documents Windows IOCP as planned, so this Windows Performance Lab checkpoint
+marks Zinc `BLOCKED` and emits no number.

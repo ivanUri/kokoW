@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "source": "benchmarks/performance/workloads/catalog.ts",
+  "routes": [
+    { "method": "GET", "path": "/health", "workloads": [] },
+    { "method": "GET", "path": "/plaintext", "workloads": ["http.plaintext", "http.keepalive", "http.connection-churn"] },
+    { "method": "GET", "path": "/empty", "workloads": ["http.empty"] },
+    { "method": "GET", "path": "/headers", "workloads": ["http.headers"] },
+    { "method": "GET", "path": "/json", "workloads": ["http.json"] },
+    { "method": "POST", "path": "/echo", "workloads": ["http.echo", "http.echo.chunked"] },
+    { "method": "GET", "path": "/does-not-exist", "workloads": ["http.not-found"] },
+    { "method": "GET", "path": "/route/:id", "workloads": ["routing.parameter"] },
+    { "method": "GET", "path": "/wild/*path", "workloads": ["routing.wildcard"] },
+    { "method": "GET", "path": "/query", "workloads": ["routing.query"] },
+    { "method": "GET", "path": "/render", "workloads": ["render.template", "streaming.template"] },
+    { "method": "GET", "path": "/render/dynamic", "workloads": ["render.dynamic", "streaming.dynamic"] },
+    { "method": "GET", "path": "/render/size/:bytes", "workloads": ["render.buffered.1k", "render.buffered.100k"] },
+    { "method": "GET", "path": "/static", "workloads": ["render.static"] },
+    { "method": "GET", "path": "/stream", "workloads": ["streaming.template"] },
+    { "method": "GET", "path": "/stream/dynamic", "workloads": ["streaming.dynamic"] }
+  ],
+  "validation": "The Node harness validates status, complete body, content type, required headers, JSON shape and SHA-256 where declared. An adapter with any unsupported workload is not comparable for the full profile."
+}

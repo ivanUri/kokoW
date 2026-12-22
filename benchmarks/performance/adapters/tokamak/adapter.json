@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "tokamak",
+  "displayName": "Tokamak",
+  "status": "IMPLEMENTED_PENDING_VERIFICATION",
+  "upstream": { "repository": "https://github.com/cztomsik/tokamak", "ref": "main", "commit": "dc869a5640a7ca3c29175adec5089e77f19370cb" },
+  "toolchain": { "zig": "0.17.1", "platforms": ["linux", "macos"], "optimization": "ReleaseFast", "notes": "The upstream main branch declares Zig 0.17.1 or newer; its current build imports sys/mman.h and is not native-Windows compatible." },
+  "artifacts": { "buildFile": "build.zig", "sourceFile": "server.zig", "binary": "zig-out/bin/tokamak-perf-server" },
+  "commands": { "build": "zig build -Doptimize=ReleaseFast", "run": "zig-out/bin/tokamak-perf-server <port>", "verify": "zig build -Doptimize=ReleaseFast" },
+  "contract": { "workloadContractVersion": 3, "routes": ["/health", "/plaintext", "/empty", "/headers", "/json", "/echo", "/does-not-exist", "/route/:id", "/wild/*path", "/query", "/render", "/render/dynamic", "/render/size/:bytes", "/static", "/stream", "/stream/dynamic"], "unsupportedWorkloads": [] },
+  "evidence": { "state": "NOT_RUN", "command": "zig build -Dtarget=x86_64-linux-gnu -Doptimize=ReleaseFast", "result": "PASS: cross-target Linux ReleaseFast compile; native Windows build BLOCKED by upstream sys/mman.h dependency", "platform": "Windows x64 host / Zig 0.17.1", "verifiedAt": "2026-12-22", "notes": "No loopback or benchmark result was generated from a cross-target binary." }
+}

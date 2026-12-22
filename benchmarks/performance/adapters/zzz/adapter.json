@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "zzz",
+  "displayName": "zzz",
+  "status": "BLOCKED",
+  "upstream": { "repository": "https://github.com/tardy-org/zzz", "ref": "main", "commit": "13f604f3cecf9bc578db669fd8bbd1493931d8f9" },
+  "toolchain": { "zig": "0.17.1", "platforms": ["linux", "macos", "windows"], "optimization": "ReleaseFast", "notes": "The pinned upstream source currently reaches Tardy coroutine code that rejects ReleaseFast; Debug/ReleaseSafe is not a comparable ReleaseFast adapter." },
+  "artifacts": { "buildFile": "build.zig", "sourceFile": "server.zig", "binary": "zig-out/bin/zzz-perf-server" },
+  "commands": { "build": "zig build -Doptimize=ReleaseFast", "run": "zig-out/bin/zzz-perf-server <port>", "verify": "zig build -Doptimize=ReleaseFast" },
+  "contract": { "workloadContractVersion": 3, "routes": ["/health", "/plaintext", "/empty", "/headers", "/json", "/echo", "/does-not-exist", "/route/:id", "/wild/*path", "/query", "/render", "/render/dynamic", "/render/size/:bytes", "/static", "/stream", "/stream/dynamic"], "unsupportedWorkloads": [], "notes": "The adapter source is retained for a future supported toolchain; no result is comparable while ReleaseFast is blocked." },
+  "evidence": { "state": "BLOCKED", "command": "zig build -Doptimize=ReleaseFast", "result": "BLOCKED: Tardy Coroutine.zig emits 'only available in debug and safe optimization mode' under Zig 0.17.1 ReleaseFast on Windows x64; the same source builds ReleaseSafe", "platform": "Windows x64 / Zig 0.17.1", "verifiedAt": "2026-12-22", "notes": "Observed against upstream commit 13f604f3cecf9bc578db669fd8bbd1493931d8f9; no benchmark number generated." }
+}

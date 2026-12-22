@@ -209,8 +209,10 @@ regression comparison and report generation. Resource monitoring is isolated
 in a child worker; the runner records effective configuration, immutable
 checksums, open/closed load mode, connection lifecycle and attempted versus
 successful requests. Generated runs are immutable artifacts and are not
-production dependencies. An adapter without a pinned build and equivalent
-response contract is `NOT_SUPPORTED`, never a placeholder score. The result
+production dependencies. Each adapter pack owns a pinned upstream commit,
+dependency lock, build/run command, route contract and evidence state in
+`adapters/<id>/adapter.json`; an adapter without those facts is `NOT_SUPPORTED`,
+never a placeholder score. The result
 contract includes spawn/listen/first-valid-response phases, sampled RSS/CPU,
 MAD/CV regression evidence and explicit `REGRESSION`, `INVALID`, `INCONCLUSIVE`
 and `NOT_RUN` states.

@@ -1055,6 +1055,24 @@ documented override; it is not a claim that every standard matrix combination
 has run. No verified baseline has been promoted yet. A baseline comparison with
 insufficient repetitions is recorded as `INCONCLUSIVE`, never as PASS.
 
+### Performance adapter pack batch - 2026-12-22
+
+The previously empty third-party adapter directories now contain pinned
+manifests and a shared machine-readable workload contract. http.zig and
+Tokamak have standalone source/build packs; zzz and Zinc retain source packs
+with exact host/toolchain blockers; Jetzig and Zap retain upstream pin and
+blocker evidence without fabricated source or metrics. The runner now reads
+the manifests and distinguishes `NOT_RUN`, `BLOCKED` and `NOT_SUPPORTED`.
+
+| Check | Result |
+|---|---|
+| `zig build -Doptimize=ReleaseFast` in `adapters/httpz` | PASS: build on Windows x64 / Zig 0.17.1 |
+| http.zig loopback smoke | PASS: plaintext, JSON, headers, routing, query, sized body, stream and echo |
+| `zig build -Dtarget=x86_64-linux-gnu -Doptimize=ReleaseFast` in `adapters/tokamak` | PASS: cross-target compile; native Windows is blocked by upstream `sys/mman.h` dependency |
+| `zig build -Doptimize=ReleaseSafe` in `adapters/zzz` | PASS: source compile; requested ReleaseFast remains blocked by Tardy |
+| `zig build -Doptimize=Debug` in `adapters/zinc` | BLOCKED: upstream Windows IOCP/API compatibility gap |
+| `node --experimental-strip-types --test benchmarks/performance/tests/*.test.ts` | PASS: 13/13 tests |
+
 ## Audit final verification checkpoint - 2026-12-22
 
 The framework audit changes are verified locally on Windows x64 with Zig

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "jetzig",
+  "displayName": "Jetzig",
+  "status": "BLOCKED",
+  "upstream": { "repository": "https://github.com/jetzig-framework/jetzig", "ref": "main", "commit": "f114b07ddb95bbcc240796f1fa7e8d804b647820" },
+  "toolchain": { "zig": "nightly", "platforms": ["windows", "linux", "macos"], "optimization": "ReleaseFast", "notes": "The upstream README states that main targets the latest Zig nightly and older stable versions are not supported. Jetzig also requires its generated app route/template build pipeline." },
+  "artifacts": { "buildFile": null, "sourceFile": null, "binary": null },
+  "commands": { "build": "zig build install", "run": "jetzig server --port <port>", "verify": "zig build install" },
+  "contract": { "workloadContractVersion": 3, "routes": ["/health", "/plaintext", "/empty", "/headers", "/json", "/echo", "/does-not-exist", "/route/:id", "/wild/*path", "/query", "/render", "/render/dynamic", "/render/size/:bytes", "/static", "/stream", "/stream/dynamic"], "unsupportedWorkloads": ["render.buffered.1k", "render.buffered.100k", "streaming.template", "streaming.dynamic"], "notes": "A Jetzig app must be generated and pinned against the same nightly toolchain before route parity can be claimed." },
+  "evidence": { "state": "BLOCKED", "command": "zig build -Doptimize=ReleaseFast", "result": "BLOCKED: current upstream main requires nightly and the repository checkout alone is not a generated Jetzig application", "platform": "Windows x64 / Zig 0.17.1", "verifiedAt": "2026-12-22", "notes": "No benchmark number generated." }
+}

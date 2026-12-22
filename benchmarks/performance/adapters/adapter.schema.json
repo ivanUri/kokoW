@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ivanUri/kokoW/blob/main/benchmarks/performance/adapters/adapter.schema.json",
+  "title": "KokoW Performance Lab adapter manifest",
+  "type": "object",
+  "required": ["schemaVersion", "id", "status", "upstream", "toolchain", "commands", "contract", "evidence"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "displayName": { "type": "string" },
+    "status": { "enum": ["IMPLEMENTED", "IMPLEMENTED_PENDING_VERIFICATION", "BLOCKED", "NOT_SUPPORTED"] },
+    "upstream": {
+      "type": "object",
+      "required": ["repository", "ref", "commit"],
+      "properties": {
+        "repository": { "type": "string", "format": "uri" },
+        "ref": { "type": "string", "minLength": 1 },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "archived": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "toolchain": {
+      "type": "object",
+      "required": ["zig", "platforms", "optimization"],
+      "properties": {
+        "zig": { "type": "string" },
+        "platforms": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "optimization": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "artifacts": {
+      "type": "object",
+      "properties": {
+        "buildFile": { "type": ["string", "null"] },
+        "sourceFile": { "type": ["string", "null"] },
+        "binary": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "commands": {
+      "type": "object",
+      "required": ["build", "run", "verify"],
+      "properties": {
+        "build": { "type": "string" },
+        "run": { "type": "string" },
+        "verify": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "contract": {
+      "type": "object",
+      "required": ["workloadContractVersion", "routes", "unsupportedWorkloads"],
+      "properties": {
+        "workloadContractVersion": { "type": "integer", "minimum": 1 },
+        "routes": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "unsupportedWorkloads": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["state", "command", "result"],
+      "properties": {
+        "state": { "enum": ["VERIFIED", "NOT_RUN", "BLOCKED"] },
+        "command": { "type": "string" },
+        "result": { "type": "string" },
+        "platform": { "type": "string" },
+        "verifiedAt": { "type": ["string", "null"] },
+        "notes": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

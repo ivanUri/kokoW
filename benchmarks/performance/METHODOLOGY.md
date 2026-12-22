@@ -70,4 +70,7 @@ conservative per-connection request cap so reuse is measurable; the explicit
 connection-churn workload still sends `Connection: close`. Rendering
 comparisons use dynamic data, loops, conditionals, Unicode and equivalent
 escaping. A third-party adapter is not ranked until it has an equivalent
-request/response contract and a pinned build.
+request/response contract, a pinned upstream commit and dependency lock, a
+successful build on the target platform and a repeatable harness run. Adapter
+manifests under `adapters/*/adapter.json` record those facts and preserve exact
+blockers when a framework cannot be built or run on the current host.

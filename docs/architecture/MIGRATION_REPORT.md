@@ -75,10 +75,10 @@ environment/configuration, supervises the process tree, validates complete
 status/body/media-type/header contracts, measures startup-to-first-valid-
 response, samples RSS/CPU in an isolated monitor worker and compares only full
 environment/configuration-symmetric runs using medians, MAD, CV, error rates
-and explicit RSS thresholds. The architecture matrix intentionally keeps
-third-party adapters and allocation/hardware-counter evidence as explicit
-blockers until they are pinned and actually run. See ADR-0060, ADR-0061 and
-ADR-0062.
+and explicit RSS thresholds. Adapter packs now pin upstream commits, dependency
+locks, route contracts and evidence states; the runner preserves
+`IMPLEMENTED_PENDING_VERIFICATION`, `BLOCKED` and `NOT_SUPPORTED` without
+fabricating metrics. See ADR-0060, ADR-0061, ADR-0062 and ADR-0063.
 
 ## Vendor-neutral database engine batch - 2026-12-19
 

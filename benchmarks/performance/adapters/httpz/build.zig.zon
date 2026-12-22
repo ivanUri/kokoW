@@ -1,0 +1,12 @@
+.{
+    .name = .httpz_perf,
+    .fingerprint = 0xc486f199c065e1d1,
+    .version = "0.0.0",
+    .dependencies = .{
+        .httpz = .{
+            .url = "git+https://github.com/karlseguin/http.zig?ref=master#f9ee9988b066a57b8dc4721608792118ae9f9901",
+            .hash = "httpz-0.0.0-PNVzrMzmCQDHFmxiWh8u5GoGs7hdt9rvnE92QCQBZmNj",
+        },
+    },
+    .paths = .{ "build.zig", "server.zig", "README.md", "adapter.json" },
+}

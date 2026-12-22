@@ -1,0 +1,12 @@
+.{
+    .name = .zzz_perf,
+    .fingerprint = 0x9cabdda7df5965b0,
+    .version = "0.0.0",
+    .dependencies = .{
+        .zzz = .{
+            .url = "git+https://github.com/tardy-org/zzz?ref=main#13f604f3cecf9bc578db669fd8bbd1493931d8f9",
+            .hash = "zzz-0.4.0-4HoaJtNZAwDKxTldCCQ1FB3a36VnXf-DmhZoG5Ab63po",
+        },
+    },
+    .paths = .{ "build.zig", "server.zig", "README.md", "adapter.json" },
+}

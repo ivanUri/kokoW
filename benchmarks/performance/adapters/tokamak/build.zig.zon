@@ -1,0 +1,12 @@
+.{
+    .name = .tokamak_perf,
+    .fingerprint = 0xdf0e578cc874f337,
+    .version = "0.0.0",
+    .dependencies = .{
+        .tokamak = .{
+            .url = "git+https://github.com/cztomsik/tokamak?ref=main#dc869a5640a7ca3c29175adec5089e77f19370cb",
+            .hash = "tokamak-2.0.0-FbnSeQqkBQCys2IdT9NuCsHN4VQ11S9XhD7q8zoEh7NE",
+        },
+    },
+    .paths = .{ "build.zig", "server.zig", "README.md", "adapter.json" },
+}

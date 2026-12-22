@@ -27,8 +27,9 @@ Verified baseline: `benchmarks/performance/baselines/verified/2026-12-22T12-43-2
   `NOT_SUPPORTED` and `NOT_RUN` semantics.
 - The native fixture contains dynamic render/stream workloads with loops,
   conditionals, escaping and Unicode. Keep-alive and connection-churn are
-  separate workload policies; third-party adapters remain explicit
-  `NOT_SUPPORTED` without pinned source/builds.
+  separate workload policies. Every requested framework now has a pinned
+  `adapter.json`; http.zig and Tokamak have source/build packs, while zzz,
+  Zinc, Jetzig and Zap retain explicit platform/toolchain blockers.
 
 ## Evidence
 
@@ -56,9 +57,10 @@ in raw artifacts and blocks a clean result.
 
 The verified baseline is loopback-only and does not establish a production SLA.
 Full official 30-second standard, 10/30/60-minute endurance, Linux/macOS
-target runs, allocation counts, hardware counters and pinned competitor
-adapters were not run in this workspace. They remain `NOT_RUN`,
-`NOT_MEASURED` or `NOT_SUPPORTED`, rather than being inferred or fabricated.
+target runs, allocation counts, hardware counters and repeatable third-party
+adapter runs were not completed in this workspace. They remain `NOT_RUN`,
+`NOT_MEASURED` or `BLOCKED` in the adapter manifests, rather than being
+inferred or fabricated.
 
 The current remaining checklist work is therefore target/deployment policy:
 representative target hardware budgets, production security audit, deployment

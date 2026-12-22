@@ -30,11 +30,14 @@ Useful options are `--framework`, `--workload`, `--profile`, `--concurrency`,
 `--baseline` must point to a verified prior run; the runner never invents or
 silently promotes a baseline. `--output` must name a new directory.
 
-The current repository contains one executable adapter: `kokow`. The requested
-third-party adapters are represented by an explicit support matrix in
-`adapters/README.md`; they remain `NOT_SUPPORTED` until a pinned, official,
-buildable configuration is added. No cross-framework number is reported for an
-unsupported adapter.
+The adapter directory now contains pinned, machine-readable manifests for
+KokoW, http.zig, Tokamak, zzz, Zinc, Jetzig and Zap. http.zig and Tokamak have
+standalone source/build packs; zzz and Zinc have source packs with explicit
+platform/toolchain blockers; Jetzig and Zap are recorded as blocked candidates.
+The runner reads each manifest and preserves `NOT_RUN`, `BLOCKED` and
+`NOT_SUPPORTED` separately. No cross-framework number is reported until an
+adapter has a successful build, complete loopback contract validation and a
+repeatable run.
 
 Results are immutable run directories under `results/` and are ignored by Git.
 Each run contains the exact effective configuration, environment fingerprint,

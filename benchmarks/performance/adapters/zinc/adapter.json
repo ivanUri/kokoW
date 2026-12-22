@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "zinc",
+  "displayName": "Zinc",
+  "status": "BLOCKED",
+  "upstream": { "repository": "https://github.com/zon-dev/zinc", "ref": "main", "commit": "58acaa3295c80039d5f3c8845ec4667cf6e7c9d4" },
+  "toolchain": { "zig": "0.17.1", "platforms": ["linux", "macos"], "optimization": "ReleaseFast", "notes": "The upstream README states Windows IOCP is planned. This adapter cannot be measured on the current Windows host until that transport exists." },
+  "artifacts": { "buildFile": "build.zig", "sourceFile": "server.zig", "binary": "zig-out/bin/zinc-perf-server" },
+  "commands": { "build": "zig build -Doptimize=ReleaseFast", "run": "zig-out/bin/zinc-perf-server <port>", "verify": "zig build -Doptimize=ReleaseFast" },
+  "contract": { "workloadContractVersion": 3, "routes": ["/health", "/plaintext", "/empty", "/headers", "/json", "/echo", "/does-not-exist", "/route/:id", "/wild/*path", "/query", "/render", "/render/dynamic", "/render/size/:bytes", "/static", "/stream", "/stream/dynamic"], "unsupportedWorkloads": [], "notes": "Source is retained for a supported Linux/macOS verification job; Windows results are not inferred." },
+  "evidence": { "state": "BLOCKED", "command": "zig build -Doptimize=Debug", "result": "BLOCKED: upstream documents Windows IOCP as planned; the pinned dependency additionally fails native Windows with Zig 0.17.1 std.net/ws2_32 API mismatches", "platform": "Windows x64 / Zig 0.17.1", "verifiedAt": "2026-12-22", "notes": "No benchmark number generated." }
+}

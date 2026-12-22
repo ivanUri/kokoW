@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "kokow",
+  "displayName": "KokoW",
+  "status": "IMPLEMENTED",
+  "upstream": { "repository": "https://github.com/ivanUri/kokoW", "ref": "main", "commit": "3ca6148121e3e1e4ff66d5cedff23481c7194cd7" },
+  "toolchain": { "zig": "0.17.1", "platforms": ["windows", "linux", "macos"], "optimization": "ReleaseFast", "notes": "Native benchmark adapter built from this repository's public facade." },
+  "artifacts": { "buildFile": "build.zig", "sourceFile": "server.zig", "binary": "zig-out/bin/kokow-perf-server" },
+  "commands": { "build": "zig build perf-app -Doptimize=ReleaseFast", "run": "zig-out/bin/kokow-perf-server <port>", "verify": "zig build perf-quick" },
+  "contract": { "workloadContractVersion": 3, "routes": ["/health", "/plaintext", "/empty", "/headers", "/json", "/echo", "/does-not-exist", "/route/:id", "/wild/*path", "/query", "/render", "/render/dynamic", "/render/size/:bytes", "/static", "/stream", "/stream/dynamic"], "unsupportedWorkloads": [] },
+  "evidence": { "state": "VERIFIED", "command": "zig build perf-quick", "result": "PASS: 16 observations, zero request/validation failures; verified baseline is recorded under benchmarks/performance/baselines/verified/", "platform": "Windows x64 / Zig 0.17.1", "verifiedAt": "2026-12-22", "notes": "The immutable baseline also records the clean commit and checksums." }
+}

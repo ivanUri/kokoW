@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "zap",
+  "displayName": "Zap",
+  "status": "NOT_SUPPORTED",
+  "upstream": { "repository": "https://github.com/zigzap/zap", "ref": "master", "commit": "b12c07dd8cbbbacb2aa52790fb87fb2af185023f", "archived": true },
+  "toolchain": { "zig": "0.16.0", "platforms": ["linux", "macos"], "optimization": "ReleaseFast", "notes": "The upstream README says Zap does not work on Windows because of facil.io and the repository is archived." },
+  "artifacts": { "buildFile": null, "sourceFile": null, "binary": null },
+  "commands": { "build": "NOT_RUN", "run": "NOT_RUN", "verify": "NOT_RUN" },
+  "contract": { "workloadContractVersion": 3, "routes": [], "unsupportedWorkloads": ["all"], "notes": "Zap cannot be a supported adapter for the current Windows Performance Lab target." },
+  "evidence": { "state": "BLOCKED", "command": "zig build -Doptimize=ReleaseFast", "result": "BLOCKED: upstream archive documents no Windows support; the pinned checkout also uses a pre-0.17 build API", "platform": "Windows x64 / Zig 0.17.1", "verifiedAt": "2026-12-22", "notes": "No benchmark number generated." }
+}

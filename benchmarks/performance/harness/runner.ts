@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 import { fingerprint } from "./environment.ts";
+import { readAdapterManifest } from "./adapter.ts";
 import { monitor, type ResourceSample } from "./monitor.ts";
 import { startProcess } from "./process.ts";
 import { compareBaseline } from "./regression.ts";
@@ -390,8 +391,10 @@ async function main() {
   const resources: ResourceSample[] = [];
   let buildError: string | undefined;
   if (framework !== "kokow") {
-    manifest.status = "NOT_SUPPORTED";
-    manifest.reason = "No pinned adapter is implemented; no performance number was generated.";
+    const adapter = readAdapterManifest(framework);
+    manifest.adapter = adapter ? { id: adapter.id, displayName: adapter.displayName, status: adapter.status, upstream: adapter.upstream, toolchain: adapter.toolchain, artifacts: adapter.artifacts, contract: adapter.contract, evidence: adapter.evidence } : undefined;
+    manifest.status = adapter?.status === "BLOCKED" ? "BLOCKED" : adapter?.status === "NOT_SUPPORTED" ? "NOT_SUPPORTED" : adapter ? "NOT_RUN" : "INVALID";
+    manifest.reason = adapter ? `${adapter.status}: ${adapter.evidence.result}; no performance number was generated.` : `Unknown adapter '${framework}': no adapter.json exists.`;
     manifest.environment = fingerprint(root, { optimize: effectiveConfig.optimize, workers: effectiveConfig.concurrency.join(","), configuration: effectiveConfig });
     manifest.environment.benchmark.workloadContractVersion = WORKLOAD_CONTRACT_VERSION;
     manifest.environment.benchmark.monitoring = effectiveConfig.monitoring;
@@ -400,14 +403,14 @@ async function main() {
     writeFileSync(join(runDir, "configuration.json"), JSON.stringify(effectiveConfig, null, 2) + "\n", { flag: "wx" });
     writeFileSync(join(runDir, "effective-config.json"), JSON.stringify(effectiveConfig, null, 2) + "\n", { flag: "wx" });
     writeFileSync(join(runDir, "environment.json"), JSON.stringify(manifest.environment, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "framework-versions.json"), JSON.stringify({ framework, adapter: "NOT_SUPPORTED", compiler: manifest.environment.toolchain.zig }, null, 2) + "\n", { flag: "wx" });
+    writeFileSync(join(runDir, "framework-versions.json"), JSON.stringify({ framework, adapter: adapter ? `benchmarks/performance/adapters/${framework}/adapter.json` : "UNKNOWN", upstream: adapter?.upstream, compiler: manifest.environment.toolchain.zig }, null, 2) + "\n", { flag: "wx" });
     writeFileSync(join(runDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "summary.json"), JSON.stringify({ status: "NOT_SUPPORTED", observations: [] }, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "report.md"), `# Performance Lab run ${runId}\n\nStatus: **NOT_SUPPORTED**\n\n${manifest.reason}\n` , { flag: "wx" });
-    writeFileSync(join(runDir, "commands.json"), JSON.stringify({ command: process.argv, build: "NOT_RUN" }, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "comparison.json"), JSON.stringify({ status: "NOT_SUPPORTED", rows: [] }, null, 2) + "\n", { flag: "wx" });
+    writeFileSync(join(runDir, "summary.json"), JSON.stringify({ status: manifest.status, observations: [] }, null, 2) + "\n", { flag: "wx" });
+    writeFileSync(join(runDir, "report.md"), `# Performance Lab run ${runId}\n\nStatus: **${manifest.status}**\n\n${manifest.reason}\n\nAdapter manifest: ${adapter ? `\`benchmarks/performance/adapters/${framework}/adapter.json\`` : "NOT_FOUND"}\n` , { flag: "wx" });
+    writeFileSync(join(runDir, "commands.json"), JSON.stringify({ command: process.argv, build: adapter?.commands.build ?? "NOT_RUN", run: adapter?.commands.run ?? "NOT_RUN", verify: adapter?.commands.verify ?? "NOT_RUN" }, null, 2) + "\n", { flag: "wx" });
+    writeFileSync(join(runDir, "comparison.json"), JSON.stringify({ status: manifest.status, rows: [] }, null, 2) + "\n", { flag: "wx" });
     writeChecksums(runDir);
-    console.log(JSON.stringify({ runId, runDir, status: "NOT_SUPPORTED", reason: manifest.reason }, null, 2));
+    console.log(JSON.stringify({ runId, runDir, status: manifest.status, reason: manifest.reason }, null, 2));
     return;
   }
   try {

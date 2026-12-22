@@ -1,4 +1,6 @@
-# Zap adapter status
+# Zap adapter
 
-`NOT_SUPPORTED`: archive/version compatibility and an official reproducible
-configuration have not been verified in this repository.
+Zap is recorded as an explicit unsupported candidate. Its upstream repository
+is archived, the upstream documentation says it does not support Windows
+because of facil.io, and the pinned build uses an older Zig build API. No
+source copy or metric is fabricated for this platform.
