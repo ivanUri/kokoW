@@ -50,7 +50,7 @@ function errorRate(row: any): number | null {
 }
 
 function observationKey(row: any): string {
-  return `${row.workload}|${row.requestedConcurrency}|${row.payloadBytes}`;
+  return `${row.workload}|${row.workloadVariant ?? "default"}|${row.requestedConcurrency}|${row.payloadBytes}`;
 }
 
 function keys(rows: any[]): string[] {
@@ -114,9 +114,10 @@ export function compareBaseline(summary: any, baselinePath: string | undefined, 
       const rowNoisy = noisy(currentThroughput) || noisy(baselineThroughput) || noisy(currentP95) || noisy(baselineP95) || noisy(currentErrors) || noisy(baselineErrors);
       if (rowNoisy) inconclusive = true;
       const rowRegression = !rowNoisy && (throughputDelta < -0.05 || p95Delta > 0.05 || (p99Delta !== null && p99Delta > 0.10) || errorRateDelta > 0);
-      const [workload, requestedConcurrency, payloadBytes] = key.split("|");
+      const [workload, workloadVariant, requestedConcurrency, payloadBytes] = key.split("|");
       rows.push({
         workload,
+        workloadVariant,
         requestedConcurrency: Number(requestedConcurrency),
         payloadBytes: Number(payloadBytes),
         repetitions: currentMatches.length,

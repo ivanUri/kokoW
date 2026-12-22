@@ -599,40 +599,49 @@ const ConnectionTask = struct {
     dispatcher: Dispatcher,
     options: Options,
     control: *DrainControl,
+    reader: connection.Reader,
+    writer: connection.Writer,
+    http_server: std.http.Server,
+    loop: http1.RequestLoop,
+    requeue_after_run: bool = false,
     token: cancellation.Token = .{},
     next: ?*ConnectionTask = null,
 };
 
 fn runConnection(raw: *anyopaque) void {
     const task: *ConnectionTask = @ptrCast(@alignCast(raw));
-    if (task.options.observability) |hooks| {
-        if (hooks.metrics) |metrics| metrics.recordConnectionStarted();
-    }
-    defer {
-        if (task.options.observability) |hooks| {
-            if (hooks.metrics) |metrics| metrics.recordConnectionFinished();
-        }
-    }
-    var reader = task.owned.reader();
-    var writer = task.owned.writer();
-    handleControlledConnection(task.io, task.dispatcher, task.allocator, &reader.interface, &writer.interface, task.options, task.control, &task.token) catch |err| {
-        if (err == error.Timeout or (if (reader.last_error) |e| e == error.Timeout else false) or (if (writer.last_error) |e| e == error.Timeout else false)) {
+    const force_close = task.options.max_requests_per_connection != null and
+        task.loop.served + 1 >= task.options.max_requests_per_connection.?;
+    const keep_alive = handleRequest(task.io, task.dispatcher, task.allocator, &task.http_server, task.options, force_close, &task.loop, task.control, &task.token) catch |err| {
+        if (err == error.Timeout or (if (task.reader.last_error) |e| e == error.Timeout else false) or (if (task.writer.last_error) |e| e == error.Timeout else false)) {
             if (task.options.observability) |hooks| {
                 if (hooks.metrics) |metrics| metrics.recordTimeout();
             }
         }
-        if (reader.last_error) |read_err| {
+        if (task.reader.last_error) |read_err| {
             std.log.debug("HTTP connection ended: {s} (socket read: {s})", .{ @errorName(err), @errorName(read_err) });
-        } else if (writer.last_error) |write_err| {
+        } else if (task.writer.last_error) |write_err| {
             std.log.debug("HTTP connection ended: {s} (socket write: {s})", .{ @errorName(err), @errorName(write_err) });
         } else {
             std.log.debug("HTTP connection ended: {s}", .{@errorName(err)});
         }
+        return;
     };
+    task.requeue_after_run = keep_alive and !task.control.draining.load(.acquire);
+}
+
+fn requeueConnection(raw: *anyopaque) ?concurrent.Task {
+    const task: *ConnectionTask = @ptrCast(@alignCast(raw));
+    if (!task.requeue_after_run) return null;
+    task.requeue_after_run = false;
+    return .{ .context = @ptrCast(task), .run = runConnection, .destroy = destroyConnection, .requeue = requeueConnection };
 }
 
 fn destroyConnection(raw: *anyopaque) void {
     const task: *ConnectionTask = @ptrCast(@alignCast(raw));
+    if (task.options.observability) |hooks| {
+        if (hooks.metrics) |metrics| metrics.recordConnectionFinished();
+    }
     task.control.remove(task);
     task.owned.close();
     task.allocator.destroy(task);
@@ -728,12 +737,31 @@ pub fn serveWithShutdown(
             .dispatcher = dispatcher,
             .options = options,
             .control = &drain_control,
+            .reader = undefined,
+            .writer = undefined,
+            .http_server = undefined,
+            .loop = undefined,
+        };
+        if (options.observability) |hooks| {
+            if (hooks.metrics) |metrics| metrics.recordConnectionStarted();
+        }
+        task.reader = task.owned.reader();
+        task.writer = task.owned.writer();
+        task.http_server = std.http.Server.init(&task.reader.interface, &task.writer.interface);
+        task.loop = http1.RequestLoop.init(options.max_requests_per_connection) catch |err| {
+            if (options.observability) |hooks| {
+                if (hooks.metrics) |metrics| metrics.recordConnectionFinished();
+            }
+            task.owned.close();
+            allocator.destroy(task);
+            return err;
         };
         drain_control.add(task);
         pool.trySubmit(.{
             .context = @ptrCast(task),
             .run = runConnection,
             .destroy = destroyConnection,
+            .requeue = requeueConnection,
         }) catch {
             if (options.observability) |hooks| {
                 if (hooks.metrics) |metrics| {

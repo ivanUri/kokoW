@@ -78,7 +78,10 @@ environment/configuration-symmetric runs using medians, MAD, CV, error rates
 and explicit RSS thresholds. Adapter packs now pin upstream commits, dependency
 locks, route contracts and evidence states; the runner preserves
 `IMPLEMENTED_PENDING_VERIFICATION`, `BLOCKED` and `NOT_SUPPORTED` without
-fabricating metrics. See ADR-0060, ADR-0061, ADR-0062 and ADR-0063.
+fabricating metrics. The current adapter execution contract is generic across
+KokoW and third-party packs; contract v4 adds request-derived variants, echo
+checksums and observable streaming requirements. See ADR-0060, ADR-0061,
+ADR-0062, ADR-0063 and ADR-0064.
 
 ## Vendor-neutral database engine batch - 2026-12-19
 

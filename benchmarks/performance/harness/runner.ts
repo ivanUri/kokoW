@@ -1,26 +1,61 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { request as httpRequest, Agent } from "node:http";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { performance } from "node:perf_hooks";
+import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { setTimeout as delay } from "node:timers/promises";
 import { fingerprint } from "./environment.ts";
-import { readAdapterManifest } from "./adapter.ts";
+import { adapterPlatformSupported, buildAdapter, readAdapterManifest, type BuiltAdapter } from "./adapter.ts";
 import { monitor, type ResourceSample } from "./monitor.ts";
 import { startProcess } from "./process.ts";
 import { compareBaseline } from "./regression.ts";
-import { percentile, roundNumbers, summarize } from "./statistics.ts";
+import { validateRunEvidence } from "./evidence.ts";
+import { percentile, roundNumbers, StreamingSummary } from "./statistics.ts";
 import { validateResponse, type HttpReply, type Validation } from "./validator.ts";
-import { findWorkload, workloads, WORKLOAD_CONTRACT_VERSION, type Workload } from "../workloads/catalog.ts";
+import { findWorkload, workloads, workloadVariants, WORKLOAD_CONTRACT_VERSION, type Workload } from "../workloads/catalog.ts";
 
 const root = resolve(fileURLToPath(new URL("../../../", import.meta.url)));
 const configRoot = join(root, "benchmarks", "performance", "configs");
 const resultRoot = join(root, "benchmarks", "performance", "results");
 type Status = "PASS" | "FAIL" | "REGRESSION" | "INVALID" | "NOT_RUN" | "BUILD_FAILED" | "NOT_SUPPORTED" | "NOT_MEASURED" | "SKIPPED" | "BLOCKED" | "INCONCLUSIVE";
 type Config = { id: string; warmupMs: number; durationMs: number; repeats: number; concurrency: number[]; payloadBytes: number[]; optimize: string; workloads: string[]; maxResponseBytes: number; maxProcessRssBytes?: number; startupTimeoutMs: number; requestTimeoutMs: number; monitoring?: "on" | "off"; maxSockets?: number; drainMs?: number; cooldownMs?: number; mode?: "closed" | "open"; offeredRatePerSecond?: number; maxLoadGeneratorCpuPercent?: number; safety: { maxConcurrency: number; maxDurationMs: number; maxScenarioMs?: number } };
-type ConnectionStats = { sockets: WeakSet<object>; created: number; reused: number; active: number; peakActive: number };
+type ConnectionStats = {
+  sockets: WeakSet<object>;
+  phase: "warmup" | "measurement";
+  warmupCreated: number;
+  warmupReused: number;
+  warmupPeakActive: number;
+  created: number;
+  reused: number;
+  active: number;
+  peakActive: number;
+};
+
+function noteSocket(connections: ConnectionStats, socket: object): void {
+  const measurement = connections.phase === "measurement";
+  if (connections.sockets.has(socket)) {
+    if (measurement) connections.reused++;
+    else connections.warmupReused++;
+    return;
+  }
+  connections.sockets.add(socket);
+  if (measurement) {
+    connections.created++;
+    connections.active++;
+    connections.peakActive = Math.max(connections.peakActive, connections.active);
+  } else {
+    connections.warmupCreated++;
+    connections.active++;
+    connections.warmupPeakActive = Math.max(connections.warmupPeakActive, connections.active);
+  }
+}
+
+function resetMeasurementConnections(connections: ConnectionStats): void {
+  connections.created = 0;
+  connections.reused = 0;
+  connections.peakActive = connections.active;
+}
 
 function option(name: string, fallback?: string): string | undefined {
   const index = process.argv.indexOf(name);
@@ -61,6 +96,8 @@ function httpCall(port: number, workload: Workload, input: Buffer, timeoutMs: nu
     const body = workload.body?.(input);
     const started = performance.now();
     let settled = false;
+    let firstByteMs: number | null = null;
+    let chunkCount = 0;
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     const finish = (result: { reply?: HttpReply; validation?: Validation; error?: string; timedOut?: boolean }) => {
       if (settled) return;
@@ -75,6 +112,8 @@ function httpCall(port: number, workload: Workload, input: Buffer, timeoutMs: nu
       const chunks: Buffer[] = [];
       let bytes = 0;
       response.on("data", chunk => {
+        if (firstByteMs === null) firstByteMs = performance.now() - started;
+        chunkCount++;
         const value = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
         bytes += value.length;
         if (bytes > maxBytes) { response.destroy(new Error(`response exceeded ${maxBytes} bytes`)); return; }
@@ -82,13 +121,14 @@ function httpCall(port: number, workload: Workload, input: Buffer, timeoutMs: nu
       });
       response.once("error", error => finish({ error: error.message }));
       response.once("end", () => {
-        const reply: HttpReply = { status: response.statusCode ?? 0, headers: response.headers, body: Buffer.concat(chunks), elapsedMs: performance.now() - started };
+        const reply: HttpReply = { status: response.statusCode ?? 0, headers: response.headers, body: Buffer.concat(chunks), elapsedMs: performance.now() - started, firstByteMs, chunkCount, transferEncoding: typeof response.headers["transfer-encoding"] === "string" ? response.headers["transfer-encoding"] : undefined };
         const expected = workload.expected(input);
         finish({ reply, validation: validateResponse(reply, workload.expectedStatus ?? 200, expected, maxBytes, {
           expectedContentType: workload.expectedContentType,
           expectedHeaders: workload.expectedHeaders,
           expectedJson: workload.expectedJson?.(input),
           expectedSha256: workload.expectedSha256?.(input),
+          streaming: workload.streaming,
         }) });
       });
     });
@@ -96,10 +136,7 @@ function httpCall(port: number, workload: Workload, input: Buffer, timeoutMs: nu
       if (connections.sockets.has(socket)) {
         connections.reused++;
       } else {
-        connections.sockets.add(socket);
-        connections.created++;
-        connections.active++;
-        connections.peakActive = Math.max(connections.peakActive, connections.active);
+        noteSocket(connections, socket);
         socket.once("close", () => { connections.active = Math.max(0, connections.active - 1); });
       }
     });
@@ -138,7 +175,7 @@ function allFiles(directory: string, prefix = ""): string[] {
 }
 
 function writeChecksums(runDir: string) {
-  const files = allFiles(runDir).filter(file => file !== "checksums.sha256").sort();
+  const files = allFiles(runDir).filter(file => file !== "checksums.sha256" && file !== "evidence-validation.json").sort();
   const lines = files.map(file => `${createHash("sha256").update(readFileSync(join(runDir, file))).digest("hex")}  ${file.replaceAll("\\", "/")}`);
   writeFileSync(join(runDir, "checksums.sha256"), lines.join("\n") + "\n", { flag: "wx" });
 }
@@ -147,16 +184,26 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
   const ownsAgent = connectionAgent === undefined;
   const maxSockets = Math.min(concurrency, config.maxSockets ?? concurrency);
   const agent: Agent | false = connectionAgent ?? (workload.keepAlive ? new Agent({ keepAlive: true, maxSockets, maxFreeSockets: maxSockets }) : false);
-  const samples: number[] = [];
+  const latency = new StreamingSummary();
+  const firstByteLatency = new StreamingSummary();
+  const chunkCount = new StreamingSummary();
   const validationFailures: string[] = [];
   const errorMessages: string[] = [];
   let requestsAttempted = 0;
   let requestsCompleted = 0;
   let successful = 0;
+  let failed = 0;
+  let cancelled = 0;
   let httpErrors = 0;
   let unexpectedHttpErrors = 0;
   let transportErrors = 0;
   let timeoutErrors = 0;
+  let scheduledArrivals = 0;
+  let actualArrivals = 0;
+  let dispatchedRequests = 0;
+  let droppedArrivals = 0;
+  let schedulingDelayMs = 0;
+  let queueWaitingTimeMs = 0;
   let inFlight = 0;
   let maxInFlight = 0;
   let inFlightArea = 0;
@@ -172,24 +219,39 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
   inFlightChangedAt = started;
   const deadline = Math.min(started + config.durationMs, scenarioDeadline);
   const generatorCpuStart = process.cpuUsage();
+  const generatorMemoryStart = process.memoryUsage();
+  const eventLoopDelay = monitorEventLoopDelay({ resolution: 10 });
+  eventLoopDelay.enable();
   const record = (result: Awaited<ReturnType<typeof httpCall>>) => {
     if (result.error) {
+      failed++;
       errorMessages.push(result.error);
+      if (errorMessages.length > 256) errorMessages.shift();
       if (result.timedOut) timeoutErrors++;
       else transportErrors++;
       return;
     }
-    if (!result.reply || !result.validation) { transportErrors++; return; }
+    if (!result.reply || !result.validation) { failed++; transportErrors++; return; }
     requestsCompleted++;
     if (result.reply.status >= 400) {
       httpErrors++;
       if ((workload.expectedStatus ?? 200) < 400) unexpectedHttpErrors++;
     }
-    if (!result.validation.ok) validationFailures.push(result.validation.reason ?? "invalid response");
-    else { successful++; samples.push(result.reply.elapsedMs); }
+    if (!result.validation.ok) {
+      failed++;
+      validationFailures.push(result.validation.reason ?? "invalid response");
+      if (validationFailures.length > 256) validationFailures.shift();
+    } else {
+      successful++;
+      latency.add(result.reply.elapsedMs);
+      if (result.reply.firstByteMs !== null) firstByteLatency.add(result.reply.firstByteMs);
+      chunkCount.add(result.reply.chunkCount);
+    }
   };
-  const send = async () => {
+  const send = async (scheduledAt: number) => {
     requestsAttempted++;
+    dispatchedRequests++;
+    schedulingDelayMs += Math.max(0, performance.now() - scheduledAt);
     setInFlight(inFlight + 1);
     try {
       record(await httpCall(processPort, workload, input, config.requestTimeoutMs, config.maxResponseBytes, agent, connections, scenarioDeadline));
@@ -204,20 +266,34 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
     const active = new Set<Promise<void>>();
     let nextAt = performance.now();
     while (performance.now() < deadline) {
-      const waitMs = nextAt - performance.now();
+      const scheduledAt = nextAt;
+      const waitMs = scheduledAt - performance.now();
       if (waitMs > 0) await delay(waitMs);
       if (performance.now() >= deadline) break;
-      while (active.size >= concurrency) await Promise.race(active);
-      const task = send();
+      scheduledArrivals++;
+      const arrivedAt = performance.now();
+      if (active.size >= concurrency) {
+        droppedArrivals++;
+        queueWaitingTimeMs += arrivedAt - scheduledAt;
+        nextAt += intervalMs;
+        if (nextAt <= arrivedAt) nextAt = arrivedAt + intervalMs;
+        continue;
+      }
+      actualArrivals++;
+      const task = send(scheduledAt);
       active.add(task);
       void task.then(() => active.delete(task), () => active.delete(task));
       nextAt += intervalMs;
-      if (nextAt < performance.now() - intervalMs * concurrency) nextAt = performance.now();
+      if (nextAt < performance.now()) nextAt = performance.now() + intervalMs;
     }
     await Promise.all(active);
   } else {
     const worker = async () => {
-      while (performance.now() < deadline) await send();
+      while (performance.now() < deadline) {
+        scheduledArrivals++;
+        actualArrivals++;
+        await send(performance.now());
+      }
     };
     await Promise.all(Array.from({ length: concurrency }, worker));
   }
@@ -225,7 +301,10 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
   const elapsedMs = performance.now() - started;
   setInFlight(0);
   const cpu = process.cpuUsage(generatorCpuStart);
+  eventLoopDelay.disable();
+  const generatorMemoryEnd = process.memoryUsage();
   const loadGeneratorCpuPercent = (cpu.user + cpu.system) / 1000 / Math.max(1, elapsedMs) * 100;
+  const pending = inFlight;
   const requestsForRate = Math.max(1, requestsAttempted);
   return {
     elapsedMs,
@@ -236,6 +315,9 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
     requestsAttempted,
     requestsCompleted,
     successful,
+    failed,
+    cancelled,
+    pending,
     completed: successful,
     httpErrors,
     unexpectedHttpErrors,
@@ -243,33 +325,60 @@ async function runMeasurement(processPort: number, workload: Workload, input: Bu
     timeoutErrors,
     validationFailures,
     errorMessages,
-    errorRate: (unexpectedHttpErrors + transportErrors + timeoutErrors + validationFailures.length) / requestsForRate,
+    errorRate: failed / requestsForRate,
     throughputPerSecond: successful / (elapsedMs / 1000),
-    latencyMs: summarize(samples),
+    latencyMs: latency.summary(),
+    firstByteLatencyMs: firstByteLatency.summary(),
+    averageResponseChunks: chunkCount.summary().mean,
     expectedStatus: workload.expectedStatus ?? 200,
     payloadBytes: input.length,
     startupMs,
     connectionCreated: connections.created,
     connectionReused: connections.reused,
+    warmupConnectionCreated: connections.warmupCreated,
+    warmupConnectionReused: connections.warmupReused,
     peakActiveConnections: connections.peakActive,
     connectionMode: workload.keepAlive === false ? "connection-per-request" : "keep-alive",
     configuredMaxSockets: workload.keepAlive === false ? 0 : (config.maxSockets ?? concurrency),
     loadGeneratorCpuPercent,
     loadGeneratorCpuSaturated: loadGeneratorCpuPercent > (config.maxLoadGeneratorCpuPercent ?? 90),
+    eventLoopDelayMs: {
+      mean: Number.isFinite(eventLoopDelay.mean) ? eventLoopDelay.mean / 1_000_000 : "NOT_MEASURED",
+      p99: Number.isFinite(eventLoopDelay.percentile(99)) ? eventLoopDelay.percentile(99) / 1_000_000 : "NOT_MEASURED",
+      maximum: Number.isFinite(eventLoopDelay.max) ? eventLoopDelay.max / 1_000_000 : "NOT_MEASURED",
+    },
+    loadGeneratorMemory: {
+      rssBytesAtStart: generatorMemoryStart.rss,
+      rssBytesAtEnd: generatorMemoryEnd.rss,
+      heapUsedBytesAtStart: generatorMemoryStart.heapUsed,
+      heapUsedBytesAtEnd: generatorMemoryEnd.heapUsed,
+    },
+    scheduledArrivals,
+    actualArrivals,
+    dispatchedRequests,
+    droppedArrivals,
+    schedulingDelayMs,
+    queueWaitingTimeMs,
+    outcomeInvariant: requestsAttempted === successful + failed + cancelled + pending,
+    offeredRatePerSecond: scheduledArrivals / Math.max(0.001, elapsedMs / 1000),
+    actualArrivalRatePerSecond: actualArrivals / Math.max(0.001, elapsedMs / 1000),
     mode: config.mode ?? "closed",
   };
 }
 
-async function runScenario(workload: Workload, config: Config, payloadSize: number, repeat: number, concurrencyValues: number[]) {
-  const binary = join(root, "zig-out", "bin", `kokow-perf-server${process.platform === "win32" ? ".exe" : ""}`);
+async function runScenario(workload: Workload, config: Config, payloadSize: number, repeat: number, concurrencyValues: number[], adapter: BuiltAdapter) {
   const scenarioStarted = performance.now();
   const scenarioDeadline = scenarioStarted + (config.safety.maxScenarioMs ?? config.startupTimeoutMs + config.warmupMs + config.durationMs + config.requestTimeoutMs + 10_000);
-  const managed = await startProcess(binary, [], config.startupTimeoutMs, root);
+  const managed = await startProcess(adapter.binary, adapter.execution.runtimeArgs, Math.min(config.startupTimeoutMs, adapter.execution.readiness.timeoutMs), adapter.workingDirectory, {
+    environment: adapter.execution.environment,
+    readinessHost: adapter.execution.readiness.host,
+    cleanup: { ...adapter.execution.cleanup, timeoutMs: Math.min(adapter.execution.cleanup.timeoutMs, adapter.execution.resourceLimits.shutdownTimeoutMs) },
+  });
   const input = payload(payloadSize);
-  const monitorHandle = monitor(managed.child.pid!, 250, config.monitoring !== "off");
+  const monitorHandle = monitor(managed.child.pid!, 250, config.monitoring !== "off", adapter.execution.resourceLimits.maxRssBytes ?? config.maxProcessRssBytes, () => { void managed.forceStop(); });
   const configuredSockets = Math.min(Math.max(...concurrencyValues), config.maxSockets ?? Math.max(...concurrencyValues));
   const warmupAgent: Agent | false = workload.keepAlive ? new Agent({ keepAlive: true, maxSockets: configuredSockets, maxFreeSockets: configuredSockets }) : false;
-  const connections: ConnectionStats = { sockets: new WeakSet(), created: 0, reused: 0, active: 0, peakActive: 0 };
+  const connections: ConnectionStats = { sockets: new WeakSet(), phase: "warmup", warmupCreated: 0, warmupReused: 0, warmupPeakActive: 0, created: 0, reused: 0, active: 0, peakActive: 0 };
   let startupMs: number | null = null;
   let firstRequestLatencyMs: number | null = null;
   let warmupDurationMs = 0;
@@ -289,10 +398,12 @@ async function runScenario(workload: Workload, config: Config, payloadSize: numb
     }
     if (startupMs === null) throw new Error(`warm-up did not produce a valid response for ${workload.id} within ${config.warmupMs}ms; lastError=${lastWarmupError ?? "NOT_MEASURED"}`);
     warmupDurationMs = performance.now() - warmupStarted;
+    connections.phase = "measurement";
     const observations = [];
     for (const requested of concurrencyValues) {
+      resetMeasurementConnections(connections);
       const measurement = await runMeasurement(managed.port, workload, input, requested, config, warmupAgent, startupMs, connections, scenarioDeadline);
-      observations.push({ workload: workload.id, category: workload.category, repeat, ...measurement });
+      observations.push({ workload: workload.id, workloadVariant: workload.variantId ?? "default", category: workload.category, repeat, ...measurement });
     }
     const drainMs = config.drainMs ?? 0;
     if (drainMs > 0) await delay(drainMs);
@@ -308,11 +419,11 @@ async function runScenario(workload: Workload, config: Config, payloadSize: numb
       cooldownMs: config.cooldownMs ?? 0,
       timeToListenReason: "TCP connect probe records listener availability; first valid workload response records protocol readiness separately.",
     };
-    return { observations: observations.map(row => ({ ...row, ...lifecycle, monitorOverheadMs: monitorResult.stopOverheadMs })), resources: monitorResult.samples, monitorOverheadMs: monitorResult.stopOverheadMs, stderr: managed.stderr(), stop };
+    return { observations: observations.map(row => ({ ...row, ...lifecycle, monitorOverheadMs: monitorResult.stopOverheadMs, monitorWorkerStatus: monitorResult.workerStatus, monitorMalformedLines: monitorResult.malformedLines, monitorLimitExceeded: monitorResult.limitExceeded, cleanupTimedOut: stop.cleanupTimedOut })), resources: monitorResult.samples, monitorOverheadMs: monitorResult.stopOverheadMs, monitorResult, stderr: managed.stderr(), stop };
   } catch (error) {
     const monitorResult = await monitorHandle.stop();
     const stop = await managed.stop();
-    throw new Error(`${error instanceof Error ? error.message : String(error)}; stderr=${managed.stderr()}; stop=${JSON.stringify(stop)}; samples=${monitorResult.samples.length}`);
+    throw new Error(`${error instanceof Error ? error.message : String(error)}; stderr=${managed.stderr()}; stop=${JSON.stringify(stop)}; monitor=${JSON.stringify({ status: monitorResult.workerStatus, malformedLines: monitorResult.malformedLines, limitExceeded: monitorResult.limitExceeded })}; samples=${monitorResult.samples.length}`);
   } finally {
     if (warmupAgent !== false) warmupAgent.destroy();
   }
@@ -330,15 +441,16 @@ function reportMarkdown(manifest: any, summary: any, comparison: any): string {
     `- Host: ${manifest.environment.operatingSystem.platform} ${manifest.environment.operatingSystem.arch}; CPU: ${manifest.environment.cpu.model}`,
     `- RSS samples: ${summary.resourceSummary?.sampleCount ?? 0}; peak RSS: ${summary.resourceSummary?.peakRssBytes ?? "NOT_MEASURED"} bytes`,
     `- CPU samples: ${summary.resourceSummary?.cpuSampleCount ?? 0}; peak CPU: ${summary.resourceSummary?.peakCpuPercent ?? "NOT_MEASURED"}% (100% = one logical core)`,
+    `- Load generator: peak CPU ${observations.length ? Math.max(...observations.map((row: any) => typeof row.loadGeneratorCpuPercent === "number" ? row.loadGeneratorCpuPercent : 0)).toFixed(2) : "NOT_MEASURED"}%; event-loop p99 is recorded per observation`,
     `- First valid response startup: ${summary.startupSummary?.medianMs ?? "NOT_MEASURED"} ms median`,
     `- Monitoring: ${manifest.configuration?.monitoring ?? "NOT_MEASURED"}; monitor stop overhead: ${summary.resourceSummary?.monitorStopOverheadMs ?? "NOT_MEASURED"} ms`,
     "",
     "## Measurements",
     "",
-    "| Workload | Concurrency | Avg in-flight | Payload | Attempted | Completed | Successful | Requests/s | P50 ms | P95 ms | P99 ms | Error rate | Connections | Reused |",
-    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    "| Workload | Concurrency | Avg in-flight | Payload | Attempted | Completed | Successful | Requests/s | P50 ms | P90 ms | P95 ms | P99 ms | P99.9 ms | Error rate | Connections | Reused |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
   ];
-  for (const row of observations) lines.push(`| ${row.workload} | ${row.requestedConcurrency ?? "NOT_MEASURED"} | ${typeof row.averageInFlight === "number" ? row.averageInFlight.toFixed(3) : "NOT_MEASURED"} | ${row.payloadBytes ?? "NOT_MEASURED"} | ${row.requestsAttempted ?? "NOT_MEASURED"} | ${row.requestsCompleted ?? row.completed ?? 0} | ${row.successful ?? row.completed ?? 0} | ${typeof row.throughputPerSecond === "number" ? row.throughputPerSecond.toFixed(2) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p50 === "number" ? row.latencyMs.p50.toFixed(3) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p95 === "number" ? row.latencyMs.p95.toFixed(3) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p99 === "number" ? row.latencyMs.p99.toFixed(3) : "NOT_MEASURED"} | ${typeof row.errorRate === "number" ? (row.errorRate * 100).toFixed(3) + "%" : "NOT_MEASURED"} | ${row.connectionCreated ?? "NOT_MEASURED"} | ${row.connectionReused ?? "NOT_MEASURED"} |`);
+  for (const row of observations) lines.push(`| ${row.workload} | ${row.requestedConcurrency ?? "NOT_MEASURED"} | ${typeof row.averageInFlight === "number" ? row.averageInFlight.toFixed(3) : "NOT_MEASURED"} | ${row.payloadBytes ?? "NOT_MEASURED"} | ${row.requestsAttempted ?? "NOT_MEASURED"} | ${row.requestsCompleted ?? row.completed ?? 0} | ${row.successful ?? row.completed ?? 0} | ${typeof row.throughputPerSecond === "number" ? row.throughputPerSecond.toFixed(2) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p50 === "number" ? row.latencyMs.p50.toFixed(3) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p90 === "number" ? row.latencyMs.p90.toFixed(3) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p95 === "number" ? row.latencyMs.p95.toFixed(3) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p99 === "number" ? row.latencyMs.p99.toFixed(3) : "NOT_MEASURED"} | ${typeof row.latencyMs?.p99_9 === "number" ? row.latencyMs.p99_9.toFixed(3) : "NOT_MEASURED"} | ${typeof row.errorRate === "number" ? (row.errorRate * 100).toFixed(3) + "%" : "NOT_MEASURED"} | ${row.connectionCreated ?? "NOT_MEASURED"} | ${row.connectionReused ?? "NOT_MEASURED"} |`);
   lines.push("", "## Baseline comparison", "", `Status: **${comparison.status}**`, "", comparison.reason ?? "Compatible baseline comparison completed.", comparison.rssDelta === undefined || comparison.rssDelta === null ? "RSS regression: NOT_MEASURED" : `RSS delta: ${(comparison.rssDelta * 100).toFixed(2)}%`, "", "## Limitations", "", "Allocation counts and hardware counters are `NOT_MEASURED` by the normal runner. Cross-framework comparisons are excluded unless an adapter is pinned and supported. See `METHODOLOGY.md` and the raw manifest for the complete contract.", "");
   return lines.join("\n");
 }
@@ -386,38 +498,31 @@ async function main() {
     offeredRatePerSecond: decimalOption("--rate", config.offeredRatePerSecond),
     maxLoadGeneratorCpuPercent: decimalOption("--max-load-cpu", config.maxLoadGeneratorCpuPercent ?? 90),
   };
-  const manifest: any = { schemaVersion: 1, runId, profile, framework, createdAt: new Date().toISOString(), status: "PASS", command: process.argv.slice(2), configPath: join("benchmarks", "performance", "configs", `${profile}.json`) };
+  const expectedScenarioCount = selectedWorkloads.reduce((count, workload) => count + workloadVariants(workload).length, 0) * payloadSizes.length * effectiveConfig.repeats * concurrency.length;
+  const manifest: any = { schemaVersion: 1, runId, profile, framework, createdAt: new Date().toISOString(), status: "PASS", command: process.argv.slice(2), configPath: join("benchmarks", "performance", "configs", `${profile}.json`), expectedScenarioCount };
   const rawRows: any[] = [];
   const resources: ResourceSample[] = [];
   let buildError: string | undefined;
-  if (framework !== "kokow") {
-    const adapter = readAdapterManifest(framework);
-    manifest.adapter = adapter ? { id: adapter.id, displayName: adapter.displayName, status: adapter.status, upstream: adapter.upstream, toolchain: adapter.toolchain, artifacts: adapter.artifacts, contract: adapter.contract, evidence: adapter.evidence } : undefined;
-    manifest.status = adapter?.status === "BLOCKED" ? "BLOCKED" : adapter?.status === "NOT_SUPPORTED" ? "NOT_SUPPORTED" : adapter ? "NOT_RUN" : "INVALID";
-    manifest.reason = adapter ? `${adapter.status}: ${adapter.evidence.result}; no performance number was generated.` : `Unknown adapter '${framework}': no adapter.json exists.`;
-    manifest.environment = fingerprint(root, { optimize: effectiveConfig.optimize, workers: effectiveConfig.concurrency.join(","), configuration: effectiveConfig });
-    manifest.environment.benchmark.workloadContractVersion = WORKLOAD_CONTRACT_VERSION;
-    manifest.environment.benchmark.monitoring = effectiveConfig.monitoring;
-    manifest.environment.benchmark.mode = effectiveConfig.mode;
-    manifest.configuration = effectiveConfig;
-    writeFileSync(join(runDir, "configuration.json"), JSON.stringify(effectiveConfig, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "effective-config.json"), JSON.stringify(effectiveConfig, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "environment.json"), JSON.stringify(manifest.environment, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "framework-versions.json"), JSON.stringify({ framework, adapter: adapter ? `benchmarks/performance/adapters/${framework}/adapter.json` : "UNKNOWN", upstream: adapter?.upstream, compiler: manifest.environment.toolchain.zig }, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "summary.json"), JSON.stringify({ status: manifest.status, observations: [] }, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "report.md"), `# Performance Lab run ${runId}\n\nStatus: **${manifest.status}**\n\n${manifest.reason}\n\nAdapter manifest: ${adapter ? `\`benchmarks/performance/adapters/${framework}/adapter.json\`` : "NOT_FOUND"}\n` , { flag: "wx" });
-    writeFileSync(join(runDir, "commands.json"), JSON.stringify({ command: process.argv, build: adapter?.commands.build ?? "NOT_RUN", run: adapter?.commands.run ?? "NOT_RUN", verify: adapter?.commands.verify ?? "NOT_RUN" }, null, 2) + "\n", { flag: "wx" });
-    writeFileSync(join(runDir, "comparison.json"), JSON.stringify({ status: manifest.status, rows: [] }, null, 2) + "\n", { flag: "wx" });
-    writeChecksums(runDir);
-    console.log(JSON.stringify({ runId, runDir, status: manifest.status, reason: manifest.reason }, null, 2));
-    return;
+  const adapterManifest = readAdapterManifest(framework);
+  const adapter = adapterManifest && adapterManifest.execution && adapterPlatformSupported(adapterManifest) && !["BLOCKED", "NOT_SUPPORTED"].includes(adapterManifest.status)
+    ? (() => { try { return buildAdapter(root, adapterManifest, effectiveConfig.optimize); } catch (error) { buildError = error instanceof Error ? error.message : String(error); return undefined; } })()
+    : undefined;
+  manifest.adapter = adapterManifest ? { id: adapterManifest.id, displayName: adapterManifest.displayName, status: adapterManifest.status, upstream: adapterManifest.upstream, toolchain: adapterManifest.toolchain, artifacts: adapterManifest.artifacts, execution: adapterManifest.execution, contract: adapterManifest.contract, evidence: adapterManifest.evidence } : undefined;
+  if (!adapterManifest) {
+    manifest.status = "INVALID";
+    manifest.reason = `Unknown adapter '${framework}': no adapter.json exists.`;
+  } else if (["BLOCKED", "NOT_SUPPORTED"].includes(adapterManifest.status)) {
+    manifest.status = adapterManifest.status;
+    manifest.reason = `${adapterManifest.status}: ${adapterManifest.evidence.result}; no performance number was generated.`;
+  } else if (!adapterPlatformSupported(adapterManifest)) {
+    manifest.status = "NOT_RUN";
+    manifest.reason = `Adapter ${framework} is not supported on ${process.platform}; declared platforms: ${adapterManifest.toolchain.platforms.join(", ")}.`;
+  } else if (buildError) {
+    manifest.status = "BUILD_FAILED";
+    manifest.reason = buildError;
   }
-  try {
-    execFileSync("zig", ["build", "perf-app", `-Doptimize=${effectiveConfig.optimize}`], { cwd: root, stdio: "inherit", timeout: 300000 });
-  } catch (error) { buildError = error instanceof Error ? error.message : String(error); }
-  const binary = join(root, "zig-out", "bin", `kokow-perf-server${process.platform === "win32" ? ".exe" : ""}`);
-  manifest.environment = fingerprint(root, { binary, optimize: effectiveConfig.optimize, workers: effectiveConfig.concurrency.join(","), configuration: effectiveConfig });
+  const binary = adapter?.binary;
+  manifest.environment = fingerprint(root, { binary, optimize: effectiveConfig.optimize, workers: adapterManifest?.execution?.workers.count ?? effectiveConfig.concurrency.join(","), configuration: effectiveConfig });
   manifest.environment.benchmark.workloadContractVersion = WORKLOAD_CONTRACT_VERSION;
   manifest.environment.benchmark.monitoring = effectiveConfig.monitoring;
   manifest.environment.benchmark.mode = effectiveConfig.mode;
@@ -425,10 +530,12 @@ async function main() {
   writeFileSync(join(runDir, "configuration.json"), JSON.stringify(effectiveConfig, null, 2) + "\n", { flag: "wx" });
   writeFileSync(join(runDir, "effective-config.json"), JSON.stringify(effectiveConfig, null, 2) + "\n", { flag: "wx" });
   writeFileSync(join(runDir, "environment.json"), JSON.stringify(manifest.environment, null, 2) + "\n", { flag: "wx" });
-  writeFileSync(join(runDir, "framework-versions.json"), JSON.stringify({ framework, commit: manifest.environment.repository.frameworkSha, adapter: "benchmarks/performance/adapters/kokow/server.zig", compiler: manifest.environment.toolchain.zig }, null, 2) + "\n", { flag: "wx" });
+  writeFileSync(join(runDir, "framework-versions.json"), JSON.stringify({ framework, commit: adapterManifest?.upstream.commit, adapter: adapterManifest ? `benchmarks/performance/adapters/${framework}/adapter.json` : "UNKNOWN", binarySha256: adapter?.binarySha256, compiler: manifest.environment.toolchain.zig }, null, 2) + "\n", { flag: "wx" });
   if (buildError) {
     manifest.status = "BUILD_FAILED";
     manifest.reason = buildError;
+  } else if (!adapter) {
+    // The adapter was intentionally classified as NOT_RUN/blocked above.
   } else if (selectedWorkloads.length !== requestedWorkloads.length) {
     manifest.status = "INVALID";
     manifest.reason = `Unknown workload requested: ${requestedWorkloads.filter(id => !findWorkload(id)).join(", ")}`;
@@ -436,9 +543,9 @@ async function main() {
     manifest.status = "BLOCKED";
     manifest.reason = "Requested profile exceeds its configured safety limits";
   } else {
-    for (const workload of selectedWorkloads) for (const payloadSize of payloadSizes) for (let repeat = 1; repeat <= effectiveConfig.repeats; repeat++) {
+    for (const baseWorkload of selectedWorkloads) for (const workload of workloadVariants(baseWorkload)) for (const payloadSize of payloadSizes) for (let repeat = 1; repeat <= effectiveConfig.repeats; repeat++) {
       try {
-        const scenario = await runScenario(workload, effectiveConfig, payloadSize, repeat, concurrency);
+        const scenario = await runScenario(workload, effectiveConfig, payloadSize, repeat, concurrency, adapter);
         rawRows.push(...scenario.observations.map(row => ({ ...row, stderr: scenario.stderr, stop: scenario.stop })));
         if (!scenario.stop.portReleased) manifest.status = "FAIL";
         resources.push(...scenario.resources);
@@ -452,7 +559,7 @@ async function main() {
         }
         if ((effectiveConfig.cooldownMs ?? 0) > 0) await delay(effectiveConfig.cooldownMs);
       } catch (error) {
-        rawRows.push({ workload: workload.id, category: workload.category, repeat, payloadBytes: payloadSize, status: "FAIL", error: error instanceof Error ? error.message : String(error), completed: 0, transportErrors: 1, timeoutErrors: 0, validationFailures: ["scenario failed"] });
+        rawRows.push({ workload: workload.id, workloadVariant: workload.variantId ?? "default", category: workload.category, repeat, payloadBytes: payloadSize, status: "FAIL", error: error instanceof Error ? error.message : String(error), completed: 0, failed: 1, cancelled: 0, pending: 0, transportErrors: 1, timeoutErrors: 0, validationFailures: ["scenario failed"] });
         manifest.status = "FAIL";
       }
     }
@@ -506,10 +613,32 @@ async function main() {
   }
   writeFileSync(join(runDir, "validation.json"), JSON.stringify(roundNumbers(rawRows.map(row => ({ workload: row.workload, repeat: row.repeat, attempted: row.requestsAttempted, completed: row.requestsCompleted ?? row.completed, successful: row.successful ?? row.completed, httpErrors: row.httpErrors, transportErrors: row.transportErrors, timeoutErrors: row.timeoutErrors, errorRate: row.errorRate, validationFailures: row.validationFailures }))), null, 2) + "\n", { flag: "wx" });
   writeFileSync(join(runDir, "summary.json"), JSON.stringify(roundNumbers(summary), null, 2) + "\n", { flag: "wx" });
-  writeFileSync(join(runDir, "report.md"), reportMarkdown({ ...manifest, environment: manifest.environment }, summary, comparison), { flag: "wx" });
-  writeFileSync(join(runDir, "commands.json"), JSON.stringify({ command: process.argv, build: ["zig", "build", "perf-app", `-Doptimize=${effectiveConfig.optimize}`] }, null, 2) + "\n", { flag: "wx" });
+  writeFileSync(join(runDir, "commands.json"), JSON.stringify({
+    command: process.argv,
+    build: adapter?.execution ? { cwd: adapter.workingDirectory, program: adapter.execution.build.program, args: adapter.execution.build.args.map(arg => arg.replaceAll("{optimize}", effectiveConfig.optimize)) } : "NOT_RUN",
+    run: adapter?.execution ? { cwd: adapter.workingDirectory, program: adapter.binary, args: adapter.execution.runtimeArgs } : "NOT_RUN",
+  }, null, 2) + "\n", { flag: "wx" });
   writeFileSync(join(runDir, "comparison.json"), JSON.stringify(roundNumbers(comparison), null, 2) + "\n", { flag: "wx" });
+  const preEvidence = validateRunEvidence(runDir, adapter ? expectedScenarioCount : 0);
+  if (!preEvidence.ok && manifest.status === "PASS") {
+    manifest.status = summary.status = "INVALID";
+    manifest.reason = `Evidence validation failed: ${preEvidence.errors.join("; ")}`;
+    writeFileSync(join(runDir, "manifest.json"), JSON.stringify(roundNumbers(manifest), null, 2) + "\n");
+    writeFileSync(join(runDir, "summary.json"), JSON.stringify(roundNumbers(summary), null, 2) + "\n");
+  }
+  writeFileSync(join(runDir, "report.md"), reportMarkdown({ ...manifest, environment: manifest.environment }, summary, comparison), { flag: "wx" });
   writeChecksums(runDir);
+  const evidence = validateRunEvidence(runDir, adapter ? expectedScenarioCount : 0);
+  writeFileSync(join(runDir, "evidence-validation.json"), JSON.stringify(roundNumbers(evidence), null, 2) + "\n", { flag: "wx" });
+  if (!evidence.ok && manifest.status === "PASS") {
+    manifest.status = summary.status = "INVALID";
+    manifest.reason = `Evidence validation failed: ${evidence.errors.join("; ")}`;
+    writeFileSync(join(runDir, "manifest.json"), JSON.stringify(roundNumbers(manifest), null, 2) + "\n");
+    writeFileSync(join(runDir, "summary.json"), JSON.stringify(roundNumbers(summary), null, 2) + "\n");
+    writeFileSync(join(runDir, "report.md"), reportMarkdown({ ...manifest, environment: manifest.environment }, summary, comparison));
+    unlinkSync(join(runDir, "checksums.sha256"));
+    writeChecksums(runDir);
+  }
   console.log(JSON.stringify({ runId, runDir, status: summary.status, workloadObservations: rawRows.length, baseline: comparison.status }, null, 2));
   if (["FAIL", "REGRESSION", "INVALID", "BUILD_FAILED", "BLOCKED"].includes(summary.status)) process.exitCode = 1;
 }

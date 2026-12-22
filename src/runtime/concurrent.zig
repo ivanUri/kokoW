@@ -8,11 +8,16 @@ const std = @import("std");
 
 pub const TaskFn = *const fn (*anyopaque) void;
 pub const DestroyFn = *const fn (*anyopaque) void;
+pub const RequeueFn = *const fn (*anyopaque) ?Task;
 
 pub const Task = struct {
     context: *anyopaque,
     run: TaskFn,
     destroy: ?DestroyFn = null,
+    /// Runs after `run` and may return one successor task while the current
+    /// task remains the owner of the context. The successor is a queued view
+    /// of that same owner; it must not dispose the context independently.
+    requeue: ?RequeueFn = null,
 
     pub fn init(context: *anyopaque, run: TaskFn, destroy: ?DestroyFn) Task {
         return .{ .context = context, .run = run, .destroy = destroy };
@@ -289,7 +294,14 @@ pub const Pool = struct {
                     self.mutex.unlock(self.io);
 
                     task.run(task.context);
-                    task.dispose();
+                    var retained = false;
+                    if (task.requeue) |requeue| if (requeue(task.context)) |next| {
+                        retained = true;
+                        self.trySubmit(next) catch {
+                            retained = false;
+                        };
+                    };
+                    if (!retained) task.dispose();
 
                     self.mutex.lockUncancelable(self.io);
                     self.active -= 1;
@@ -469,6 +481,42 @@ test "accepted tasks are destroyed exactly once on drain" {
     try pool.join();
     try std.testing.expectEqual(@as(usize, 4), ran.load(.monotonic));
     try std.testing.expectEqual(@as(usize, 4), destroyed.load(.monotonic));
+}
+
+const RequeueFixture = struct {
+    runs: std.atomic.Value(usize) = .init(0),
+    keep: std.atomic.Value(bool) = .init(true),
+    releases: std.atomic.Value(usize) = .init(0),
+};
+
+fn requeueRun(raw: *anyopaque) void {
+    const fixture: *RequeueFixture = @ptrCast(@alignCast(raw));
+    const count = fixture.runs.fetchAdd(1, .acq_rel) + 1;
+    fixture.keep.store(count < 3, .release);
+}
+
+fn requeueNext(raw: *anyopaque) ?Task {
+    const fixture: *RequeueFixture = @ptrCast(@alignCast(raw));
+    if (!fixture.keep.load(.acquire)) return null;
+    return .{ .context = raw, .run = requeueRun, .destroy = requeueDestroy, .requeue = requeueNext };
+}
+
+fn requeueDestroy(raw: *anyopaque) void {
+    const fixture: *RequeueFixture = @ptrCast(@alignCast(raw));
+    _ = fixture.releases.fetchAdd(1, .acq_rel);
+}
+
+test "requeued connection work retains ownership until the final turn" {
+    var pool = try Pool.init(std.testing.io, std.testing.allocator, .{ .worker_count = 1, .queue_capacity = 2 });
+    defer pool.deinit();
+    try pool.start();
+    var fixture = RequeueFixture{};
+    try pool.trySubmit(.{ .context = @ptrCast(&fixture), .run = requeueRun, .destroy = requeueDestroy, .requeue = requeueNext });
+    std.Io.sleep(std.testing.io, .fromMilliseconds(50), .awake) catch {};
+    pool.shutdown(.drain);
+    try pool.join();
+    try std.testing.expectEqual(@as(usize, 3), fixture.runs.load(.acquire));
+    try std.testing.expectEqual(@as(usize, 1), fixture.releases.load(.acquire));
 }
 
 test "pool validates bounded configuration" {

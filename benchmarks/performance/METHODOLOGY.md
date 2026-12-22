@@ -2,6 +2,12 @@
 
 ## Measurement contract
 
+Workload contract version 4 runs request-derived variants for parameters,
+wildcards, query values, dynamic models and request bodies. Dynamic HTML,
+pre-rendered HTML, synthetic sized buffers and native template streaming are
+separate categories; an adapter declares unsupported categories instead of
+receiving a fabricated score.
+
 Each observation is a request under an explicit load model. Closed-loop
 workers send the next request only after the prior request has completed;
 open-loop mode schedules an offered rate while bounding active in-flight work.
@@ -10,9 +16,13 @@ The runner records attempted, completed (a complete HTTP reply), successful
 separately. Throughput is `successful / measurement_seconds`, never requests
 merely handed to a client socket. Measurement stop is followed by a bounded
 drain; the scenario safety deadline remains the only absolute deadline that
-can cancel an in-flight request at the boundary.
+can cancel an in-flight request at the boundary. Open-loop accounting keeps
+scheduled arrivals, actual arrivals, dispatched requests and dropped arrivals
+separate; queue waiting and scheduling delay are recorded and pending work is
+bounded.
 
-The runner starts a freshly built native binary for each scenario, records
+The runner starts a freshly built native binary for each scenario from the
+adapter execution manifest, records
 spawn-to-listen using one TCP listener probe, then uses the first workload
 warm-up request as the protocol-level readiness check. That request must return
 the expected complete body before measurement begins. The first-valid-response
@@ -71,6 +81,8 @@ connection-churn workload still sends `Connection: close`. Rendering
 comparisons use dynamic data, loops, conditionals, Unicode and equivalent
 escaping. A third-party adapter is not ranked until it has an equivalent
 request/response contract, a pinned upstream commit and dependency lock, a
-successful build on the target platform and a repeatable harness run. Adapter
-manifests under `adapters/*/adapter.json` record those facts and preserve exact
-blockers when a framework cannot be built or run on the current host.
+successful build on the target platform, valid checksums and a repeatable
+harness run. Adapter manifests under `adapters/*/adapter.json` record those
+facts and preserve exact blockers when a framework cannot be built or run on
+the current host. Cross-framework comparison is a separate command and rejects
+asymmetric matrices or incompatible host/toolchain/configuration evidence.

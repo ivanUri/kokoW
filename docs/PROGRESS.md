@@ -18,10 +18,10 @@ symmetric workload set, and reports median/MAD/CV/error-rate evidence.
 | Command / run | Result |
 |---|---|
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
-| `node --experimental-strip-types --test benchmarks/performance/tests/*.test.ts` | PASS: 12/12 tests |
-| `zig build perf-test` | PASS: Performance Lab test step |
+| `node --experimental-strip-types --test benchmarks/performance/tests/*.test.ts` | PASS: 16/16 tests |
+| `zig build perf-test` | PASS: 16/16 TypeScript performance tests |
 | `zig build perf-app -Doptimize=ReleaseFast` | PASS: native adapter build on Windows x64, Zig 0.17.1 |
-| `zig build perf-quick` | PASS: run `2026-12-22T12-42-09-198Z_kokow_win32_eaf2eae4`, 16 observations, zero errors |
+| `zig build perf-quick` | PASS: run `2026-12-22T16-21-10-514Z_kokow_win32_c4bb8253`, 21 observations, 104,976 successful requests, zero errors |
 | verified baseline | PASS: `2026-12-22T12-43-29-091Z_kokow_win32_3ca1c340`, clean commit `d73dc02`, 80 observations, zero failures |
 | monitoring A/B | PASS: monitor-on 12 samples/200.74ms stop overhead; monitor-off 0 samples/0ms overhead |
 | open-loop smoke | PASS: offered 500 req/s, 499 attempted, 494.18 successful req/s, achieved concurrency 8/10 |
@@ -34,6 +34,24 @@ The baseline is a Windows x64 loopback evidence artifact, not a production
 SLA. Full 30-second standard, 10/30/60-minute endurance, Linux/macOS runs,
 target deployment budgets and third-party adapter numbers remain `NOT_RUN` or
 `NOT_SUPPORTED` until actually executed with pinned environments.
+
+### Performance Lab adapter/core completion - 2026-12-22
+
+The adapter runner now executes every runnable pack through one structured
+manifest pipeline and contract v4. http.zig completed a 21-observation Windows
+contract run with valid evidence/checksums, and KokoW completed a 21-observation
+quick run with 104,976 successful requests. A separate cross-framework command
+produced a verified three-repetition KokoW/http.zig comparison with monitoring
+and RSS evidence. Tokamak is retained as a Linux/macOS-only source pack on this
+Windows host; zzz, Zinc, Jetzig and Zap retain explicit blockers.
+
+The timeout investigation found idle keep-alive worker starvation in the
+connection-per-worker loop. Runtime tasks now requeue one keep-alive connection
+after each request with one owner/release path. Native tests and post-fix
+concurrency-100/stress evidence pass with zero request timeouts. Connection
+churn still records Windows/client `connect ETIMEDOUT` failures when creating
+thousands of close-per-request sockets; those runs remain FAIL evidence and are
+not promoted. See `docs/PERFORMANCE_LAB_FINALIZATION.md` and ADR-0064.
 
 ### Checklist reconciliation - 2026-12-22
 

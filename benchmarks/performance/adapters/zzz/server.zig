@@ -7,7 +7,8 @@ const tardy = zzz.tardy;
 const Route = http.Router.Route;
 
 const template_body = "<main><h1>KokoW</h1><p>benchmark</p></main>";
-const dynamic_body = "<main><h1>Koko &lt;performance&gt;</h1><p>A &amp; B</p><ul><li>&lt;alpha&gt;</li><li>Î²eta &amp; gamma</li></ul><footer>ok</footer></main>";
+const dynamic_body = "<main><h1>Koko &lt;performance&gt;</h1><p>A &amp; B</p><ul><li>&lt;alpha&gt;</li><li>βeta &amp; gamma</li></ul><footer>ok</footer></main>";
+const alternate_dynamic_body = "<main><h1>Koko Ω</h1><p>C &lt; D</p><ul><li>ωmega &amp; delta</li></ul></main>";
 const static_body = "<!doctype html><title>KokoW static</title>";
 
 fn response(ctx: *const http.Context, status: http.Status, mime: http.Mime, body: []const u8) !http.Respond {
@@ -28,8 +29,11 @@ fn json(ctx: *const http.Context, _: void) !http.Respond {
     return response(ctx, .OK, .JSON, "{\"status\":\"ok\"}");
 }
 fn echo(ctx: *const http.Context, _: void) !http.Respond {
-    const size = if (ctx.request.body) |body| body.len else 0;
-    const body = try ctx.arena.print("{{\"size\":{d}}}", .{size});
+    const input = ctx.request.body orelse "";
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(input, &digest, .{});
+    const hex = std.fmt.bytesToHex(digest, .lower);
+    const body = try ctx.arena.print("{{\"size\":{d},\"sha256\":\"{s}\"}}", .{ input.len, &hex });
     return response(ctx, .OK, .JSON, body);
 }
 fn parameter(ctx: *const http.Context, _: void) !http.Respond {
@@ -49,7 +53,7 @@ fn render(ctx: *const http.Context, _: void) !http.Respond {
     return response(ctx, .OK, .HTML, template_body);
 }
 fn renderDynamic(ctx: *const http.Context, _: void) !http.Respond {
-    return response(ctx, .OK, .HTML, dynamic_body);
+    return response(ctx, .OK, .HTML, if (std.mem.eql(u8, @constCast(ctx.queries).get("variant") orelse "alpha", "omega")) alternate_dynamic_body else dynamic_body);
 }
 fn staticPage(ctx: *const http.Context, _: void) !http.Respond {
     return response(ctx, .OK, .HTML, static_body);
@@ -58,7 +62,7 @@ fn stream(ctx: *const http.Context, _: void) !http.Respond {
     return response(ctx, .OK, .HTML, template_body);
 }
 fn streamDynamic(ctx: *const http.Context, _: void) !http.Respond {
-    return response(ctx, .OK, .HTML, dynamic_body);
+    return response(ctx, .OK, .HTML, if (std.mem.eql(u8, @constCast(ctx.queries).get("variant") orelse "alpha", "omega")) alternate_dynamic_body else dynamic_body);
 }
 fn sized(ctx: *const http.Context, _: void) !http.Respond {
     const prefix = "/render/size/";

@@ -209,13 +209,14 @@ regression comparison and report generation. Resource monitoring is isolated
 in a child worker; the runner records effective configuration, immutable
 checksums, open/closed load mode, connection lifecycle and attempted versus
 successful requests. Generated runs are immutable artifacts and are not
-production dependencies. Each adapter pack owns a pinned upstream commit,
-dependency lock, build/run command, route contract and evidence state in
-`adapters/<id>/adapter.json`; an adapter without those facts is `NOT_SUPPORTED`,
-never a placeholder score. The result
-contract includes spawn/listen/first-valid-response phases, sampled RSS/CPU,
-MAD/CV regression evidence and explicit `REGRESSION`, `INVALID`, `INCONCLUSIVE`
-and `NOT_RUN` states.
+production dependencies. Each runnable adapter pack owns a pinned upstream
+commit, dependency lock, structured build/runtime execution contract, route
+contract and evidence state in `adapters/<id>/adapter.json`; an adapter without
+those facts is `NOT_SUPPORTED`, never a placeholder score. Contract v4 records
+request-derived variants, echo checksums and observable chunked streaming.
+The result contract includes spawn/listen/first-valid-response phases, sampled
+RSS/CPU, MAD/CV regression evidence and explicit `REGRESSION`, `INVALID`,
+`INCONCLUSIVE` and `NOT_RUN` states. See ADR-0064.
 
 The existing colocated tests remain valid during migration, but a subsystem is
 not considered migrated until its tests move with its implementation or an

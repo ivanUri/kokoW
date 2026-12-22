@@ -177,6 +177,22 @@ test "streaming response uses HTTP/1 chunked framing" {
     try std.testing.expect(std.mem.find(u8, output.written(), "hello") != null);
 }
 
+const TemplateStreamPage = w.Template("abcdefghijklmnopqrstuvwxyz0123456789", struct {});
+
+fn templateStreaming(_: *w.Context) !w.Response {
+    return TemplateStreamPage.streaming(std.testing.allocator, .{});
+}
+
+test "template streaming flushes multiple bounded chunks" {
+    const app = try w.App.init(&.{.{ .method = .GET, .pattern = "/template-stream", .handler = templateStreaming }}, &.{});
+    var input = std.Io.Reader.fixed("GET /template-stream HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try w.server.handleOne(app, std.testing.allocator, &input, &output.writer, .{});
+    try std.testing.expect(std.mem.find(u8, output.written(), "transfer-encoding: chunked") != null);
+    try std.testing.expect(std.mem.count(u8, output.written(), "10\r\n") >= 2);
+}
+
 const OwnedStreamState = struct {
     writes: usize = 0,
     releases: usize = 0,

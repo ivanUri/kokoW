@@ -2,13 +2,14 @@ import { createHash } from "node:crypto";
 
 export type Validation = { ok: boolean; reason?: string; expectedStatus: number; actualStatus: number; expectedBytes?: number; actualBytes: number };
 
-export type HttpReply = { status: number; headers: Record<string, string | string[] | undefined>; body: Buffer; elapsedMs: number };
+export type HttpReply = { status: number; headers: Record<string, string | string[] | undefined>; body: Buffer; elapsedMs: number; firstByteMs?: number | null; chunkCount?: number; transferEncoding?: string };
 
 export type ResponseContract = {
   expectedContentType?: string;
   expectedHeaders?: Record<string, string>;
   expectedJson?: Record<string, unknown>;
   expectedSha256?: string;
+  streaming?: { requireChunked: boolean; minChunks: number };
 };
 
 function headerValue(reply: HttpReply, name: string): string | undefined {
@@ -57,6 +58,17 @@ export function validateResponse(
   if (contract.expectedSha256) {
     const actual = createHash("sha256").update(reply.body).digest("hex");
     if (actual !== contract.expectedSha256) return { ok: false, reason: `response SHA-256 ${actual} did not match expected ${contract.expectedSha256}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+  }
+  if (contract.streaming) {
+    if (contract.streaming.requireChunked && !reply.transferEncoding?.toLowerCase().includes("chunked")) {
+      return { ok: false, reason: "streaming response did not use chunked transfer encoding", expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+    }
+    if ((reply.chunkCount ?? 0) < contract.streaming.minChunks) {
+      return { ok: false, reason: `streaming response delivered ${reply.chunkCount ?? 0} chunk(s), expected at least ${contract.streaming.minChunks}`, expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+    }
+    if (reply.firstByteMs === null) {
+      return { ok: false, reason: "streaming response did not deliver a first byte", expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };
+    }
   }
   const bodyOk = expected ? reply.body.equals(expected) : (expectedBody as (body: Buffer) => boolean)(reply.body);
   if (!bodyOk) return { ok: false, reason: "complete response body did not match the workload contract", expectedStatus, actualStatus: reply.status, actualBytes: reply.body.length, expectedBytes: expected?.length };

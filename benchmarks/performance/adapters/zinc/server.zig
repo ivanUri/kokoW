@@ -3,7 +3,8 @@ const std = @import("std");
 const zinc = @import("zinc");
 
 const template_body = "<main><h1>KokoW</h1><p>benchmark</p></main>";
-const dynamic_body = "<main><h1>Koko &lt;performance&gt;</h1><p>A &amp; B</p><ul><li>&lt;alpha&gt;</li><li>Î²eta &amp; gamma</li></ul><footer>ok</footer></main>";
+const dynamic_body = "<main><h1>Koko &lt;performance&gt;</h1><p>A &amp; B</p><ul><li>&lt;alpha&gt;</li><li>βeta &amp; gamma</li></ul><footer>ok</footer></main>";
+const alternate_dynamic_body = "<main><h1>Koko Ω</h1><p>C &lt; D</p><ul><li>ωmega &amp; delta</li></ul></main>";
 const static_body = "<!doctype html><title>KokoW static</title>";
 
 fn text(ctx: *zinc.Context) !void {
@@ -20,7 +21,11 @@ fn json(ctx: *zinc.Context) !void {
     try ctx.json(.{ .status = "ok" }, .{});
 }
 fn echo(ctx: *zinc.Context) !void {
-    try ctx.json(.{ .size = ctx.requestBody().len }, .{});
+    const body = ctx.requestBody();
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(body, &digest, .{});
+    const hex = std.fmt.bytesToHex(digest, .lower);
+    try ctx.json(.{ .size = body.len, .sha256 = &hex }, .{});
 }
 fn parameter(ctx: *zinc.Context) !void {
     try ctx.text(ctx.param("id"), .{});
@@ -35,7 +40,7 @@ fn render(ctx: *zinc.Context) !void {
     try ctx.html(template_body, .{});
 }
 fn renderDynamic(ctx: *zinc.Context) !void {
-    try ctx.html(dynamic_body, .{});
+    try ctx.html(if (std.mem.eql(u8, ctx.queryParam("variant"), "omega")) alternate_dynamic_body else dynamic_body, .{});
 }
 fn staticPage(ctx: *zinc.Context) !void {
     try ctx.html(static_body, .{});
@@ -44,7 +49,7 @@ fn stream(ctx: *zinc.Context) !void {
     try ctx.html(template_body, .{});
 }
 fn streamDynamic(ctx: *zinc.Context) !void {
-    try ctx.html(dynamic_body, .{});
+    try ctx.html(if (std.mem.eql(u8, ctx.queryParam("variant"), "omega")) alternate_dynamic_body else dynamic_body, .{});
 }
 fn sized(ctx: *zinc.Context) !void {
     const raw = ctx.param("bytes");

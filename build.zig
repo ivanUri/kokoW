@@ -58,12 +58,26 @@ pub fn build(b: *std.Build) !void {
     const install_perf_server = b.addInstallArtifact(perf_server, .{});
     b.step("perf-app", "Build the native KokoW Performance Lab adapter").dependOn(&install_perf_server.step);
 
+    const perf_micro = b.addExecutable(.{
+        .name = "kokow-perf-micro",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("benchmarks/performance/micro/main.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    const perf_micro_run = b.addRunArtifact(perf_micro);
+    perf_micro_run.addArg("100000");
+    b.step("perf-micro", "Run dependency-free native Performance Lab microbenchmarks").dependOn(&perf_micro_run.step);
+
     const perf_test = b.addSystemCommand(&.{"node"});
     perf_test.addArg("--test");
     perf_test.addFileArg(b.path("benchmarks/performance/tests/statistics.test.ts"));
     perf_test.addFileArg(b.path("benchmarks/performance/tests/validator.test.ts"));
     perf_test.addFileArg(b.path("benchmarks/performance/tests/regression.test.ts"));
     perf_test.addFileArg(b.path("benchmarks/performance/tests/adapters.test.ts"));
+    perf_test.addFileArg(b.path("benchmarks/performance/tests/adapter-integration.test.ts"));
+    perf_test.addFileArg(b.path("benchmarks/performance/tests/cross-framework.test.ts"));
     b.step("perf-test", "Run Performance Lab unit and contract tests").dependOn(&perf_test.step);
 
     const performanceCommand = struct {

@@ -762,7 +762,18 @@ pub fn Template(comptime source: []const u8, comptime Model: type) type {
 
         fn streamWrite(context: *anyopaque, writer: *std.Io.Writer) anyerror!void {
             const state: *StreamState = @ptrCast(@alignCast(context));
-            try render(writer, &state.data);
+            var rendered: std.Io.Writer.Allocating = .init(state.allocator);
+            defer rendered.deinit();
+            try render(&rendered.writer, &state.data);
+            const bytes = rendered.writer.buffered();
+            const chunk_size = 16;
+            var offset: usize = 0;
+            while (offset < bytes.len) {
+                const end = @min(offset + chunk_size, bytes.len);
+                try writer.writeAll(bytes[offset..end]);
+                try writer.flush();
+                offset = end;
+            }
         }
 
         fn streamDeinit(context: *anyopaque) void {

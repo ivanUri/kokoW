@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "source": "benchmarks/performance/workloads/catalog.ts",
   "routes": [
     { "method": "GET", "path": "/health", "workloads": [] },
@@ -19,5 +19,5 @@
     { "method": "GET", "path": "/stream", "workloads": ["streaming.template"] },
     { "method": "GET", "path": "/stream/dynamic", "workloads": ["streaming.dynamic"] }
   ],
-  "validation": "The Node harness validates status, complete body, content type, required headers, JSON shape and SHA-256 where declared. An adapter with any unsupported workload is not comparable for the full profile."
+  "validation": "The Node harness validates status, complete body, content type, required headers, JSON shape, request-body SHA-256, variants and streaming transfer/chunk evidence where declared. An adapter with any unsupported workload is not comparable for the full profile."
 }

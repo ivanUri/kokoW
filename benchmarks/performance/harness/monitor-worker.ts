@@ -7,6 +7,7 @@ type WorkerSample = { at: string; monotonicMs: number; rssBytes: number | string
 
 const pid = Number(process.argv[2]);
 const intervalMs = Math.max(10, Number(process.argv[3]) || 250);
+const maxRssBytes = Number(process.argv[4]) || 0;
 const workerStarted = performance.now();
 let linuxClockTicks = 100;
 
@@ -57,9 +58,11 @@ function emit() {
   const cpuPercent = current.directCpuPercent ?? (current.cpuTimeMs !== undefined && previous.cpuTimeMs !== undefined && wallMs > 0
     ? Math.max(0, (current.cpuTimeMs - previous.cpuTimeMs) / wallMs * 100)
     : "NOT_MEASURED");
-  const sample: WorkerSample = { at: new Date().toISOString(), monotonicMs: now - workerStarted, rssBytes: current.rssBytes, cpuPercent, source: current.source };
+  const limitExceeded = maxRssBytes > 0 && typeof current.rssBytes === "number" && current.rssBytes > maxRssBytes;
+  const sample: WorkerSample & { limitExceeded?: boolean } = { at: new Date().toISOString(), monotonicMs: now - workerStarted, rssBytes: current.rssBytes, cpuPercent, source: current.source, ...(limitExceeded ? { limitExceeded: true } : {}) };
   samples.push(sample);
   process.stdout.write(JSON.stringify(sample) + "\n");
+  if (limitExceeded) process.stdout.write(JSON.stringify({ kind: "rss-limit", rssBytes: current.rssBytes, limit: maxRssBytes }) + "\n");
   previous = current;
   previousAt = now;
 }

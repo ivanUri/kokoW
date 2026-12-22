@@ -9,6 +9,8 @@ const socket = @import("socket.zig");
 
 pub const header_buffer_bytes = 16 * 1024;
 pub const write_buffer_bytes = 4096;
+pub const Reader = socket.Socket.Reader;
+pub const Writer = socket.Socket.Writer;
 
 pub const Options = struct {
     read_timeout: std.Io.Timeout = .none,

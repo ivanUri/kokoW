@@ -3,7 +3,8 @@ const std = @import("std");
 const httpz = @import("httpz");
 
 const template_body = "<main><h1>KokoW</h1><p>benchmark</p></main>";
-const dynamic_body = "<main><h1>Koko &lt;performance&gt;</h1><p>A &amp; B</p><ul><li>&lt;alpha&gt;</li><li>Î²eta &amp; gamma</li></ul><footer>ok</footer></main>";
+const dynamic_body = "<main><h1>Koko &lt;performance&gt;</h1><p>A &amp; B</p><ul><li>&lt;alpha&gt;</li><li>βeta &amp; gamma</li></ul><footer>ok</footer></main>";
+const alternate_dynamic_body = "<main><h1>Koko Ω</h1><p>C &lt; D</p><ul><li>ωmega &amp; delta</li></ul></main>";
 const static_body = "<!doctype html><title>KokoW static</title>";
 
 fn text(_: *httpz.Request, res: *httpz.Response) !void {
@@ -27,8 +28,11 @@ fn json(_: *httpz.Request, res: *httpz.Response) !void {
 }
 
 fn echo(req: *httpz.Request, res: *httpz.Response) !void {
-    const body_size = if (req.body()) |body| body.len else 0;
-    try res.json(.{ .size = body_size }, .{});
+    const body = req.body() orelse "";
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(body, &digest, .{});
+    const hex = std.fmt.bytesToHex(digest, .lower);
+    try res.json(.{ .size = body.len, .sha256 = &hex }, .{});
 }
 
 fn parameter(req: *httpz.Request, res: *httpz.Response) !void {
@@ -52,9 +56,10 @@ fn render(_: *httpz.Request, res: *httpz.Response) !void {
     res.body = template_body;
 }
 
-fn renderDynamic(_: *httpz.Request, res: *httpz.Response) !void {
+fn renderDynamic(req: *httpz.Request, res: *httpz.Response) !void {
     res.content_type = .HTML;
-    res.body = dynamic_body;
+    const query_params = try req.query();
+    res.body = if (std.mem.eql(u8, query_params.get("variant") orelse "alpha", "omega")) alternate_dynamic_body else dynamic_body;
 }
 
 fn renderSized(req: *httpz.Request, res: *httpz.Response) !void {
@@ -80,13 +85,19 @@ fn explicitNotFound(_: *httpz.Request, res: *httpz.Response) !void {
 
 fn stream(_: *httpz.Request, res: *httpz.Response) !void {
     res.content_type = .HTML;
-    try res.chunk(template_body);
+    const midpoint = template_body.len / 2;
+    try res.chunk(template_body[0..midpoint]);
+    try res.chunk(template_body[midpoint..]);
     try res.write();
 }
 
-fn streamDynamic(_: *httpz.Request, res: *httpz.Response) !void {
+fn streamDynamic(req: *httpz.Request, res: *httpz.Response) !void {
     res.content_type = .HTML;
-    try res.chunk(dynamic_body);
+    const query_params = try req.query();
+    const body = if (std.mem.eql(u8, query_params.get("variant") orelse "alpha", "omega")) alternate_dynamic_body else dynamic_body;
+    const midpoint = body.len / 2;
+    try res.chunk(body[0..midpoint]);
+    try res.chunk(body[midpoint..]);
     try res.write();
 }
 

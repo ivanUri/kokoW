@@ -3,7 +3,8 @@ const std = @import("std");
 const tk = @import("tokamak");
 
 const template_body = "<main><h1>KokoW</h1><p>benchmark</p></main>";
-const dynamic_body = "<main><h1>Koko &lt;performance&gt;</h1><p>A &amp; B</p><ul><li>&lt;alpha&gt;</li><li>Î²eta &amp; gamma</li></ul><footer>ok</footer></main>";
+const dynamic_body = "<main><h1>Koko &lt;performance&gt;</h1><p>A &amp; B</p><ul><li>&lt;alpha&gt;</li><li>βeta &amp; gamma</li></ul><footer>ok</footer></main>";
+const alternate_dynamic_body = "<main><h1>Koko Ω</h1><p>C &lt; D</p><ul><li>ωmega &amp; delta</li></ul></main>";
 const static_body = "<!doctype html><title>KokoW static</title>";
 
 fn text() []const u8 {
@@ -22,16 +23,20 @@ fn headers(res: *tk.Response) !void {
     res.body = "headers-ok";
 }
 
-fn echo(body: []const u8) struct { size: usize } {
-    return .{ .size = body.len };
+fn echo(res: *tk.Response, body: []const u8) !void {
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(body, &digest, .{});
+    const hex = std.fmt.bytesToHex(digest, .lower);
+    try res.json(.{ .size = body.len, .sha256 = &hex }, .{});
 }
 
 fn parameter(id: []const u8) []const u8 {
     return id;
 }
 
-fn wildcard() []const u8 {
-    return "a/b/c";
+fn wildcard(req: *tk.Request) []const u8 {
+    const prefix = "/wild/";
+    return if (std.mem.startsWith(u8, req.url.path, prefix)) req.url.path[prefix.len..] else "missing";
 }
 
 fn query(values: struct { value: []const u8 }) []const u8 {
@@ -43,9 +48,10 @@ fn render(res: *tk.Response) !void {
     res.body = template_body;
 }
 
-fn renderDynamic(res: *tk.Response) !void {
+fn renderDynamic(req: *tk.Request, res: *tk.Response) !void {
     res.content_type = .HTML;
-    res.body = dynamic_body;
+    const query_params = try req.query();
+    res.body = if (std.mem.eql(u8, query_params.get("variant") orelse "alpha", "omega")) alternate_dynamic_body else dynamic_body;
 }
 
 fn renderSized(res: *tk.Response, raw_size: []const u8) !void {
@@ -70,12 +76,20 @@ fn explicitNotFound(res: *tk.Response) !void {
 
 fn stream(res: *tk.Response) !void {
     res.content_type = .HTML;
-    res.body = template_body;
+    const midpoint = template_body.len / 2;
+    try res.chunk(template_body[0..midpoint]);
+    try res.chunk(template_body[midpoint..]);
+    try res.write();
 }
 
-fn streamDynamic(res: *tk.Response) !void {
+fn streamDynamic(req: *tk.Request, res: *tk.Response) !void {
     res.content_type = .HTML;
-    res.body = dynamic_body;
+    const query_params = try req.query();
+    const body = if (std.mem.eql(u8, query_params.get("variant") orelse "alpha", "omega")) alternate_dynamic_body else dynamic_body;
+    const midpoint = body.len / 2;
+    try res.chunk(body[0..midpoint]);
+    try res.chunk(body[midpoint..]);
+    try res.write();
 }
 
 fn badRequest(res: *tk.Response, body: []const u8) !void {

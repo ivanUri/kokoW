@@ -15,6 +15,7 @@ zig build perf-stress
 zig build perf-endurance
 zig build perf-compare
 zig build perf-report
+zig build perf-micro
 ```
 
 The direct API is:
@@ -30,14 +31,17 @@ Useful options are `--framework`, `--workload`, `--profile`, `--concurrency`,
 `--baseline` must point to a verified prior run; the runner never invents or
 silently promotes a baseline. `--output` must name a new directory.
 
-The adapter directory now contains pinned, machine-readable manifests for
-KokoW, http.zig, Tokamak, zzz, Zinc, Jetzig and Zap. http.zig and Tokamak have
-standalone source/build packs; zzz and Zinc have source packs with explicit
+The adapter directory contains pinned, machine-readable manifests for KokoW,
+http.zig, Tokamak, zzz, Zinc, Jetzig and Zap. Runnable manifests carry a
+structured build/runtime contract: working directory, argument arrays, binary,
+`{port}` runtime argument, readiness probe, worker budget, resource limits and
+cleanup policy. The runner uses that contract for every framework; it has no
+KokoW-only measurement branch. zzz and Zinc retain source packs with explicit
 platform/toolchain blockers; Jetzig and Zap are recorded as blocked candidates.
 The runner reads each manifest and preserves `NOT_RUN`, `BLOCKED` and
-`NOT_SUPPORTED` separately. No cross-framework number is reported until an
-adapter has a successful build, complete loopback contract validation and a
-repeatable run.
+`NOT_SUPPORTED` separately. No cross-framework number is reported until each
+run has a successful build, complete loopback contract validation, valid
+checksums and a repeatable compatible matrix.
 
 Results are immutable run directories under `results/` and are ignored by Git.
 Each run contains the exact effective configuration, environment fingerprint,
@@ -56,6 +60,11 @@ passing regression gate; an incompatible or asymmetric baseline is `INVALID`.
 
 ## Scope
 
+The workload contract is version 4. It uses request-derived variants for route
+parameters, wildcards, queries, dynamic models and payload bodies. Echo checks
+body size plus SHA-256; streaming checks chunked transfer, chunk count and
+first-byte evidence.
+
 The first native adapter covers real loopback HTTP requests for plaintext,
 JSON, empty/header responses, POST body parsing (including chunked requests),
 keep-alive versus connection churn, 404 handling, parameter/query/wildcard
@@ -65,7 +74,19 @@ The harness validates complete response bodies, status, content length when
 declared, media type, declared headers, JSON semantics and SHA-256 checksums.
 It records spawn/listen/first-valid-response startup phases, attempted versus
 completed versus successful requests, in-flight/achieved concurrency,
-connection creation/reuse, RSS/CPU samples, open-loop and closed-loop mode,
+connection creation/reuse split by warm-up and each measurement concurrency,
+RSS/CPU samples, open-loop and closed-loop mode,
 drain and cooldown. It does not claim allocation counts, hardware counters, or
 endurance completion when those instruments were not available or the
 configured duration was not actually run.
+
+For a verified descriptive comparison after producing compatible run
+directories, use:
+
+```text
+node --experimental-strip-types benchmarks/performance/harness/cross-framework.ts <kokow-run> <httpz-run> --output comparison.json
+```
+
+The native microbenchmarks are an independent hot-path lane. They report
+nanoseconds/operation and operations/second only; allocation and hardware
+counters remain `NOT_MEASURED` unless a separate instrument is enabled.

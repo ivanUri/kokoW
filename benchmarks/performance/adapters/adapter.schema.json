@@ -3,7 +3,7 @@
   "$id": "https://github.com/ivanUri/kokoW/blob/main/benchmarks/performance/adapters/adapter.schema.json",
   "title": "KokoW Performance Lab adapter manifest",
   "type": "object",
-  "required": ["schemaVersion", "id", "status", "upstream", "toolchain", "commands", "contract", "evidence"],
+  "required": ["schemaVersion", "id", "status", "upstream", "toolchain", "commands", "contract", "evidence", "execution"],
   "properties": {
     "schemaVersion": { "const": 1 },
     "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
@@ -73,6 +73,52 @@
         "notes": { "type": "string" }
       },
       "additionalProperties": false
+    },
+    "execution": {
+      "anyOf": [
+        { "type": "null" },
+        {
+      "type": "object",
+      "required": ["workingDirectory", "build", "binary", "runtimeArgs", "readiness", "workers", "resourceLimits", "cleanup"],
+      "properties": {
+        "workingDirectory": { "type": "string", "minLength": 1 },
+        "build": {
+          "type": "object",
+          "required": ["program", "args"],
+          "properties": { "program": { "type": "string", "minLength": 1 }, "args": { "type": "array", "items": { "type": "string" } }, "timeoutMs": { "type": "integer", "minimum": 1 } },
+          "additionalProperties": false
+        },
+        "binary": { "type": "string", "minLength": 1 },
+        "runtimeArgs": { "type": "array", "items": { "type": "string" } },
+        "environment": { "type": "object", "additionalProperties": { "type": "string" } },
+        "readiness": {
+          "type": "object",
+          "required": ["kind", "host", "timeoutMs"],
+          "properties": { "kind": { "const": "tcp" }, "host": { "type": "string" }, "timeoutMs": { "type": "integer", "minimum": 1 } },
+          "additionalProperties": false
+        },
+        "workers": {
+          "type": "object",
+          "required": ["count"],
+          "properties": { "count": { "type": "integer", "minimum": 1 }, "queueCapacity": { "type": "integer", "minimum": 1 } },
+          "additionalProperties": false
+        },
+        "resourceLimits": {
+          "type": "object",
+          "required": ["shutdownTimeoutMs"],
+          "properties": { "maxRssBytes": { "type": "integer", "minimum": 1 }, "shutdownTimeoutMs": { "type": "integer", "minimum": 1 } },
+          "additionalProperties": false
+        },
+        "cleanup": {
+          "type": "object",
+          "required": ["killTree", "timeoutMs", "portReleaseTimeoutMs"],
+          "properties": { "killTree": { "type": "boolean" }, "timeoutMs": { "type": "integer", "minimum": 1 }, "portReleaseTimeoutMs": { "type": "integer", "minimum": 1 } },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+        }
+      ]
     }
   },
   "additionalProperties": false

@@ -8,7 +8,9 @@ const DynamicItem = struct { name: []const u8 };
 const DynamicPageModel = struct { title: []const u8, note: ?[]const u8, items: []const DynamicItem, show_footer: bool };
 const DynamicPage = w.Template("<main><h1>{{ title }}</h1>{% if note %}<p>{{ note }}</p>{% endif %}<ul>{% for item in items %}<li>{{ item.name }}</li>{% endfor %}</ul>{% if show_footer %}<footer>ok</footer>{% endif %}</main>", DynamicPageModel);
 const dynamic_items = [_]DynamicItem{ .{ .name = "<alpha>" }, .{ .name = "βeta & gamma" } };
+const alternate_items = [_]DynamicItem{.{ .name = "ωmega & delta" }};
 const dynamic_model = DynamicPageModel{ .title = "Koko <performance>", .note = "A & B", .items = &dynamic_items, .show_footer = true };
+const alternate_model = DynamicPageModel{ .title = "Koko Ω", .note = "C < D", .items = &alternate_items, .show_footer = false };
 const Static = w.web.template.StaticPage("<!doctype html><title>KokoW static</title>");
 
 fn health(ctx: *w.Context) !w.Response {
@@ -32,7 +34,10 @@ fn json(ctx: *w.Context) !w.Response {
 }
 
 fn echo(ctx: *w.Context) !w.Response {
-    return ctx.json(.{ .size = ctx.request.body.len });
+    var digest: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(ctx.request.body, &digest, .{});
+    const hex = std.fmt.bytesToHex(digest, .lower);
+    return ctx.json(.{ .size = ctx.request.body.len, .sha256 = &hex });
 }
 
 fn parameter(ctx: *w.Context) !w.Response {
@@ -52,7 +57,7 @@ fn render(ctx: *w.Context) !w.Response {
 }
 
 fn renderDynamic(ctx: *w.Context) !w.Response {
-    return DynamicPage.response(ctx.allocator, &dynamic_model);
+    return DynamicPage.response(ctx.allocator, if (std.mem.eql(u8, ctx.query("variant") orelse "alpha", "omega")) &alternate_model else &dynamic_model);
 }
 
 fn renderSized(ctx: *w.Context) !w.Response {
@@ -73,7 +78,7 @@ fn stream(ctx: *w.Context) !w.Response {
 }
 
 fn streamDynamic(ctx: *w.Context) !w.Response {
-    return DynamicPage.streaming(ctx.allocator, dynamic_model);
+    return DynamicPage.streaming(ctx.allocator, if (std.mem.eql(u8, ctx.query("variant") orelse "alpha", "omega")) alternate_model else dynamic_model);
 }
 
 pub fn main(init: std.process.Init) !void {
