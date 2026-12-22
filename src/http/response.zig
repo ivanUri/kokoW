@@ -23,6 +23,14 @@ pub const FileBody = struct {
     handle: std.Io.File,
     offset: u64 = 0,
     length: u64,
+    /// Optional owner release hook. The runtime calls it exactly once after
+    /// serialization, including HEAD and writer-failure paths. Use `close`
+    /// for a file opened for this response; leave `null` for a borrowed one.
+    release: ?*const fn (FileBody) void = null,
+
+    pub fn close(self: FileBody) void {
+        self.handle.close(self.io);
+    }
 };
 
 /// Response body and header slices are borrowed until transport serialization
@@ -73,13 +81,17 @@ pub const Response = struct {
         return .{ .content_type = content_type, .stream = stream };
     }
 
-    /// Releases a response-owned stream context. Response values are shallow
-    /// moves: call this on the one response value that still owns the stream,
+    /// Releases a response-owned stream context or file. Response values are
+    /// shallow moves: call this on the one value that still owns the resource,
     /// and clear ownership before handing it to the serializer.
     pub fn deinit(self: *Response) void {
         if (self.stream) |stream| {
             self.stream = null;
             if (stream.deinit) |release| release(stream.context);
+        }
+        if (self.file_body) |file_body| {
+            self.file_body = null;
+            if (file_body.release) |release| release(file_body);
         }
     }
 };

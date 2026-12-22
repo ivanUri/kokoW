@@ -4,6 +4,9 @@ const std = @import("std");
 /// Default bound for socket I/O so a silent peer cannot hold a worker forever.
 pub const default_io_timeout_ms: u64 = 10_000;
 
+/// Default number of connections a server reads and writes at the same time.
+pub const default_connection_threads: usize = 128;
+
 pub const Config = struct {
     max_routes: usize = 512,
     max_middleware: usize = 32,
@@ -14,6 +17,7 @@ pub const Config = struct {
     max_body_bytes: usize = 1024 * 1024,
     max_connections: ?usize = null,
     max_workers: usize = 4,
+    connection_threads: usize = default_connection_threads,
     queue_capacity: usize = 64,
     read_timeout_ms: ?u64 = default_io_timeout_ms,
     write_timeout_ms: ?u64 = default_io_timeout_ms,
@@ -29,6 +33,7 @@ pub const Config = struct {
         if (self.max_body_bytes == 0) return error.InvalidBodyLimit;
         if (self.max_connections) |limit| if (limit == 0) return error.InvalidConnectionLimit;
         if (self.max_workers == 0) return error.InvalidWorkerLimit;
+        if (self.connection_threads == 0) return error.InvalidConnectionThreadLimit;
         if (self.queue_capacity == 0) return error.InvalidQueueLimit;
         const max_ms = std.math.maxInt(u64) / std.time.ns_per_ms;
         if (self.read_timeout_ms) |timeout| if (timeout == 0 or timeout > max_ms) return error.InvalidReadTimeout;

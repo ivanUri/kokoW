@@ -385,3 +385,18 @@ Verified on Windows 10 with Zig 0.17.1: `zig build test` in Debug and
 ReleaseSafe, `zig build fmt`, `node scripts/architecture.ts`, the smoke,
 shutdown, CLI and WebSocket smoke scripts, `idl-check`, `websocket-check`,
 `perf-test` and `perf-quick`. Linux and macOS were not run.
+
+## Connection threads and response resources - 2026-12-23
+
+Handler concurrency is now separate from connection concurrency, and file
+responses have a release hook (ADR-0066). No module dependency or required path
+changed.
+
+Verified on Windows 10 with Zig 0.17.1: `zig build test` in Debug and
+ReleaseSafe, `zig build fmt`, `node scripts/architecture.ts`, smoke, shutdown,
+CLI and WebSocket smoke scripts, `idl-check`, `websocket-check`, `perf-test`,
+`perf-quick` and `koko-app` unit tests. A sequential keep-alive comparison
+showed no change (about 5.5k requests/s before and after). Throughput with a
+new connection per request could not be measured: a Node control server showed
+the same loopback connect timeouts on this host, which also failed
+`koko-app/sdk-smoke.ts` on `main`. Linux and macOS were not run.

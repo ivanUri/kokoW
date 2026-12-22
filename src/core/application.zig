@@ -301,8 +301,12 @@ pub const App = struct {
             .route_middleware = found.route.middleware,
             .handler = found.route.handler,
         }).run(&ctx) catch http.Response.text("Internal server error").withStatus(.internal_server_error);
-        return self.applyCors(allocator, routed_request, response, false) catch
-            http.Response.text("Internal server error").withStatus(.internal_server_error);
+        return self.applyCors(allocator, routed_request, response, false) catch {
+            // The handler's response is dropped here, so release it here.
+            var dropped = response;
+            dropped.deinit();
+            return http.Response.text("Internal server error").withStatus(.internal_server_error);
+        };
     }
 };
 
@@ -375,4 +379,25 @@ test "application decodes unreserved path bytes without changing wildcard bounda
     try std.testing.expectEqualStrings("Alice", decoded.body);
     const reserved = app.handle(arena.allocator(), try http.Request.init(.GET, "/assets/css%2Fapp.css", &.{}, ""));
     try std.testing.expectEqualStrings("css%2Fapp.css", reserved.body);
+}
+
+test "a response dropped by failed CORS processing releases its stream" {
+    const State = struct {
+        var released: usize = 0;
+        fn write(_: *anyopaque, _: *std.Io.Writer) anyerror!void {}
+        fn release(_: *anyopaque) void {
+            released += 1;
+        }
+        fn run(_: *Context) !http.Response {
+            return http.Response.streaming("text/plain", .{ .context = undefined, .write = write, .deinit = release });
+        }
+    };
+    var app = try App.init(&.{.{ .method = .GET, .pattern = "/", .handler = State.run }}, &.{});
+    // Bypass `withCors` validation to make the post-handler CORS step fail.
+    app.cors = .{ .allow_origin = "" };
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const response = app.handle(arena.allocator(), try http.Request.init(.GET, "/", &.{}, ""));
+    try std.testing.expectEqual(http.Status.internal_server_error, response.status);
+    try std.testing.expectEqual(@as(usize, 1), State.released);
 }

@@ -144,7 +144,11 @@ pub const Options = struct {
     request_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
     write_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
     shutdown_timeout_ms: ?u64 = null,
+    /// Handlers running at the same time.
     max_workers: usize = 4,
+    /// Connections served at the same time, each on its own thread while it
+    /// reads and writes. Never fewer than `max_workers` are started.
+    connection_threads: usize = core_config.default_connection_threads,
     queue_capacity: usize = 64,
     keep_alive: bool = true,
     max_requests_per_connection: ?usize = 100,
@@ -162,6 +166,7 @@ pub const Options = struct {
             .shutdown_timeout_ms = config.shutdown_timeout_ms,
             .max_connections = config.max_connections,
             .max_workers = config.max_workers,
+            .connection_threads = config.connection_threads,
             .queue_capacity = config.queue_capacity,
         };
     }
@@ -172,6 +177,7 @@ pub const Options = struct {
         if (self.max_response_headers == 0 or self.max_response_headers > max_response_headers) return error.InvalidResponseHeaderLimit;
         if (self.max_connections) |limit| if (limit == 0) return error.InvalidConnectionLimit;
         if (self.max_workers == 0) return error.InvalidWorkerLimit;
+        if (self.connection_threads == 0) return error.InvalidConnectionThreadLimit;
         if (self.queue_capacity == 0) return error.InvalidQueueLimit;
         if (self.max_requests_per_connection) |limit| if (limit == 0) return error.InvalidRequestLimit;
         const max_ms = std.math.maxInt(u64) / std.time.ns_per_ms;
@@ -233,6 +239,11 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_al
     const code = @backingInt(response.status);
     headers[0] = .{ .name = "content-type", .value = response.content_type };
     for (response.headers, 0..) |header, i| headers[i + 1] = header;
+    // Serialization owns the response's resources on every outcome.
+    defer {
+        var owned_response = response;
+        owned_response.deinit();
+    }
     const header_count = if (request_id.len == 0) response.headers.len + 1 else blk: {
         headers[response.headers.len + 1] = .{ .name = "x-request-id", .value = request_id };
         break :blk response.headers.len + 2;
@@ -261,7 +272,6 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_al
         return body.end();
     }
     if (response.stream) |stream| {
-        defer if (stream.deinit) |deinit| deinit(stream.context);
         var stream_buffer: [4096]u8 = undefined;
         var body = try req.respondStreaming(&stream_buffer, .{
             .respond_options = .{
@@ -457,8 +467,15 @@ fn handleRequest(
     if (owned) |conn| conn.disarmReadDeadline();
 
     try token.check();
-    try scope.dispatch();
-    var candidate = dispatcher.call(a, request, token, &scope.deadline, io);
+    var candidate = blk: {
+        // A handler slot is held for dispatch only, never while the runtime
+        // waits on the peer.
+        if (control) |drain| drain.handler_slots.waitUncancelable(drain.io);
+        defer if (control) |drain| drain.handler_slots.post(drain.io);
+        try token.check();
+        try scope.dispatch();
+        break :blk dispatcher.call(a, request, token, &scope.deadline, io);
+    };
     var candidate_owned = true;
     defer if (candidate_owned) candidate.deinit();
     try token.check();
@@ -514,7 +531,7 @@ fn handleRequest(
         .force_close = force_close or rejected or handshake != null or !options.keep_alive or
             (control != null and control.?.draining.load(.acquire)),
     });
-    // writeResponse owns the stream for every serialization outcome,
+    // writeResponse owns the response resources for every serialization outcome,
     // including HEAD, cancellation and writer failure. The candidate remains
     // owned here until the last operation that can fail before serialization.
     candidate_owned = false;
@@ -543,6 +560,8 @@ const DrainControl = struct {
     mutex: std.Io.Mutex = .init,
     first: ?*ConnectionTask = null,
     draining: std.atomic.Value(bool) = .init(false),
+    /// Bounds concurrent handler execution across connection threads.
+    handler_slots: std.Io.Semaphore,
 
     fn add(self: *DrainControl, task: *ConnectionTask) void {
         self.mutex.lockUncancelable(self.io);
@@ -700,12 +719,15 @@ pub fn serveWithShutdown(
     if (shutdown) |controller| controller.attach(&listener);
 
     var pool = try concurrent.Pool.init(io, allocator, .{
-        .worker_count = options.max_workers,
+        .worker_count = @max(options.max_workers, options.connection_threads),
         .queue_capacity = options.queue_capacity,
+        // Zig commits the whole requested size up front on Windows; commit a
+        // little there and let the stack grow into the executable's reserve.
+        .thread_stack_size = if (builtin.os.tag == .windows) 256 * 1024 else std.Thread.SpawnConfig.default_stack_size,
     });
     defer pool.deinit();
     try pool.start();
-    var drain_control: DrainControl = .{ .io = io };
+    var drain_control: DrainControl = .{ .io = io, .handler_slots = .{ .permits = options.max_workers } };
     if (options.health) |state| state.markReady();
     defer {
         if (options.health) |state| state.markDraining();
@@ -913,9 +935,12 @@ const DrainFixture = struct {
     result: ?anyerror = null,
     budget_ms: u64,
     request_timeout_ms: ?u64 = null,
+    running: std.atomic.Value(usize) = .init(0),
 
     fn dispatch(raw: *anyopaque, _: std.mem.Allocator, _: http.Request, token: *const cancellation.Token, _: *const deadline.Deadline, io: ?std.Io) http.Response {
         const fixture: *DrainFixture = @ptrCast(@alignCast(raw));
+        _ = fixture.running.fetchAdd(1, .acq_rel);
+        defer _ = fixture.running.fetchSub(1, .acq_rel);
         fixture.entered.set(io.?);
         while (!fixture.release.load(.acquire)) {
             if (token.isCanceled()) {
@@ -1047,4 +1072,100 @@ test "socket I/O is bounded by default" {
     const configured = Options.fromConfig(.{});
     try std.testing.expect(configured.request_timeout_ms != null);
     try std.testing.expect(configured.write_timeout_ms != null);
+}
+
+test "stalled connections do not take handler slots from other requests" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 100 };
+    fixture.release.store(true, .release);
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        controller.request();
+        thread.join();
+    }
+    var stalled: [8]std.Io.net.Stream = undefined;
+    var opened: usize = 0;
+    defer for (stalled[0..opened]) |peer| peer.close(io);
+    for (&stalled, 0..) |*peer, index| {
+        peer.* = try fixture.connect();
+        opened += 1;
+        // Half stay silent, half stop inside the request head.
+        if (index % 2 == 0) continue;
+        var buffer: [64]u8 = undefined;
+        var writer = peer.writer(io, &buffer);
+        try writer.interface.writeAll("GET / HTTP/1.1\r\nHo");
+        try writer.interface.flush();
+    }
+    const peer = try fixture.connect();
+    defer peer.close(io);
+    var write_buffer: [128]u8 = undefined;
+    var writer = peer.writer(io, &write_buffer);
+    try writer.interface.writeAll("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    try writer.interface.flush();
+    // The single handler slot must be free although eight peers are stalled.
+    try fixture.entered.waitTimeout(io, connection.timeoutFromMilliseconds(2000));
+}
+
+test "handlers never run concurrently beyond max_workers" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 2000 };
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        fixture.release.store(true, .release);
+        controller.request();
+        thread.join();
+    }
+    var peers: [3]std.Io.net.Stream = undefined;
+    var opened: usize = 0;
+    defer for (peers[0..opened]) |peer| peer.close(io);
+    for (&peers) |*peer| {
+        peer.* = try fixture.connect();
+        opened += 1;
+        var buffer: [128]u8 = undefined;
+        var writer = peer.writer(io, &buffer);
+        try writer.interface.writeAll("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        try writer.interface.flush();
+    }
+    try fixture.entered.waitTimeout(io, connection.timeoutFromMilliseconds(2000));
+    try std.Io.sleep(io, .fromMilliseconds(100), .awake);
+    try std.testing.expectEqual(@as(usize, 1), fixture.running.load(.acquire));
+}
+
+var released_files: usize = 0;
+
+fn countFileRelease(body: http.response.FileBody) void {
+    released_files += 1;
+    body.handle.close(body.io);
+}
+
+fn fileDispatch(
+    context: *anyopaque,
+    _: std.mem.Allocator,
+    _: http.Request,
+    _: *const cancellation.Token,
+    _: *const deadline.Deadline,
+    io: ?std.Io,
+) http.Response {
+    const dir: *std.testing.TmpDir = @ptrCast(@alignCast(context));
+    const file = dir.dir.openFile(io.?, "body", .{}) catch return http.Response.text("missing");
+    return http.Response.file("text/plain", .{ .io = io.?, .handle = file, .length = 5, .release = countFileRelease });
+}
+
+test "a file opened per request is released after serialization" {
+    const io = std.testing.io;
+    var dir = std.testing.tmpDir(.{});
+    defer dir.cleanup();
+    try dir.dir.writeFile(io, .{ .sub_path = "body", .data = "hello" });
+    released_files = 0;
+    const dispatcher: Dispatcher = .{ .context = @ptrCast(&dir), .dispatch = fileDispatch };
+    for ([_][]const u8{ "GET", "HEAD" }, 1..) |method, expected| {
+        var request_buffer: [64]u8 = undefined;
+        var reader = std.Io.Reader.fixed(try std.fmt.bufPrint(&request_buffer, "{s} / HTTP/1.1\r\nHost: localhost\r\n\r\n", .{method}));
+        var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+        defer output.deinit();
+        try handleOneWithIo(io, dispatcher, std.testing.allocator, &reader, &output.writer, .{});
+        try std.testing.expectEqual(expected, released_files);
+    }
 }
