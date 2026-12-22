@@ -265,6 +265,13 @@ joined before the operation releases its socket; see [ADR 0027](adr/0027-windows
 The optional OpenAPI explorer lives in `src/web/api_docs.zig`; applications
 provide and mount the assets. See [ADR 0028](adr/0028-optional-openapi-explorer.md).
 
+`src/web/template.zig` owns the compile-time HTML rendering contract. It
+produces typed Writer operations for escaped interpolation, conditionals,
+loops, layout slots, components and static pages. Raw HTML and URL values are
+explicit types; streaming state is released by Runtime after serialization.
+The engine is an optional presentation adapter and does not own HTTP dispatch.
+See ADR-0048.
+
 The PostgreSQL example owns its identity provisioning and record ownership
 policy; see [ADR 0029](adr/0029-postgres-crud-owner-boundary.md).
 

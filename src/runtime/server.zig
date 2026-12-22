@@ -259,6 +259,7 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_al
         return body.end();
     }
     if (response.stream) |stream| {
+        defer if (stream.deinit) |deinit| deinit(stream.context);
         var stream_buffer: [4096]u8 = undefined;
         var body = try req.respondStreaming(&stream_buffer, .{
             .respond_options = .{

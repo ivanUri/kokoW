@@ -3,6 +3,24 @@
 Baseline: 0.1.0-dev, Zig 0.17.1. This ledger tracks initial scope rather than
 inventing a percentage for all possible framework capabilities.
 
+### Native HTML rendering engine - 2026-12-22
+
+P0 foundation is implemented in src/web/template.zig. Template source is
+compiled into bounded operations at comptime, typed field paths are validated
+before build, static fragments are embedded, ordinary values are HTML-escaped,
+raw markup requires TrustedHtml, URL attributes require SafeUrl, and the
+renderer writes directly to a caller-owned std.Io.Writer. renderAlloc and
+Response.html cover buffered SSR; streaming uses Response.streaming with
+allocator-owned state released by the Runtime response serializer. Application
+integration and benchmark evidence remain separate checkpoints.
+
+| Command | Result |
+|---|---|
+| node scripts/architecture.ts | PENDING after public web boundary update |
+| zig test src/root.zig --test-filter "typed templates" | PASS: 9/9 filtered root-graph tests on Windows x64, Zig 0.17.1 |
+| zig test src/root.zig --test-filter "safe URLs are required" | PASS: 8/8 filtered root-graph tests on Windows x64, Zig 0.17.1 |
+| zig test src/root.zig --test-filter "layout composition" | PASS: 8/8 filtered root-graph tests on Windows x64, Zig 0.17.1 |
+
 | ID | Requirement | State | Evidence |
 |---|---|---|---|
 | BASE-01 | Package / runnable demo | VERIFIED | build.zig |

@@ -270,3 +270,13 @@ The web subsystem now owns representation negotiation for optional prebuilt
 gzip assets and bounded atomic storage for validated blobs. The optional
 WebSocket adapter lets polling transports enable the existing codec heartbeat.
 See ADR-0043 and ADR-0044.
+
+## Native HTML rendering engine batch - 2026-12-22
+
+src/web/template.zig adds a comptime-compiled template program with typed
+field paths, escaped interpolation, optional values, conditionals, loops,
+layout slots, component aliases, static pages and Writer/direct streaming
+rendering. TrustedHtml and SafeUrl make the two sensitive interpolation
+boundaries explicit. Runtime now releases optional stream state exactly once
+after serialization. No HTTP parser, router, socket or application dispatch
+implementation moved into the web subsystem. See ADR-0048.

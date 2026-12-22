@@ -156,13 +156,13 @@
     {
       "module_id": "web",
       "path": "src/web",
-      "responsibility": "web-facing adapters and rendering integration points",
-      "public_api": ["Asset", "File", "File.gzip", "Bundle", "assets.handler", "files.Download", "uploads.Store", "api_docs.handler"],
+      "responsibility": "web-facing adapters, compile-time HTML rendering and rendering integration points",
+      "public_api": ["Asset", "File", "File.gzip", "Bundle", "assets.handler", "files.Download", "uploads.Store", "api_docs.handler", "template.Template", "template.Layout", "template.Component", "template.StaticPage", "template.TrustedHtml", "template.SafeUrl"],
       "allowed_dependencies": ["core", "http", "routing", "middleware", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Frontend integration is optional and does not enter the native runtime by default"],
-      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "tests/integration/http_server.zig", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
+      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "tests/integration/http_server.zig", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
       "blockers": []
     },
     {

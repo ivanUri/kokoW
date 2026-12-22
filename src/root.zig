@@ -86,6 +86,9 @@ pub const AppConfig = core.config.Config;
 pub const env = core.env;
 pub const Module = core.module.Definition;
 pub const LifecycleHook = core.lifecycle.Hook;
+pub const Template = web.template.Template;
+pub const TrustedHtml = web.template.TrustedHtml;
+pub const SafeUrl = web.template.SafeUrl;
 
 pub const DatabaseSetup = struct {
     database: *database.Database,

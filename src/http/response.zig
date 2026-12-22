@@ -11,6 +11,9 @@ pub const Header = headers.Header;
 pub const BodyStream = struct {
     context: *anyopaque,
     write: *const fn (*anyopaque, *std.Io.Writer) anyerror!void,
+    /// Optional owner release hook. The runtime calls it exactly once after
+    /// serialization, including HEAD and writer-failure paths.
+    deinit: ?*const fn (*anyopaque) void = null,
 };
 
 /// Borrowed already-open regular file. Caller owns the handle until response
