@@ -3,6 +3,7 @@
 const std = @import("std");
 
 pub const max_query_params = 32;
+pub const max_query_bytes = 4096;
 
 pub const QueryParam = struct {
     name: []const u8,
@@ -10,8 +11,13 @@ pub const QueryParam = struct {
 };
 
 pub const QueryParams = struct {
+    /// Decoded query bytes are owned by this bounded value for the lifetime of
+    /// the request context. Keeping the storage inline avoids a second request
+    /// allocation and makes the borrowed slices returned by `get` explicit.
+    storage: [max_query_bytes]u8 = undefined,
     values: [max_query_params]QueryParam = undefined,
     len: usize = 0,
+    storage_len: usize = 0,
 
     pub fn get(self: *const QueryParams, name: []const u8) ?[]const u8 {
         for (self.values[0..self.len]) |value| if (std.mem.eql(u8, value.name, name)) return value.value;
@@ -26,6 +32,10 @@ fn hex(value: u8) ?u8 {
         'A'...'F' => value - 'A' + 10,
         else => null,
     };
+}
+
+fn decodedByte(high: u8, low: u8) ?u8 {
+    return (hex(high) orelse return null) * 16 + (hex(low) orelse return null);
 }
 
 fn unreserved(value: u8) bool {
@@ -68,15 +78,45 @@ pub fn decodePath(raw: []const u8, output: []u8) ![]const u8 {
 
 pub fn parseQuery(query: []const u8, result: *QueryParams) !void {
     result.len = 0;
+    result.storage_len = 0;
     if (query.len == 0) return;
     var parts = std.mem.splitScalar(u8, query, '&');
     while (parts.next()) |part| {
         if (part.len == 0 or result.len == max_query_params) return error.QueryLimit;
         const equals = std.mem.indexOfScalar(u8, part, '=') orelse part.len;
-        const name = part[0..equals];
+        const name_start = result.storage_len;
+        try decodeComponent(part[0..equals], result);
+        const name = result.storage[name_start..result.storage_len];
         if (name.len == 0) return error.InvalidQuery;
-        result.values[result.len] = .{ .name = name, .value = if (equals == part.len) "" else part[equals + 1 ..] };
+        const value_start = result.storage_len;
+        if (equals != part.len) try decodeComponent(part[equals + 1 ..], result);
+        result.values[result.len] = .{
+            .name = name,
+            .value = result.storage[value_start..result.storage_len],
+        };
         result.len += 1;
+    }
+}
+
+fn decodeComponent(component: []const u8, result: *QueryParams) !void {
+    var index: usize = 0;
+    while (index < component.len) : (index += 1) {
+        const character = component[index];
+        const decoded = if (character == '+')
+            ' '
+        else if (character == '%') blk: {
+            if (index + 2 >= component.len) return error.InvalidEscape;
+            break :blk decodedByte(component[index + 1], component[index + 2]) orelse return error.InvalidEscape;
+        } else character;
+        if (decoded < 0x20 or decoded == 0x7f) return error.InvalidQuery;
+        if (result.storage_len == result.storage.len) return error.QueryLimit;
+        result.storage[result.storage_len] = decoded;
+        result.storage_len += 1;
+        if (character == '%') {
+            // The loop index is intentionally advanced after the validated
+            // escape; encoded delimiters therefore remain data, not syntax.
+            index += 2;
+        }
     }
 }
 
@@ -87,10 +127,14 @@ test "path decoder preserves reserved route delimiters" {
     try std.testing.expectError(error.InvalidPath, decodePath("/bad/%00", &output));
 }
 
-test "query parser is bounded and preserves borrowed pairs" {
+test "query parser decodes form escapes into bounded owned storage" {
     var query: QueryParams = .{};
-    try parseQuery("page=2&filter=active&empty", &query);
+    try parseQuery("page=2&filter=active+now&encoded=a%26b%3Dc&empty", &query);
     try std.testing.expectEqualStrings("2", query.get("page").?);
+    try std.testing.expectEqualStrings("active now", query.get("filter").?);
+    try std.testing.expectEqualStrings("a&b=c", query.get("encoded").?);
     try std.testing.expectEqualStrings("", query.get("empty").?);
     try std.testing.expect(query.get("missing") == null);
+    try std.testing.expectError(error.InvalidEscape, parseQuery("bad=%xy", &query));
+    try std.testing.expectError(error.InvalidQuery, parseQuery("bad=%00", &query));
 }

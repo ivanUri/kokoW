@@ -87,7 +87,7 @@ owns the destination stream.
 | `core` | composition, configuration, lifecycle, shared contracts and process-first environment loading | sockets, HTTP parsing, application business state |
 | `runtime` | listener, connection, transport I/O, deadlines, cancellation, dispatch execution | route matching policy, IDL compiler semantics |
 | `http` | method/target/headers/body/response types, protocol validation and framing contracts | listener ownership, application services |
-| `routing` | route registration, matching, params and route metadata | socket/transport details |
+| `routing` | route registration, matching, params, bounded path normalization and query decoding | socket/transport details |
 | `middleware` | ordered request/response interception contracts | socket access and business persistence |
 | `services` | typed registry and service lifecycle contracts | global mutable application state |
 | `contract` | Koko IDL adapter boundary, versioned HTTP mapping, field validation and generated contract consumption | a duplicate IDL compiler or HTTP server |
@@ -121,6 +121,8 @@ particular:
 
 - HTTP primitives are independent of application modules.
 - Routing may consume HTTP request metadata but never a socket or listener.
+- Routing owns only bounded query syntax and decoding; application-specific
+  query objects and repeated-key policy remain above the framework boundary.
 - Middleware depends on request/response contracts, never on transport.
 - Runtime calls an explicit dispatch interface; it does not import an example.
 - Contract adapters map generated types to application handlers without owning

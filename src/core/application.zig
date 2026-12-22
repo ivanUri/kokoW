@@ -12,6 +12,7 @@ const services = @import("../services/registry.zig");
 const cancellation = @import("../runtime/cancellation.zig");
 const deadline = @import("../runtime/deadline.zig");
 const cors = @import("../http/cors.zig");
+const query_path = @import("../routing/path.zig");
 
 pub const Context = context.Context;
 pub const Handler = middleware.Handler;
@@ -293,6 +294,8 @@ pub const App = struct {
             .deadline = request_deadline,
             .io = io,
         };
+        query_path.parseQuery(routed_request.query, &ctx.query_params) catch
+            return http.Response.text("Invalid query").withStatus(.bad_request);
         const response = (Next{
             .middleware = self.middleware,
             .route_middleware = found.route.middleware,

@@ -16,7 +16,7 @@ integration and benchmark evidence remain separate checkpoints.
 
 | Command | Result |
 |---|---|
-| node scripts/architecture.ts | PENDING after public web boundary update |
+| node scripts/architecture.ts | PASS: 0 errors, 0 warnings |
 | zig test src/root.zig --test-filter "typed templates" | PASS: 9/9 filtered root-graph tests on Windows x64, Zig 0.17.1 |
 | zig test src/root.zig --test-filter "safe URLs are required" | PASS: 8/8 filtered root-graph tests on Windows x64, Zig 0.17.1 |
 | zig test src/root.zig --test-filter "layout composition" | PASS: 8/8 filtered root-graph tests on Windows x64, Zig 0.17.1 |
@@ -34,6 +34,19 @@ integration and benchmark evidence remain separate checkpoints.
 | P0-09 | Deadlines, cancellation and concurrent transport | IMPLEMENTED | src/runtime/socket.zig, src/runtime/concurrent.zig and src/runtime/server.zig tests; no fixed load SLA |
 | P0-10 | Streaming, chunked framing and keep-alive | IMPLEMENTED | src/http/http1/root.zig and tests/integration/http_server.zig; trailers/HTTP/2 remain out of scope |
 | P0-11 | Fault, fuzz, security and load gates | IMPLEMENTED | `zig build test`, `tests/{unit,conformance,security,fuzz}`, `benchmarks/http.ts`; benchmark baseline recorded below |
+
+### Bounded query decoding - 2026-12-22
+
+The routing parser now decodes `%HH` and `+` values into fixed request-scoped
+storage, rejects malformed/control input before dispatch, and exposes decoded
+values through `Context.query`. Pair count and decoded byte limits remain
+explicit in `src/routing/path.zig`.
+
+| Command | Result |
+|---|---|
+| `zig fmt src/routing/path.zig src/middleware/context.zig src/core/application.zig tests/unit/contracts.zig` | PASS: Zig 0.17.1 |
+| `zig build test --summary all` | PASS: 156/158, 2 existing Windows pipe-disconnect skips |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 
 A test state may be promoted to VERIFIED only with a recorded command, toolchain,
 platform and actual test result; CI configuration is not a passing CI run.

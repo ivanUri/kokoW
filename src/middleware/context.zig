@@ -13,6 +13,7 @@ pub const Context = struct {
     allocator: std.mem.Allocator,
     request: http.Request,
     params: params.Params = .{},
+    query_params: path.QueryParams = .{},
     operation_id: ?[]const u8 = null,
     /// Borrowed identity assigned by an authentication middleware. The
     /// security adapter owns authentication semantics; handlers only observe
@@ -32,12 +33,10 @@ pub const Context = struct {
         return self.params.get(name);
     }
 
-    /// Looks up a borrowed query value without allocating. Query parsing is
-    /// bounded by the routing subsystem's fixed parameter budget.
+    /// Looks up a request-scoped decoded query value without allocating.
+    /// Storage is bounded and owned by this context for the handler lifetime.
     pub fn query(self: *const Context, name: []const u8) ?[]const u8 {
-        var values: path.QueryParams = .{};
-        path.parseQuery(self.request.query, &values) catch return null;
-        return values.get(name);
+        return self.query_params.get(name);
     }
 
     pub fn service(self: *const Context, comptime T: type) ?*T {

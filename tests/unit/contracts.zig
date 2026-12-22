@@ -9,6 +9,21 @@ test "request contract preserves encoded path and query boundaries" {
     try std.testing.expectError(error.InvalidTarget, w.Request.init(.GET, "/bad%2", &.{}, ""));
 }
 
+test "application context exposes decoded query values" {
+    const handler = struct {
+        fn run(ctx: *w.Context) !w.Response {
+            return w.Response.text(ctx.query("q") orelse "missing");
+        }
+    }.run;
+    const app = try w.App.init(&.{.{ .method = .GET, .pattern = "/search", .handler = handler }}, &.{});
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const response = app.handle(arena.allocator(), try w.Request.init(.GET, "/search?q=a%26b+c", &.{}, ""));
+    try std.testing.expectEqualStrings("a&b c", response.body);
+    const invalid = app.handle(arena.allocator(), try w.Request.init(.GET, "/search?q=%00", &.{}, ""));
+    try std.testing.expectEqual(w.Status.bad_request, invalid.status);
+}
+
 test "route matcher keeps static routes ahead of parameters" {
     const static = w.routing.match("/users/me", "/users/me");
     const parameter = w.routing.match("/users/:id", "/users/me");

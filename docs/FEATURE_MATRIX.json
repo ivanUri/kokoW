@@ -109,10 +109,10 @@
       "public_api": "routing.decodePath, routing.parseQuery, routing.RouteIndex",
       "implementation_status": "IMPLEMENTED",
       "test_status": "VERIFIED",
-      "acceptance_criteria": "Only RFC3986 unreserved path bytes are decoded, reserved delimiters preserve route boundaries, query pairs have a fixed bound, and immutable Runtime instances dispatch through a compiled specificity order",
-      "evidence": ["src/routing/path.zig", "src/routing/index.zig", "src/core/application.zig", "src/core/builder.zig", "docs/architecture/adr/0012-safe-path-normalization-and-compiled-route-index.md"],
+      "acceptance_criteria": "Only RFC3986 unreserved path bytes are decoded, reserved delimiters preserve route boundaries, query pairs are decoded into fixed bounded storage, and immutable Runtime instances dispatch through a compiled specificity order",
+      "evidence": ["src/routing/path.zig", "src/routing/index.zig", "src/middleware/context.zig", "src/core/application.zig", "src/core/builder.zig", "docs/architecture/adr/0012-safe-path-normalization-and-compiled-route-index.md", "docs/architecture/adr/0050-bounded-query-decoding.md"],
       "platform": "Windows x64, Zig 0.17.1",
-      "blocker": "Query percent-decoding, dynamic route registration and product-specific CORS policy remain application-owned",
+      "blocker": "Dynamic route registration and product-specific CORS policy remain application-owned",
       "commit": null
     },
     {
