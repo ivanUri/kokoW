@@ -64,8 +64,8 @@ const cli_version = "0.1.0-dev";
 const zig_version = "0.17.1";
 /// First release that runs the TypeScript generators without a flag.
 const node_minimum = "22.18.0";
-const pinned_framework = "https://github.com/ivanUri/kokoW#77b523727d564fb006aef0472982375a53b12e58";
-const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulqIwEQApEZrpJG_DFB7xMBUvQmYyrLEZdCpeAf9D";
+const pinned_framework = "https://github.com/ivanUri/kokoW#cf1ae164fce152bd7038170cfc5c67bdb8d70802";
+const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulsUwJQCbi6Se2Fydc0SB13S3hJK_tMvP5GOBUEMJ";
 
 pub fn main(init: std.process.Init) !void {
     run(init) catch |err| {

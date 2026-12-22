@@ -26,14 +26,13 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ### Phase 2: trải nghiệm dev
 
-- [ ] **App tạo bằng `kokow new` chưa có các bản sửa này.** CLI vẫn pin
-  `77b5237` (`tools/cli/src/main.zig`). Sau khi push, chạy
+- [ ] CLI pin `cf1ae16`, chưa có bản sửa port (ADR-0068). Sau khi push, chạy
   `node scripts/update-pin.ts <commit>`.
-- [ ] Sau khi push koko-idl: cập nhật pin trong `build.zig.zon` của kokoW,
+- [ ] koko-idl đã push (`f0900c4`): cập nhật pin trong `build.zig.zon` của kokoW,
   `koko-app`, `examples/koko-api` và template. Nhánh sửa nằm trên `main`, đi
   trước pin cũ (`1a238fa`) 51 commit, nên phải chạy lại `idl-check`, `koko-app`,
   `examples/koko-api` và `node scripts/cli-smoke.ts`. Chưa chạy việc nào với
-  compiler mới.
+  compiler mới. Cho tới lúc đó `api` và `fullstack` còn in `failed command`.
 - [ ] CI cảnh báo khi pin lệch bản release.
 
 ### Phase 3: test
