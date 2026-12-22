@@ -60,8 +60,8 @@ const fullstack = [_]Template{
 const ProjectCommand = enum { build_cmd, test_cmd, generate_cmd, run_cmd };
 const ScaffoldKind = enum { route, module, middleware, service };
 const cli_version = "0.1.0-dev";
-const pinned_framework = "https://github.com/ivanUri/kokoW#46275aae933e1a8a5e89579526f5c9c9c9429109";
-const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulqIwEQAvEC1xutT5pXme4QlATkDNMI_4wE71ht7v";
+const pinned_framework = "https://github.com/ivanUri/kokoW#77b523727d564fb006aef0472982375a53b12e58";
+const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulqIwEQApEZrpJG_DFB7xMBUvQmYyrLEZdCpeAf9D";
 
 pub fn main(init: std.process.Init) !void {
     const allocator = init.arena.allocator();

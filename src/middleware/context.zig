@@ -76,6 +76,16 @@ pub const Context = struct {
         return self.query_params.get(name);
     }
 
+    /// Parse an URL-encoded body into caller-owned bounded storage. The form
+    /// remains borrowed from that storage for the current handler invocation.
+    pub fn parseForm(self: *const Context, output: *http.Form) !void {
+        return http.form.parse(self.request, output, .{});
+    }
+
+    pub fn parseFormWithLimits(self: *const Context, output: *http.Form, limits: http.FormLimits) !void {
+        return http.form.parse(self.request, output, limits);
+    }
+
     pub fn service(self: *const Context, comptime T: type) ?*T {
         const registry = self.services orelse return null;
         return registry.resolve(T);

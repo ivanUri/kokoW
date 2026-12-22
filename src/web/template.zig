@@ -818,6 +818,12 @@ pub fn Partial(comptime source: []const u8, comptime Props: type) type {
 }
 
 pub fn StaticPage(comptime source: []const u8) type {
+    if (findFrom(source, 0, "{{")) |position| {
+        compileErrorAt(source, position, "StaticPage requires fully static HTML; interpolation is not allowed");
+    }
+    if (findFrom(source, 0, "{%")) |position| {
+        compileErrorAt(source, position, "StaticPage requires fully static HTML; directives are not allowed");
+    }
     const Empty = struct {};
     const compiled = Template(source, Empty);
     const hash = comptime blk: {

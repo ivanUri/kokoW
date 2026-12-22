@@ -9,6 +9,7 @@ const cases = [
   ["url_composed.zig", "SafeUrl must occupy the complete URL attribute value"],
   ["unsupported_filter.zig", "template filters are not supported"],
   ["unquoted_attribute.zig", "interpolation is forbidden in this HTML context"],
+  ["static_dynamic.zig", "StaticPage requires fully static HTML; interpolation is not allowed"],
 ];
 
 for (const [fixture, expected] of cases) {

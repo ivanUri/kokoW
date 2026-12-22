@@ -90,7 +90,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["HTTP primitives are independent of application and transport", "Request/response contracts have bounded parsing and deterministic tests"],
-      "actual_evidence": ["src/http/headers.zig", "src/http/http1/root.zig", "src/http/request.zig", "src/http/response.zig", "src/http/root.zig", "src/http/multipart.zig", "tests/integration/http_server.zig", "src/http/websocket.zig", "src/http/response.zig", "docs/architecture/adr/0049-template-context-and-stream-ownership.md"],
+      "actual_evidence": ["src/http/headers.zig", "src/http/http1/root.zig", "src/http/request.zig", "src/http/response.zig", "src/http/root.zig", "src/http/multipart.zig", "src/http/form.zig", "tests/integration/http_server.zig", "src/http/websocket.zig", "src/http/response.zig", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0054-bounded-urlencoded-forms.md"],
       "blockers": []
     },
     {
@@ -162,7 +162,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Frontend integration is optional and does not enter the native runtime by default"],
-      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "tests/integration/http_server.zig", "tests/compile_fail/run.js", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
+      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0053-static-page-fail-closed.md", "tests/integration/http_server.zig", "tests/compile_fail/run.js", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
       "blockers": []
     },
     {

@@ -10,6 +10,7 @@ pub const response = @import("response.zig");
 pub const websocket = @import("websocket.zig");
 pub const cors = @import("cors.zig");
 pub const multipart = @import("multipart.zig");
+pub const form = @import("form.zig");
 
 pub const Method = headers.Method;
 pub const Status = headers.Status;
@@ -22,6 +23,9 @@ pub const Request = request.Request;
 pub const Response = response.Response;
 pub const BodyStream = response.BodyStream;
 pub const CorsPolicy = cors.Policy;
+pub const Form = form.Form;
+pub const FormField = form.Field;
+pub const FormLimits = form.Limits;
 
 test {
     _ = headers;
@@ -29,4 +33,5 @@ test {
     _ = response;
     _ = cors;
     _ = multipart;
+    _ = form;
 }

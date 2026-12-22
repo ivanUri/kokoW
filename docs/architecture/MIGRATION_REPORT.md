@@ -171,6 +171,11 @@ conditional response support, and the Taskboard consumes that API. The HTTP
 subsystem gains a bounded borrowed multipart decoder with hostile-header and
 truncation regressions; filesystem upload handling remains application-owned.
 
+`http.form` now provides the corresponding bounded
+`application/x-www-form-urlencoded` parser. It decodes browser `+` and `%HH`
+escapes into caller-owned inline storage, rejects malformed/control input and
+exposes thin `Context.parseForm` wrappers. See ADR-0054.
+
 ## Native drain, WebSocket upgrade and file download
 
 Shutdown now closes admission and cancels queued/active I/O and cooperative
@@ -311,3 +316,11 @@ policy, and compile-fail fixtures cover the hostile template boundaries.
 Verification for this batch: `node scripts/architecture.ts` (pending final
 batch run), `zig build test --summary all` (155 passed, 2 skipped on Windows),
 `node tests/compile_fail/run.js` (4 passed). See ADR-0049.
+
+## Static page fail-closed batch - 2026-12-22
+
+`template.StaticPage` now rejects interpolation and directive markers at
+compile time instead of returning unresolved source bytes. The diagnostic
+retains template line and column information, and the compile-fail suite now
+covers the regression. Fully static pages keep their borrowed embedded body,
+ETag and revalidation headers. See ADR-0053.
