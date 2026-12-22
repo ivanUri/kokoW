@@ -314,7 +314,7 @@ fn inUrlAttribute(source: []const u8, position: usize) bool {
 }
 
 fn compileProgram(comptime source: []const u8, comptime Model: type) Program(source.len + 1) {
-    @setEvalBranchQuota(100_000);
+    @setEvalBranchQuota(5_000_000);
     var result: Program(source.len + 1) = .{};
     var bindings: [64]Binding = undefined;
     bindings[0] = .{ .name = "", .T = Model };
