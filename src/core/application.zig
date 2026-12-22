@@ -23,8 +23,9 @@ fn logFailure(stage: []const u8, request: http.Request, err: anyerror) void {
     const format = "{s} failed with error.{s}: {s} {f}";
     const path = std.zig.fmtString(request.path[0..@min(request.path.len, 256)]);
     const values = .{ stage, @errorName(err), @tagName(request.method), path };
-    // The Zig test runner fails any test that logs an error.
-    if (builtin.is_test) log.warn(format, values) else log.err(format, values);
+    // Tests raise errors on purpose: an error log fails them, and any output makes
+    // the build runner report a successful run as a failed command.
+    if (builtin.is_test) log.debug(format, values) else log.err(format, values);
 }
 
 pub const Context = context.Context;

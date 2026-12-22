@@ -680,7 +680,7 @@ fn logListenFailure(address: std.Io.net.IpAddress, err: anyerror) void {
     else
         "Check that no other process uses the port and that you may bind it (ports below 1024 need privileges).";
     const format = "cannot listen on {f}: error.{s}. {s}";
-    if (builtin.is_test) std.log.warn(format, .{ address, @errorName(err), hint }) else std.log.err(format, .{ address, @errorName(err), hint });
+    if (builtin.is_test) std.log.debug(format, .{ address, @errorName(err), hint }) else std.log.err(format, .{ address, @errorName(err), hint });
 }
 
 /// Accepts streams and transfers each accepted stream to the bounded worker

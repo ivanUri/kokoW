@@ -550,7 +550,9 @@ test "finite socket deadline allows live data and expires a silent peer" {
     try std.testing.expectError(error.Timeout, socket.read(&data));
 }
 
-test "a timed out read retires the stream" {
+test "a timed out read retires the stream on Windows" {
+    // POSIX cancels only the expired operation; the stream stays usable there.
+    if (!is_windows) return error.SkipZigTest;
     const io = std.testing.io;
     const pair = try makePair(io);
     defer pair[1].close(io);
