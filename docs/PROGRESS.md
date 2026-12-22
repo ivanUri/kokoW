@@ -997,7 +997,7 @@ instrument is attached. Third-party adapters are explicit `NOT_SUPPORTED`.
 | `jetzig` adapter probe | `NOT_SUPPORTED`: no pinned checkout/configuration; no metric generated |
 | Process cleanup | PASS: no `kokow-perf-server` process/listener remained after runs |
 
-| Verified baseline | PASS: `2026-12-22T10-18-17-179Z_kokow_win32_f75fe25f`, commit `553808d`, clean tree, 30 observations, five repetitions per workload, artifact copied under `benchmarks/performance/baselines/verified/` |
+| Verified baseline | PASS: `2026-12-22T10-29-18-184Z_kokow_win32_eba51097`, commit `7092443`, clean tree, 30 observations (six workloads × five repetitions), artifact copied under `benchmarks/performance/baselines/verified/` |
 
 The standard evidence is intentionally targeted to one workload through the
 documented override; it is not a claim that every standard matrix combination

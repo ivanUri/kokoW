@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "runId": "2026-12-22T10-29-18-184Z_kokow_win32_eba51097",
+  "profile": "quick",
+  "framework": "kokow",
+  "createdAt": "2026-12-22T10:29:18.185Z",
+  "status": "PASS",
+  "command": [
+    "--profile",
+    "quick",
+    "--framework",
+    "kokow",
+    "--repeats",
+    "5",
+    "--duration",
+    "1000",
+    "--warmup",
+    "300",
+    "--output",
+    "F:\\koko-perf-baseline-7092443"
+  ],
+  "configPath": "benchmarks\\performance\\configs\\quick.json",
+  "environment": {
+    "capturedAt": "2026-12-22T10:29:18.360Z",
+    "host": "DESKTOP-ENF6AK1",
+    "operatingSystem": {
+      "platform": "win32",
+      "release": "10.0.19045",
+      "arch": "x64"
+    },
+    "cpu": {
+      "model": "AMD Ryzen 9 5900X 12-Core Processor",
+      "logicalCores": 24,
+      "speedMHz": 3700
+    },
+    "memory": {
+      "totalBytes": 34264625152,
+      "freeBytesAtCapture": 8851591168
+    },
+    "toolchain": {
+      "node": "v22.23.5",
+      "zig": "0.17.1",
+      "compilerEnvironment": "captured"
+    },
+    "repository": {
+      "frameworkSha": "7092443ba77fba84daf2ffa6232f36972211d286",
+      "dirty": false,
+      "dependencyManifestSha256": "77233c5f763c7252c46c18980966054bb8d9c4a5e988e5ac4829e8efa21e2994"
+    },
+    "binary": {
+      "path": "F:\\koko-project\\kokoW\\zig-out\\bin\\kokow-perf-server.exe",
+      "sha256": "22d53b9d72cf3ebcb146e383af385622de3814f541dccf75e19102cd4554ad70",
+      "bytes": 1058816
+    },
+    "benchmark": {
+      "optimize": "ReleaseFast",
+      "workerCount": "NOT_MEASURED",
+      "loadGenerator": "node v22.23.5 built-in http client",
+      "topology": "127.0.0.1 loopback; native server and load generator share this host",
+      "cpuAffinity": "NOT_MEASURED",
+      "powerMode": "NOT_MEASURED",
+      "configuration": {
+        "id": "quick",
+        "warmupMs": 300,
+        "durationMs": 1000,
+        "repeats": 5,
+        "concurrency": [
+          1
+        ],
+        "payloadBytes": [
+          128
+        ],
+        "optimize": "ReleaseFast",
+        "workloads": [
+          "http.plaintext",
+          "http.json",
+          "http.echo",
+          "routing.parameter",
+          "render.template",
+          "streaming.template"
+        ],
+        "maxResponseBytes": 1048576,
+        "maxProcessRssBytes": 1073741824,
+        "startupTimeoutMs": 15000,
+        "requestTimeoutMs": 5000,
+        "safety": {
+          "maxConcurrency": 100,
+          "maxDurationMs": 300000
+        }
+      }
+    },
+    "sensitiveEnvironment": "not captured",
+    "homeDirectory": "present but not recorded"
+  },
+  "configuration": {
+    "id": "quick",
+    "warmupMs": 300,
+    "durationMs": 1000,
+    "repeats": 5,
+    "concurrency": [
+      1
+    ],
+    "payloadBytes": [
+      128
+    ],
+    "optimize": "ReleaseFast",
+    "workloads": [
+      "http.plaintext",
+      "http.json",
+      "http.echo",
+      "routing.parameter",
+      "render.template",
+      "streaming.template"
+    ],
+    "maxResponseBytes": 1048576,
+    "maxProcessRssBytes": 1073741824,
+    "startupTimeoutMs": 15000,
+    "requestTimeoutMs": 5000,
+    "safety": {
+      "maxConcurrency": 100,
+      "maxDurationMs": 300000
+    }
+  }
+}
