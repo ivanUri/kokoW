@@ -9,12 +9,14 @@ pub fn build(b: *std.Build) void {
     const compiler = idl.artifact("koko-idl");
     const generate_idl = b.addRunArtifact(compiler);
     generate_idl.addArg("generate");
+    generate_idl.addArg("--utf8-strings");
     generate_idl.addFileArg(b.path("contracts/health.idl"));
     const contract_file = generate_idl.addOutputFileArg("health.contract.zig");
     const contract = b.createModule(.{ .root_source_file = contract_file, .target = target, .optimize = optimize });
 
     const watch_compiler_run = b.addRunArtifact(compiler);
     watch_compiler_run.addArg("generate");
+    watch_compiler_run.addArg("--utf8-strings");
     watch_compiler_run.addFileArg(b.path("contracts/watch.idl"));
     const watch_contract_file = watch_compiler_run.addOutputFileArg("watch.contract.zig");
     const watch_contract = b.createModule(.{ .root_source_file = watch_contract_file, .target = target, .optimize = optimize });

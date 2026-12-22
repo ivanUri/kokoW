@@ -1499,3 +1499,14 @@ peers. Fixed in `src/runtime/socket_windows.zig` (ADR-0067).
 | Windows 10: ten immediate restarts after killing a server with 20 live clients | PASS: 10/10 started |
 | Linux (static musl build, Alpine under WSL2): unit, integration, CLI, taxonomy, smoke, SIGTERM drain, busy port, restart | PASS |
 | `zig build` for `aarch64-macos` and `x86_64-macos` | PASS: cross-build only |
+
+## Koko-IDL upgrade with UTF-8 strings (2026-12-23)
+
+Moved every build to Koko-IDL `72afa73` with `generate --utf8-strings`
+(ADR-0070). Windows 10, Zig 0.17.1, Node 22.23.5: `node scripts/architecture.ts`,
+`zig build fmt`, `zig build test`, `zig build -Dwith-idl=true idl-check` (2/2),
+`zig build compile-fail`, `zig build` and `zig build test` in `koko-app` and
+`examples/koko-api` passed. `node scripts/cli-smoke.ts` passed for all three
+templates with no `failed command` line. An earlier run stopped on a loopback
+connect timeout; a plain Node server on this host showed the same (1 of 20
+connects). Linux and macOS were not run.

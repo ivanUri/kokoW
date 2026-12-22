@@ -308,3 +308,11 @@ test "transport fields merge before typed decoding and reject body spoofing" {
     try std.testing.expectError(error.InvalidField, parseJsonWithTransport(std.testing.allocator, Input, "{\"id\":\"spoof\",\"message\":\"hello\"}", &.{}, fields));
     try std.testing.expectError(error.RequiredFieldMissing, parseJsonWithTransport(std.testing.allocator, Input, "{\"message\":\"hello\"}", &.{}, &.{.{ .name = "id", .value = null, .required = true }}));
 }
+
+test "strings are UTF-8 and a lone surrogate is rejected" {
+    const Input = struct { name: []const u8 };
+    const parsed = try parseJson(std.testing.allocator, Input, "{\"name\":\"Ti\\u1ebfng Vi\\u1ec7t \\ud83d\\ude00\"}", &.{});
+    defer parsed.deinit();
+    try std.testing.expectEqualStrings("Ti\u{1ebf}ng Vi\u{1ec7}t \u{1f600}", parsed.value.name);
+    try std.testing.expectError(error.InvalidJson, parseJson(std.testing.allocator, Input, "{\"name\":\"\\ud800\"}", &.{}));
+}

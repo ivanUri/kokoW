@@ -148,6 +148,7 @@ pub fn build(b: *std.Build) !void {
             const generate = b.addRunArtifact(compiler);
             generate.step.dependOn(&validate.step);
             generate.addArg("generate");
+            generate.addArg("--utf8-strings");
             generate.addFileArg(b.path(b.fmt("examples/koko-api/contracts/{s}.idl", .{fixture})));
             const generated_file = generate.addOutputFileArg(b.fmt("{s}.generated.zig", .{fixture}));
             const generated = b.createModule(.{

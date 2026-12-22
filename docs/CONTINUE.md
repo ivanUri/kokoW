@@ -26,11 +26,7 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ### Phase 2: trải nghiệm dev
 
-- [ ] Nâng koko-idl (đang ghim `1a238fa`). `main` của koko-idl sinh
-  `[]const u16` cho `DOMString`, làm template `api` và `fullstack` không biên
-  dịch được. Cần quyết định: KokoW chuyển đổi UTF-8/UTF-16, contract dùng kiểu
-  chuỗi khác, hay compiler thêm tuỳ chọn. Cho tới lúc đó hai template này còn
-  in `failed command`.
+- [x] Nâng koko-idl, dùng `generate --utf8-strings` (ADR-0070).
 
 ### Phase 3: test
 

@@ -22,6 +22,8 @@ here under **Changed**.
 - `kokow new` fetches the latest framework instead of a fixed revision
   (ADR-0069).
 - CLI mistakes print an explanation instead of an error trace.
+- Newer Koko-IDL revision, run with `--utf8-strings` (ADR-0070). Contracts and
+  handlers are unchanged. It accepts nested generics and the empty enum value.
 - Errors returned by handlers are logged.
 - `kokow doctor` also checks tool versions and the default port.
 

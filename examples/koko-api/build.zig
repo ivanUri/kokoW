@@ -36,6 +36,7 @@ pub fn build(b: *std.Build) !void {
     const compiler = idl.artifact("koko-idl");
     const generate_contract = b.addRunArtifact(compiler);
     generate_contract.addArg("generate");
+    generate_contract.addArg("--utf8-strings");
     generate_contract.addFileArg(b.path("contracts/items.idl"));
     const contract_source = generate_contract.addOutputFileArg("items.contract.zig");
     const contract = b.createModule(.{ .root_source_file = contract_source, .target = target, .optimize = optimize });

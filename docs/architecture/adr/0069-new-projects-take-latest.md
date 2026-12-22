@@ -17,7 +17,7 @@ directory the command created is removed.
 
 The Koko-IDL compiler stays at a fixed revision in the templates. Its current
 `main` generates `[]const u16` for `DOMString`, which the HTTP mapping and the
-starter handlers do not accept.
+starter handlers do not accept. ADR-0070 resolves this.
 
 ## Alternatives
 

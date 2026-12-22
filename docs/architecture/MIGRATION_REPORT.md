@@ -410,3 +410,8 @@ module dependency or required path changed.
 
 Added `src/runtime/listener.zig` (ADR-0068). `tools/cli` now imports that one
 runtime file as a build module; it depends only on the standard library.
+
+## UTF-8 contract strings - 2026-12-23
+
+Upgraded the Koko-IDL revision and passed `--utf8-strings` in every build script
+(ADR-0070). No module dependency or required path changed.
