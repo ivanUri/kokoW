@@ -46,6 +46,39 @@ pub fn build(b: *std.Build) !void {
     const install_facade = b.addInstallArtifact(facade_bench, .{});
     b.step("facade-bench", "Install the high-level versus low-level benchmark").dependOn(&install_facade.step);
 
+    const perf_server = b.addExecutable(.{
+        .name = "kokow-perf-server",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("benchmarks/performance/adapters/kokow/server.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "kokow", .module = mod }},
+        }),
+    });
+    const install_perf_server = b.addInstallArtifact(perf_server, .{});
+    b.step("perf-app", "Build the native KokoW Performance Lab adapter").dependOn(&install_perf_server.step);
+
+    const perf_test = b.addSystemCommand(&.{"node"});
+    perf_test.addArg("--test");
+    perf_test.addFileArg(b.path("benchmarks/performance/tests/statistics.test.ts"));
+    perf_test.addFileArg(b.path("benchmarks/performance/tests/validator.test.ts"));
+    b.step("perf-test", "Run Performance Lab unit and contract tests").dependOn(&perf_test.step);
+
+    const performanceCommand = struct {
+        fn add(bld: *std.Build, step_name: []const u8, description: []const u8, args: []const []const u8) void {
+            const command = bld.addSystemCommand(&.{"node"});
+            command.addFileArg(bld.path("benchmarks/performance/harness/runner.ts"));
+            for (args) |arg| command.addArg(arg);
+            bld.step(step_name, description).dependOn(&command.step);
+        }
+    }.add;
+    performanceCommand(b, "perf-quick", "Run the reproducible quick performance smoke", &.{ "--profile", "quick", "--framework", "kokow" });
+    performanceCommand(b, "perf-standard", "Run the 30-second, five-repetition standard profile", &.{ "--profile", "standard", "--framework", "kokow" });
+    performanceCommand(b, "perf-stress", "Run the bounded concurrency stress profile", &.{ "--profile", "stress", "--framework", "kokow" });
+    performanceCommand(b, "perf-endurance", "Run the configured endurance profile", &.{ "--profile", "endurance", "--framework", "kokow" });
+    performanceCommand(b, "perf-compare", "Run a quick profile against the latest compatible run", &.{ "--profile", "quick", "--framework", "kokow", "--compare-latest" });
+    performanceCommand(b, "perf-report", "Print the latest generated Performance Lab report", &.{"--report-latest"});
+
     const tests = b.addTest(.{ .root_module = mod });
     const run_tests = b.addRunArtifact(tests);
     const integration_tests = b.addTest(.{
@@ -171,6 +204,7 @@ pub fn build(b: *std.Build) !void {
             "examples/server.zig",
             "examples/websocket.zig",
             "benchmarks/facade.zig",
+            "benchmarks/performance/adapters/kokow/server.zig",
             "examples/koko-api/build.zig",
             "examples/koko-api/src",
             "examples/koko-api/contracts/echo_test.zig",

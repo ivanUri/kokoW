@@ -1,0 +1,15 @@
+{
+  "id": "standard",
+  "warmupMs": 10000,
+  "durationMs": 30000,
+  "repeats": 5,
+  "concurrency": [1],
+  "payloadBytes": [128],
+  "optimize": "ReleaseFast",
+  "workloads": ["http.plaintext", "http.json", "http.echo", "routing.parameter", "routing.wildcard", "render.template", "render.static", "streaming.template"],
+  "maxResponseBytes": 2097152,
+  "maxProcessRssBytes": 1073741824,
+  "startupTimeoutMs": 15000,
+  "requestTimeoutMs": 5000,
+  "safety": { "maxConcurrency": 1000, "maxDurationMs": 300000 }
+}

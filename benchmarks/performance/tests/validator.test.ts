@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { validateResponse } from "../harness/validator.ts";
+
+const reply = (body: string, status = 200) => ({ status, headers: {}, body: Buffer.from(body), elapsedMs: 1 });
+
+test("validator requires the complete response body", () => {
+  assert.equal(validateResponse(reply("ok"), 200, "ok", 10).ok, true);
+  assert.equal(validateResponse(reply("okay"), 200, "ok", 10).ok, false);
+  assert.equal(validateResponse(reply("ok", 500), 200, "ok", 10).ok, false);
+});
+
+test("validator rejects an unbounded response", () => {
+  const result = validateResponse(reply("0123456789"), 200, "0123456789", 4);
+  assert.equal(result.ok, false);
+  assert.match(result.reason!, /exceeded/);
+});

@@ -67,6 +67,16 @@ framework integration and native WebSocket upgrade I/O. These are not
 permission to extend legacy paths; each future change requires an ADR and must
 use the canonical module.
 
+## Performance Lab boundary - 2026-12-22
+
+`benchmarks/performance` now owns the official repeatable measurement contract.
+The native KokoW adapter is separate from runtime code; Node tooling records
+environment/configuration, supervises the process tree, validates complete
+responses, samples available resources and writes immutable raw/report files.
+The architecture matrix intentionally keeps third-party adapters and
+allocation/hardware-counter evidence as explicit blockers until they are
+pinned and actually run. See ADR-0060.
+
 ## Vendor-neutral database engine batch - 2026-12-19
 
 The integrations boundary now contains `src/integrations/database.zig`, a

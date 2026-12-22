@@ -976,6 +976,32 @@ updated with ADR-0036.
 | `node scripts/architecture.ts` | BLOCKED only by pre-existing deleted Taskboard files; no new dependency violation |
 | `node scripts/progress.ts` | BLOCKED only because pre-existing deleted `examples/taskboard/build.zig` is required as evidence |
 
+### Official Performance Lab batch - 2026-12-22
+
+`benchmarks/performance` now provides the documented native Zig adapter and
+TypeScript runner. The runner records a fingerprint, binary hash, configuration,
+full-body validation, resource samples, immutable raw files, CSV and generated
+Markdown. Connection churn and keep-alive are explicit workload policies;
+allocation counters and hardware counters remain `NOT_MEASURED` unless a host
+instrument is attached. Third-party adapters are explicit `NOT_SUPPORTED`.
+
+| Command / run | Result |
+|---|---|
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `zig build perf-test` | PASS: 4/4 TypeScript tests |
+| `zig build perf-app -Doptimize=ReleaseFast` | PASS: native KokoW adapter built on Windows x64, Zig 0.17.1 |
+| `zig build perf-quick` | PASS: run `2026-12-22T10-14-11-168Z_kokow_win32_3dedd44d`; 6/6 validated workloads, 0 errors; peak sampled RSS 3,846,144 bytes; later direct lifecycle rerun `2026-12-22T10-16-51-092Z_kokow_win32_97d7d9ed` also had all 6 ports released |
+| `zig build perf-report` | PASS: generated report from the immutable quick run above |
+| `zig build perf-compare` | PASS as a command; comparison status `INCONCLUSIVE` because the one-repetition quick profile is below the minimum comparison sample count |
+| Standard targeted run | PASS: run `2026-12-22T10-07-55-854Z_kokow_win32_01365c7a`; 5 repetitions, each 30,000 ms measurement + 10,000 ms warm-up, plaintext 128 B/concurrency 1; 821.94–933.52 req/s, p95 0.219–0.255 ms, 0 errors |
+| `jetzig` adapter probe | `NOT_SUPPORTED`: no pinned checkout/configuration; no metric generated |
+| Process cleanup | PASS: no `kokow-perf-server` process/listener remained after runs |
+
+The standard evidence is intentionally targeted to one workload through the
+documented override; it is not a claim that every standard matrix combination
+has run. No verified baseline has been promoted yet. A baseline comparison with
+insufficient repetitions is recorded as `INCONCLUSIVE`, never as PASS.
+
 ## Audit final verification checkpoint - 2026-12-22
 
 The framework audit changes are verified locally on Windows x64 with Zig

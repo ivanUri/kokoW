@@ -1,0 +1,3 @@
+# Verified baselines are controlled artifacts and are not silently replaced.
+*
+!.gitignore

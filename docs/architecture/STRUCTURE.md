@@ -42,6 +42,18 @@ kokoW/
 │   ├── fuzz/
 │   └── e2e/
 ├── benchmarks/
+│   └── performance/
+│       ├── adapters/
+│       ├── configs/
+│       ├── harness/
+│       ├── workloads/
+│       ├── fixtures/
+│       ├── profiling/
+│       ├── baselines/
+│       ├── results/
+│       ├── reports/
+│       ├── regression/
+│       └── tests/
 ├── scripts/
 ├── docs/
 ├── .github/
@@ -189,6 +201,13 @@ Every new error path needs a deterministic test at the owning boundary.
 - `tests/e2e`: runnable examples and browser-facing flows.
 - `benchmarks`: repeatable measurements only; no performance claim from a
   build or smoke test.
+
+`benchmarks/performance` is the official Performance Lab boundary. Zig owns
+native workload applications and TypeScript owns orchestration, process
+supervision, validation, statistics and report generation. Generated runs are
+immutable artifacts and are not production dependencies. An adapter without a
+pinned build and equivalent response contract is `NOT_SUPPORTED`, never a
+placeholder score.
 
 The existing colocated tests remain valid during migration, but a subsystem is
 not considered migrated until its tests move with its implementation or an

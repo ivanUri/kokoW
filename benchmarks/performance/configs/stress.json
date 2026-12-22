@@ -1,0 +1,15 @@
+{
+  "id": "stress",
+  "warmupMs": 10000,
+  "durationMs": 30000,
+  "repeats": 3,
+  "concurrency": [1, 10, 50, 100, 250, 500, 1000],
+  "payloadBytes": [128, 1024, 10240, 102400, 1048576],
+  "optimize": "ReleaseFast",
+  "workloads": ["http.plaintext", "http.echo", "routing.parameter", "render.template", "streaming.template"],
+  "maxResponseBytes": 2097152,
+  "maxProcessRssBytes": 2147483648,
+  "startupTimeoutMs": 20000,
+  "requestTimeoutMs": 10000,
+  "safety": { "maxConcurrency": 10000, "maxDurationMs": 300000 }
+}

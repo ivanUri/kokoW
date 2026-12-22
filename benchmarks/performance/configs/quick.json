@@ -1,0 +1,15 @@
+{
+  "id": "quick",
+  "warmupMs": 300,
+  "durationMs": 1000,
+  "repeats": 1,
+  "concurrency": [1],
+  "payloadBytes": [128],
+  "optimize": "ReleaseFast",
+  "workloads": ["http.plaintext", "http.json", "http.echo", "routing.parameter", "render.template", "streaming.template"],
+  "maxResponseBytes": 1048576,
+  "maxProcessRssBytes": 1073741824,
+  "startupTimeoutMs": 15000,
+  "requestTimeoutMs": 5000,
+  "safety": { "maxConcurrency": 100, "maxDurationMs": 300000 }
+}
