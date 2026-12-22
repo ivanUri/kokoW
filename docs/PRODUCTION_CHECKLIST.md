@@ -19,9 +19,8 @@ implementation và evidence được xóa khỏi checklist; lịch sử xác min
 
 ## P1 — observability và performance
 
-- [ ] Đặt performance budget/SLA theo workload thực tế.
-- [ ] Hoàn thiện E2E suite cho API, auth, database, restart, graceful shutdown
-  và browser flow nếu application có frontend.
+- [ ] Xác minh performance budget/SLA của Performance Lab trên workload và
+  hardware target thực tế (budget regression gate trong repository đã hoàn tất).
 - [ ] Hoàn tất production dependency/security audit trên revision phát hành.
 
 ## P2 — product-facing extensions

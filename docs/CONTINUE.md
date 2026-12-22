@@ -8,7 +8,8 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 - JWT/OAuth/password identity providers, TLS, distributed rate-limit
   coordination/telemetry remain application/deployment-owned.
 - WebSocket reconnect, resubscription và lifecycle sự kiện cần chính sách
-  ứng dụng. Heartbeat cho vòng đọc blocking cần cơ chế đánh thức khi idle.
+  ứng dụng. Poll-driven heartbeat đã có; blocking adapter vẫn yêu cầu transport
+  owner có cơ chế đánh thức khi idle.
 - Chọn hạn mức tải trên workload và host đích.
 
 The production completion sequence is tracked in

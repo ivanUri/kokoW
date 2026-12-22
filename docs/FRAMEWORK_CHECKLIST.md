@@ -12,6 +12,6 @@ architecture ADR tương ứng.
 ## P2 — product-facing extensions
 
 - [ ] Xác định quota tổng và retention cho kho upload khi triển khai ứng dụng.
-- [ ] WebSocket heartbeat cho vòng đọc blocking, reconnect/resubscription và lifecycle sự kiện.
+- [ ] WebSocket reconnect/resubscription và lifecycle sự kiện theo chính sách ứng dụng.
 - [ ] Xác định chính sách privacy/deletion và kiểm tra redaction trên hệ thống đích.
 - [ ] Chạy E2E deployment trên target thật.

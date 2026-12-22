@@ -8,7 +8,7 @@ contracts and their evidence are recorded in `docs/PROGRESS.md`,
 
 - Resolve the two backend-dependent Windows deadline skips with a supported
   Zig/Windows timed-I/O backend.
-- Establish load budgets on representative workloads and target hardware.
+- Validate the documented load budgets on representative target hardware.
 - Exit: native integration and failure-path gates are green, limits and budgets
   are documented, and no public-production claim is made without deployment
   evidence.
@@ -17,7 +17,6 @@ contracts and their evidence are recorded in `docs/PROGRESS.md`,
 
 - Provide concrete identity providers only as optional integrations; keep
   password policy and credential storage out of the core runtime.
-- Add SSR hooks when an application defines their requirements.
 - Add non-PostgreSQL drivers, retry policy and backup/recovery tooling as
   optional integrations when an application needs them.
 - Complete the Coingloo local integration and record a reproducible benchmark

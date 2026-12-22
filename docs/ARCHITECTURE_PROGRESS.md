@@ -7,13 +7,13 @@ the framework is production-complete.
 |---|---|---|---|
 | Composition and ownership | IMPLEMENTED | `ApplicationBuilder`/`Runtime` tests, allocation-failure cleanup, process signals and bounded cooperative drain | Supervisor hard-stop policy for uncooperative application code |
 | Modules and DI | IMPLEMENTED | Dependency-cycle and typed-registry tests | No request/transient scopes |
-| Routing and middleware | IMPLEMENTED | Named/wildcard matching, safe unreserved path normalization, bounded query parsing, compiled specificity ordering, reverse URL generation, automatic OPTIONS/Allow and CORS integration tests | Query percent-decoding, dynamic route registry and product-specific CORS policy remain application-owned |
-| Transport | IMPLEMENTED | Bounded worker pool, socket `operateTimeout`, cancellation-aware close, keep-alive, streaming and benchmark harness | No enforced performance threshold; cancellation depends on backend `netShutdown` |
+| Routing and middleware | IMPLEMENTED | Named/wildcard matching, safe unreserved path normalization, bounded percent-decoded query parsing, compiled specificity ordering, reverse URL generation, automatic OPTIONS/Allow and CORS integration tests | Dynamic route registry and product-specific CORS policy remain application-owned |
+| Transport | IMPLEMENTED | Bounded worker pool, socket `operateTimeout`, cancellation-aware close, keep-alive, streaming and Performance Lab correctness/regression gate | No target-deployment SLA; cancellation depends on backend `netShutdown` |
 | Koko IDL | VERIFIED baseline | `idl-check` validates IDL, native adapters, OpenAPI and TypeScript artifacts | Additional encodings and frontend integration remain separate |
 | Security | IMPLEMENTED boundary | Threat model, fail-closed enforcement, bounded opaque credentials and rate limiting | Login providers, deployment TLS and distributed coordination |
 | Operational core | IMPLEMENTED boundary | Request/trace IDs, redacted event hooks, bounded structured JSON lines, atomic request/connection/queue metrics, monotonic duration, health state, high-level probe routes and explicit metrics endpoint | Durable log delivery and alerting remain deployment-owned |
 | Data engine | IMPLEMENTED boundary | Vendor-neutral driver contract, bounded pool leases, query/result ownership, transactions, ordered migrations, PostgreSQL libpq adapter and Runtime lifecycle/DI integration; local credentialed smoke passed | Non-PostgreSQL drivers, retry budgets, backup/recovery and production secrets remain application-owned |
-| Starter and application proof | IMPLEMENTED | Native Windows CLI watch smoke and `koko-app` generated-client PostgreSQL smoke | Linux/macOS native runs, container and browser verification |
+| Starter and application proof | IMPLEMENTED | Native CLI smoke, generated-client PostgreSQL CRUD/recovery, container image build and browser Swagger/API smoke in hosted CI | Native macOS run and target deployment verification |
 
 Architecture readiness and feature readiness are tracked independently in
 [`FEATURE_MATRIX.json`](FEATURE_MATRIX.json). Source presence alone never
@@ -34,4 +34,6 @@ Repository-level quality gates are executable through `zig build test`: unit,
 HTTP/1 conformance, security-boundary and deterministic bounded-fuzz suites
 live under their architecture taxonomy. `benchmarks/http.ts` provides a
 repeatable loopback baseline and emits raw JSON with workload, platform and
-latency context; it intentionally does not establish a production SLA.
+latency context; `benchmarks/performance` adds correctness validation, resource
+sampling and fixed regression thresholds. Neither establishes a production SLA
+until representative target hardware and deployment traffic are selected.

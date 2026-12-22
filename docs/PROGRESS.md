@@ -31,6 +31,25 @@ The verified artifact is
 It is a Windows x64 loopback baseline, not a production SLA; target deployment
 budgets and native Linux/macOS standard evidence remain separate release work.
 
+### Checklist reconciliation - 2026-12-22
+
+The checklists were pruned to retain only work that is genuinely open. The
+repository E2E-suite item was removed from `PRODUCTION_CHECKLIST.md` after the
+hosted `postgres-crud` and `staged-rollout` jobs passed API/auth, database,
+restart, recovery, browser API and graceful shutdown coverage. The framework
+heartbeat wording was split: poll-driven `Session.enableHeartbeat`/`tick` is
+implemented and tested, while application reconnect/resubscription/lifecycle
+policy remains open. The SSR roadmap line was removed because the native
+template engine now provides buffered and streaming SSR APIs with compile-time
+escaping/safety tests.
+
+The remaining checklist items are target/deployment or product decisions:
+public TLS/DNS, identity providers, target backup/rotation/rollback, target
+hardware SLA, production security audit, upload policy, WebSocket reconnect
+policy, privacy/deletion and real target deployment. They remain in the
+checklists and `CONTINUE.md`; no local or disposable CI result is promoted to
+production evidence.
+
 ### Native HTML rendering engine - 2026-12-22
 
 P0 foundation is implemented in src/web/template.zig. Template source is
