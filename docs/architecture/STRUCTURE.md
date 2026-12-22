@@ -281,9 +281,10 @@ provide and mount the assets. See [ADR 0028](adr/0028-optional-openapi-explorer.
 produces typed Writer operations for escaped interpolation, conditionals,
 loops, layout slots, components and static pages. Raw HTML and URL values are
 explicit types; `StaticPage` fails at compile time if template syntax is
-present, and streaming state is released by Runtime after serialization. The
+present and supports explicit media types without taking conditional-request
+policy, while streaming state is released by Runtime after serialization. The
 engine is an optional presentation adapter and does not own HTTP dispatch.
-See ADR-0048, ADR-0049 and ADR-0053.
+See ADR-0048, ADR-0049, ADR-0053 and ADR-0056.
 
 The PostgreSQL example owns its identity provisioning and record ownership
 policy; see [ADR 0029](adr/0029-postgres-crud-owner-boundary.md).

@@ -843,7 +843,15 @@ pub fn StaticPage(comptime source: []const u8) type {
         };
 
         pub fn response() http.Response {
-            var result = http.Response.html(compiled.template_source);
+            return responseWithContentType("text/html; charset=utf-8");
+        }
+
+        /// Return the same immutable static response with an explicit media
+        /// type. This keeps XML/text static resources on the same compile-time
+        /// fail-closed and ETag path without making the template module own
+        /// route or conditional-request policy.
+        pub fn responseWithContentType(content_type: []const u8) http.Response {
+            var result = http.Response{ .content_type = content_type, .body = compiled.template_source };
             result.headers = headers;
             return result;
         }
@@ -919,4 +927,7 @@ test "layout composition and static pages are compile-time operations" {
     try std.testing.expectEqualStrings("<p>static</p>", static_response.body);
     try std.testing.expectEqualStrings(Static.entity_tag, static_response.headers[1].value);
     try std.testing.expectEqualStrings("public, max-age=0, must-revalidate", static_response.headers[0].value);
+    const xml_response = Static.responseWithContentType("application/xml; charset=utf-8");
+    try std.testing.expectEqualStrings("application/xml; charset=utf-8", xml_response.content_type);
+    try std.testing.expectEqualStrings(Static.entity_tag, xml_response.headers[1].value);
 }

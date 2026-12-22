@@ -331,3 +331,7 @@ compile time instead of returning unresolved source bytes. The diagnostic
 retains template line and column information, and the compile-fail suite now
 covers the regression. Fully static pages keep their borrowed embedded body,
 ETag and revalidation headers. See ADR-0053.
+
+`StaticPage.responseWithContentType` now lets immutable XML/text resources use
+the same compiled body, ETag and cache policy while leaving conditional-request
+matching to the HTTP/static-resource adapter. See ADR-0056.
