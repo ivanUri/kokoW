@@ -6,7 +6,7 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 ## Bắt đầu từ đâu (cập nhật 2026-12-23)
 
 - kokoW và koko-idl: làm trên `main`; `git pull` trước khi bắt đầu.
-- Đọc `AGENTS.md` trước. Đổi ranh giới hoặc public API cần ADR (tiếp từ 0069).
+- Đọc `AGENTS.md` trước. Đổi ranh giới hoặc public API cần ADR (tiếp từ 0070).
 - Hỏi chủ repo trước khi push, tag hoặc release.
 - Mục tiêu đã chốt: production trên Windows và macOS; app đầu tiên là
   `../koko-webv2`; chưa cần xác thực; license MIT.
@@ -26,14 +26,11 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ### Phase 2: trải nghiệm dev
 
-- [ ] CLI pin `cf1ae16`, chưa có bản sửa port (ADR-0068). Sau khi push, chạy
-  `node scripts/update-pin.ts <commit>`.
-- [ ] koko-idl đã push (`f0900c4`): cập nhật pin trong `build.zig.zon` của kokoW,
-  `koko-app`, `examples/koko-api` và template. Nhánh sửa nằm trên `main`, đi
-  trước pin cũ (`1a238fa`) 51 commit, nên phải chạy lại `idl-check`, `koko-app`,
-  `examples/koko-api` và `node scripts/cli-smoke.ts`. Chưa chạy việc nào với
-  compiler mới. Cho tới lúc đó `api` và `fullstack` còn in `failed command`.
-- [ ] CI cảnh báo khi pin lệch bản release.
+- [ ] Nâng koko-idl (đang ghim `1a238fa`). `main` của koko-idl sinh
+  `[]const u16` cho `DOMString`, làm template `api` và `fullstack` không biên
+  dịch được. Cần quyết định: KokoW chuyển đổi UTF-8/UTF-16, contract dùng kiểu
+  chuỗi khác, hay compiler thêm tuỳ chọn. Cho tới lúc đó hai template này còn
+  in `failed command`.
 
 ### Phase 3: test
 
@@ -44,7 +41,7 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ### Phase 4: docs và release
 
-- [ ] `.github/workflows/release.yml` và `scripts/update-pin.ts` chưa chạy lần
+- [ ] `.github/workflows/release.yml` chưa chạy lần
   nào.
 - [ ] Code mẫu trong `docs/GUIDE.md` chưa được biên dịch thử.
 - [ ] `koko-idl` và `koko-webv2` chưa có file LICENSE (hỏi chủ repo).

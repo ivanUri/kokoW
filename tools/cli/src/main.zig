@@ -64,8 +64,10 @@ const cli_version = "0.1.0-dev";
 const zig_version = "0.17.1";
 /// First release that runs the TypeScript generators without a flag.
 const node_minimum = "22.18.0";
-const pinned_framework = "https://github.com/ivanUri/kokoW#cf1ae164fce152bd7038170cfc5c67bdb8d70802";
-const pinned_framework_hash = "kokow-0.1.0-dev-nE0ulsUwJQCbi6Se2Fydc0SB13S3hJK_tMvP5GOBUEMJ";
+/// New projects take whatever this repository holds when they are created. The
+/// compiler revision stays in the templates: later ones generate UTF-16 strings
+/// that the HTTP mapping does not accept yet.
+const framework_url = "git+https://github.com/ivanUri/kokoW";
 
 pub fn main(init: std.process.Init) !void {
     run(init) catch |err| {
@@ -90,6 +92,7 @@ fn explain(err: anyerror) ?[]const u8 {
         error.ChildProcessFailed => "the command above failed.",
         error.NotAProject => "no build.zig and build.zig.zon here. Run this inside a project, or create one with: kokow new <name>",
         error.ZigUnavailable => "cannot run zig. Install Zig " ++ zig_version ++ " and put it on PATH.",
+        error.FetchFailed => "could not download the dependencies, so no project was created. Check the network and git access to github.com.",
         error.NodeUnavailable => "cannot run node. Install Node.js " ++ node_minimum ++ " or newer and put it on PATH.",
         else => null,
     };
@@ -216,6 +219,15 @@ fn newProject(io: std.Io, allocator: std.mem.Allocator, args: []const []const u8
     };
     if (cwd.access(io, name, .{})) |_| return error.ProjectAlreadyExists else |_| {}
     try cwd.createDirPath(io, name);
+    // This command created the directory, so a failure can remove it again.
+    errdefer cwd.deleteTree(io, name) catch {};
+
+    // Only a local checkout is written here; `zig fetch` adds the others.
+    const local_dependency = if (normalized_framework_path) |path|
+        try std.fmt.allocPrint(allocator, ".kokow = .{{ .path = \"{s}\" }}, ", .{path})
+    else
+        try allocator.dupe(u8, "");
+    defer allocator.free(local_dependency);
 
     for (templates) |template| {
         const output_path = try std.fs.path.join(allocator, &.{ name, template.path });
@@ -223,22 +235,22 @@ fn newProject(io: std.Io, allocator: std.mem.Allocator, args: []const []const u8
         if (std.fs.path.dirname(output_path)) |parent| try cwd.createDirPath(io, parent);
         const file = try cwd.createFile(io, output_path, .{ .exclusive = true });
         defer file.close(io);
-        var dependency: []const u8 = undefined;
-        var owned_dependency: ?[]u8 = null;
-        defer if (owned_dependency) |value| allocator.free(value);
-        if (framework_path) |path| {
-            _ = path;
-            owned_dependency = try std.fmt.allocPrint(allocator, ".path = \"{s}\"", .{normalized_framework_path.?});
-            dependency = owned_dependency.?;
-        } else {
-            dependency = try std.fmt.allocPrint(allocator, ".url = \"git+{s}\", .hash = \"{s}\"", .{ pinned_framework, pinned_framework_hash });
-            owned_dependency = @constCast(dependency);
-        }
-        const dependency_contents = try std.mem.replaceOwned(u8, allocator, template.contents, "__KOKOW_DEPENDENCY__", dependency);
+        const dependency_contents = try std.mem.replaceOwned(u8, allocator, template.contents, "// __KOKOW_DEPENDENCY__", local_dependency);
         defer allocator.free(dependency_contents);
         try file.writeStreamingAll(io, dependency_contents);
     }
+    if (framework_path == null) try fetchLatest(io, name, "kokow", framework_url);
     std.debug.print("Created {s} ({s} template).\n\n  cd {s}\n  zig build run\n\nOpen http://127.0.0.1:8080/health. Run zig build test to verify.\n", .{ name, template_name, name });
+}
+
+/// Records the newest revision and its hash in the project's build.zig.zon.
+fn fetchLatest(io: std.Io, project: []const u8, comptime name: []const u8, url: []const u8) !void {
+    var child = std.process.spawn(io, .{
+        .argv = &.{ "zig", "fetch", "--save=" ++ name, url },
+        .cwd = .{ .path = project },
+    }) catch return error.ZigUnavailable;
+    const term = try child.wait(io);
+    if (term != .exited or term.exited != 0) return error.FetchFailed;
 }
 
 fn localDependencyPath(io: std.Io, allocator: std.mem.Allocator, project_name: []const u8, framework_path: []const u8) ![]u8 {
@@ -505,7 +517,7 @@ fn runChild(io: std.Io, argv: []const []const u8) !void {
 }
 
 test "user mistakes are explained and defects keep their trace" {
-    for ([_]anyerror{ error.InvalidProjectName, error.UnknownTemplate, error.ProjectAlreadyExists, error.CrossVolumeFrameworkPath, error.FrameworkPathNotFound, error.InvalidGeneratorName, error.GeneratedFileAlreadyExists, error.NotAProject, error.ZigUnavailable, error.NodeUnavailable }) |err| {
+    for ([_]anyerror{ error.InvalidProjectName, error.UnknownTemplate, error.ProjectAlreadyExists, error.CrossVolumeFrameworkPath, error.FrameworkPathNotFound, error.InvalidGeneratorName, error.GeneratedFileAlreadyExists, error.NotAProject, error.ZigUnavailable, error.NodeUnavailable, error.FetchFailed }) |err| {
         try std.testing.expect(explain(err).?.len != 0);
     }
     try std.testing.expectEqual(@as(?[]const u8, null), explain(error.OutOfMemory));

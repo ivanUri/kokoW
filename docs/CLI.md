@@ -21,9 +21,11 @@ kokow generate [zig build options]
 ```
 
 `new` refuses an existing destination and embeds versioned project templates.
-The default dependency is the pinned KokoW repository revision. Pass
-`--framework-path PATH` to develop against a local checkout. Both modes resolve
-the generators through Zig's dependency path and pin the host Koko-IDL compiler.
+By default it fetches the latest KokoW revision and records the
+commit and hash in the project's `build.zig.zon`, so the project keeps building
+the same way until you fetch again. This needs network access. Pass
+`--framework-path PATH` to develop against a local checkout. The Koko-IDL
+compiler revision is fixed by the template.
 Each starter separates process startup, application composition, local config,
 route handlers and tests. API and fullstack compile and test an IDL-backed
 health route; minimal uses a handwritten route. Node.js 22.18 or newer is used for code

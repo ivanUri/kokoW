@@ -19,6 +19,8 @@ here under **Changed**.
   (ADR-0065).
 - Up to 128 connections are served at once, separately from the 4 handler
   slots (ADR-0066).
+- `kokow new` fetches the latest framework instead of a fixed revision
+  (ADR-0069).
 - CLI mistakes print an explanation instead of an error trace.
 - Errors returned by handlers are logged.
 - `kokow doctor` also checks tool versions and the default port.

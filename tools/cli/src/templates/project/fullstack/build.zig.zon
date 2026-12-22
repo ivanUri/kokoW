@@ -1,4 +1,14 @@
-.{ .name = .fullstack, .version = "0.1.0", .fingerprint = 0x996a16b36f708192, .minimum_zig_version = "0.17.1", .dependencies = .{ .kokow = .{__KOKOW_DEPENDENCY__}, .koko_idl = .{
-    .url = "git+https://github.com/ivanUri/koko-idl#1a238faf5827dce34d6dbd7dffa839b1c3ff459f",
-    .hash = "koko_idl-0.1.0-En5AspfYGACxE2STKC5ipd7KqubUTjt_e2nJVpsLFV4o",
-} }, .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated", "frontend" } }
+.{
+    .name = .fullstack,
+    .version = "0.1.0",
+    .fingerprint = 0x996a16b36f708192,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        // __KOKOW_DEPENDENCY__
+        .koko_idl = .{
+            .url = "git+https://github.com/ivanUri/koko-idl#1a238faf5827dce34d6dbd7dffa839b1c3ff459f",
+            .hash = "koko_idl-0.1.0-En5AspfYGACxE2STKC5ipd7KqubUTjt_e2nJVpsLFV4o",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src", "contracts", "generated", "frontend" },
+}

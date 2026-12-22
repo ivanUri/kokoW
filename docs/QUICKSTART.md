@@ -55,8 +55,10 @@ watcher, put the CLI's bin directory on PATH and run `kokow dev`.
 - **fullstack:** IDL-backed API and a TypeScript SDK example; not a bundled UI.
 
 Replace `kokow new my-app` with `kokow new my-app --template api` or
-`--template fullstack` to choose a different template. The CLI uses an
-immutable framework revision by default. Use `--framework-path ./kokoW`
+`--template fullstack` to choose a different template. The CLI fetches the
+latest framework by default and records that revision in `build.zig.zon`. To
+update a project later, run `zig fetch --save=kokow
+git+https://github.com/ivanUri/kokoW` inside it. Use `--framework-path ./kokoW`
 (from the parent directory) to develop against your checkout.
 
 ```text
