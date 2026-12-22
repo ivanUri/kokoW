@@ -92,7 +92,7 @@ owns the destination stream.
 | `services` | typed registry and service lifecycle contracts | global mutable application state |
 | `contract` | Koko IDL adapter boundary, versioned HTTP mapping, field validation and generated contract consumption | a duplicate IDL compiler or HTTP server |
 | `security` | security policy interfaces and enforcement adapters | mandatory provider dependencies in core |
-| `web` | web-facing adapters and rendering integration points | transport internals |
+| `web` | web-facing adapters, compile-time HTML rendering, HTML-context validation and rendering integration points | transport internals |
 | `observability` | logging/metrics/tracing interfaces and optional sinks | request ownership or business decisions |
 | `integrations` | optional external-system adapters | dependencies required by core |
 | `testing` | deterministic fixtures, test doubles and harness contracts | production runtime state |
@@ -154,6 +154,9 @@ Each subsystem documents the owner of allocations, borrowed views and handles
 at its public boundary. Constructors must clean partial state on error.
 Runtime accepts ownership of listener/connection resources only at the dispatch
 boundary; handlers receive scoped borrows. HTTP parsers own bounded buffers;
+`Response.deinit` releases a rejected or otherwise abandoned `BodyStream`,
+while serialization owns the transferred stream through HEAD and writer-failure
+paths;
 routers own immutable route tables after freeze; service registries are typed
 and non-owning unless their contract explicitly says otherwise. Shutdown must
 close or join resources in reverse dependency order and must be safe to retry.

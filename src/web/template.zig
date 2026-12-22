@@ -25,7 +25,10 @@ pub const SafeUrl = struct {
 
     pub fn init(bytes: []const u8) !SafeUrl {
         if (bytes.len == 0 or bytes.len > 2048) return error.InvalidUrl;
-        if (std.mem.indexOfAny(u8, bytes, "\r\n\t \"'<>") != null) return error.InvalidUrl;
+        for (bytes) |character| {
+            if (character < 0x20 or character == 0x7f or
+                std.mem.indexOfScalar(u8, "\"'<>\\`", character) != null) return error.InvalidUrl;
+        }
         if (std.mem.startsWith(u8, bytes, "/") or std.mem.startsWith(u8, bytes, "#")) return .{ .bytes = bytes };
         const scheme_end = std.mem.indexOfScalar(u8, bytes, ':') orelse return error.InvalidUrl;
         if (scheme_end == 0) return error.InvalidUrl;
@@ -37,12 +40,29 @@ pub const SafeUrl = struct {
             !std.ascii.eqlIgnoreCase(bytes[0..scheme_end], "https")) return error.InvalidUrl;
         return .{ .bytes = bytes };
     }
+
+    pub fn initComptime(comptime bytes: []const u8) SafeUrl {
+        return init(bytes) catch @compileError("invalid compile-time SafeUrl");
+    }
 };
 
 const OpKind = enum { text, escaped, raw, if_start, else_marker, end_if, for_start, end_for };
-const WriteFn = *const fn (*std.Io.Writer, *const anyopaque) anyerror!void;
-const TruthFn = *const fn (*const anyopaque) bool;
-const EachFn = *const fn (*std.Io.Writer, *const anyopaque, []const Op, usize, usize) anyerror!void;
+
+const Scope = struct { data: *const anyopaque };
+
+const RenderContext = struct {
+    scopes: [64]Scope = undefined,
+    len: usize = 0,
+
+    fn value(self: *const RenderContext, depth: usize) *const anyopaque {
+        if (depth >= self.len) unreachable;
+        return self.scopes[depth].data;
+    }
+};
+
+const WriteFn = *const fn (*std.Io.Writer, *const RenderContext) anyerror!void;
+const TruthFn = *const fn (*const RenderContext) bool;
+const EachFn = *const fn (*std.Io.Writer, *RenderContext, []const Op, usize, usize) anyerror!void;
 
 const Op = struct {
     kind: OpKind,
@@ -60,15 +80,49 @@ fn Program(comptime max_ops: usize) type {
     };
 }
 
-const Binding = struct { name: []const u8, T: type };
+const Binding = struct { name: []const u8, T: type, depth: usize };
 const Frame = struct { kind: enum { if_block, for_block }, index: usize, else_index: ?usize = null };
 
-fn trimExpression(raw: []const u8) []const u8 {
-    const pipe = std.mem.indexOfScalar(u8, raw, '|') orelse raw.len;
-    return std.mem.trim(u8, raw[0..pipe], " \t\r\n");
+fn compileErrorAt(comptime source: []const u8, comptime position: usize, comptime message: []const u8) noreturn {
+    var line: usize = 1;
+    var column: usize = 1;
+    for (source[0..@min(position, source.len)]) |character| {
+        if (character == '\n') {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+    }
+    @compileError(std.fmt.comptimePrint("template line {d}, column {d}: {s}", .{ line, column, message }));
 }
 
-fn stripVariable(comptime bindings: []const Binding, expression: []const u8) struct { T: type, path: []const u8 } {
+fn isIdentifierCharacter(character: u8) bool {
+    return std.ascii.isAlphanumeric(character) or character == '_' or character == '-';
+}
+
+fn parseExpression(comptime source: []const u8, comptime position: usize, raw: []const u8) []const u8 {
+    if (std.mem.indexOfScalar(u8, raw, '|')) |pipe| {
+        compileErrorAt(source, position + pipe, "template filters are not supported");
+    }
+    const expression = std.mem.trim(u8, raw, " \t\r\n");
+    if (expression.len == 0) compileErrorAt(source, position, "empty template expression");
+    const path = if (expression[0] == '.') expression[1..] else expression;
+    if (path.len == 0) compileErrorAt(source, position, "template expression has no field");
+    var segment_start: usize = 0;
+    for (path, 0..) |character, index| {
+        if (character == '.') {
+            if (index == segment_start) compileErrorAt(source, position + index, "empty field in template path");
+            segment_start = index + 1;
+        } else if (!isIdentifierCharacter(character)) {
+            compileErrorAt(source, position + index, "invalid character in template field path");
+        }
+    }
+    if (segment_start == path.len) compileErrorAt(source, position + path.len - 1, "template path ends with a dot");
+    return path;
+}
+
+fn stripVariable(comptime bindings: []const Binding, expression: []const u8) struct { T: type, path: []const u8, depth: usize } {
     const expr = if (expression.len != 0 and expression[0] == '.') expression[1..] else expression;
     const dot = std.mem.indexOfScalar(u8, expr, '.') orelse expr.len;
     const first = expr[0..dot];
@@ -76,10 +130,10 @@ fn stripVariable(comptime bindings: []const Binding, expression: []const u8) str
     while (i != 0) {
         i -= 1;
         if (first.len != 0 and std.mem.eql(u8, first, bindings[i].name)) {
-            return .{ .T = bindings[i].T, .path = if (dot == expr.len) "" else expr[dot + 1 ..] };
+            return .{ .T = bindings[i].T, .path = if (dot == expr.len) "" else expr[dot + 1 ..], .depth = bindings[i].depth };
         }
     }
-    return .{ .T = bindings[bindings.len - 1].T, .path = expr };
+    return .{ .T = bindings[bindings.len - 1].T, .path = expr, .depth = bindings[bindings.len - 1].depth };
 }
 
 fn optionalChild(comptime T: type) type {
@@ -89,15 +143,15 @@ fn optionalChild(comptime T: type) type {
     };
 }
 
-fn resolveType(comptime T: type, comptime path: []const u8) type {
+fn resolveType(comptime T: type, comptime path: []const u8, comptime source: []const u8, comptime position: usize) type {
     if (path.len == 0) return T;
     const base = optionalChild(T);
-    if (@typeInfo(base) != .@"struct") @compileError("template path traverses a non-struct value");
+    if (@typeInfo(base) != .@"struct") compileErrorAt(source, position, "template path traverses a non-struct value");
     const dot = comptime (std.mem.indexOfScalar(u8, path, '.') orelse path.len);
     const field = comptime path[0..dot];
-    if (field.len == 0 or !@hasField(base, field)) @compileError("template field does not exist");
+    if (field.len == 0 or !@hasField(base, field)) compileErrorAt(source, position, "template field does not exist");
     const next = @TypeOf(@field(@as(base, undefined), field));
-    return resolveType(next, if (dot == path.len) "" else path[dot + 1 ..]);
+    return resolveType(next, if (dot == path.len) "" else path[dot + 1 ..], source, position);
 }
 
 fn isByteString(comptime T: type) bool {
@@ -113,10 +167,10 @@ fn isSafeUrl(comptime T: type) bool {
     return optionalChild(T) == SafeUrl;
 }
 
-fn checkRenderable(comptime T: type, comptime raw: bool) void {
+fn checkRenderable(comptime T: type, comptime raw: bool, comptime source: []const u8, comptime position: usize) void {
     const base = optionalChild(T);
     if (raw) {
-        if (base != TrustedHtml) @compileError("raw HTML interpolation requires web.template.TrustedHtml");
+        if (base != TrustedHtml) compileErrorAt(source, position, "raw HTML interpolation requires web.template.TrustedHtml");
         return;
     }
     if (isByteString(T) or base == SafeUrl or base == TrustedHtml) return;
@@ -124,7 +178,7 @@ fn checkRenderable(comptime T: type, comptime raw: bool) void {
         .bool, .int, .float, .@"enum" => {
             return;
         },
-        else => @compileError("template interpolation has an unsupported type"),
+        else => compileErrorAt(source, position, "template interpolation has an unsupported type"),
     }
 }
 
@@ -205,21 +259,21 @@ fn truthPath(value: anytype, comptime path: []const u8) bool {
     return truthPath(@field(value, field), if (dot == path.len) "" else path[dot + 1 ..]);
 }
 
-fn eachPath(writer: *std.Io.Writer, value: anytype, comptime path: []const u8, ops: []const Op, start: usize, end: usize) anyerror!void {
+fn eachPath(writer: *std.Io.Writer, context: *RenderContext, value: anytype, comptime path: []const u8, ops: []const Op, start: usize, end: usize, comptime child_depth: usize) anyerror!void {
     if (path.len != 0) {
         const T = @TypeOf(value);
         switch (@typeInfo(T)) {
-            .optional => if (value) |inner| return eachPath(writer, inner, path, ops, start, end) else return,
+            .optional => if (value) |inner| return eachPath(writer, context, inner, path, ops, start, end, child_depth) else return,
             else => {},
         }
         const base = optionalChild(T);
         const dot = comptime (std.mem.indexOfScalar(u8, path, '.') orelse path.len);
         const field = comptime path[0..dot];
         if (!@hasField(base, field)) @compileError("template field does not exist");
-        return eachPath(writer, @field(value, field), if (dot == path.len) "" else path[dot + 1 ..], ops, start, end);
+        return eachPath(writer, context, @field(value, field), if (dot == path.len) "" else path[dot + 1 ..], ops, start, end, child_depth);
     }
     switch (@typeInfo(@TypeOf(value))) {
-        .optional => if (value) |inner| return eachPath(writer, inner, "", ops, start, end) else return,
+        .optional => if (value) |inner| return eachPath(writer, context, inner, "", ops, start, end, child_depth) else return,
         else => {},
     }
     const base = optionalChild(@TypeOf(value));
@@ -228,103 +282,294 @@ fn eachPath(writer: *std.Io.Writer, value: anytype, comptime path: []const u8, o
         .pointer => {},
         else => @compileError("for requires an array or slice"),
     }
+    const previous_len = context.len;
+    defer context.len = previous_len;
+    if (child_depth >= context.scopes.len) return error.TemplateScopeOverflow;
     for (value) |item| {
         const copy = item;
-        try renderProgram(writer, @ptrCast(&copy), ops, start, end);
+        context.scopes[child_depth] = .{ .data = @ptrCast(&copy) };
+        context.len = child_depth + 1;
+        try renderProgram(writer, context, ops, start, end);
     }
 }
 
-fn makeWriteFn(comptime T: type, comptime path: []const u8, comptime raw: bool) WriteFn {
-    const resolved = resolveType(T, path);
-    checkRenderable(resolved, raw);
+fn makeWriteFn(comptime T: type, comptime path: []const u8, comptime depth: usize, comptime raw: bool, comptime source: []const u8, comptime position: usize) WriteFn {
+    const resolved = resolveType(T, path, source, position);
+    checkRenderable(resolved, raw, source, position);
     const S = struct {
-        fn write(writer: *std.Io.Writer, data: *const anyopaque) anyerror!void {
-            const value: *const T = @ptrCast(@alignCast(data));
+        fn write(writer: *std.Io.Writer, context: *const RenderContext) anyerror!void {
+            const value: *const T = @ptrCast(@alignCast(context.value(depth)));
             try writePath(writer, value.*, path, raw);
         }
     };
     return S.write;
 }
 
-fn makeTruthFn(comptime T: type, comptime path: []const u8) TruthFn {
-    const resolved = resolveType(T, path);
+fn makeTruthFn(comptime T: type, comptime path: []const u8, comptime depth: usize, comptime source: []const u8, comptime position: usize) TruthFn {
+    const resolved = resolveType(T, path, source, position);
     const base = optionalChild(resolved);
-    if (base != bool and @typeInfo(resolved) != .optional) @compileError("if requires a bool or optional value");
+    if (base != bool and @typeInfo(resolved) != .optional) compileErrorAt(source, position, "if requires a bool or optional value");
     const S = struct {
-        fn truth(data: *const anyopaque) bool {
-            const value: *const T = @ptrCast(@alignCast(data));
+        fn truth(context: *const RenderContext) bool {
+            const value: *const T = @ptrCast(@alignCast(context.value(depth)));
             return truthPath(value.*, path);
         }
     };
     return S.truth;
 }
 
-fn makeEachFn(comptime T: type, comptime path: []const u8) EachFn {
-    const resolved = resolveType(T, path);
+fn makeEachFn(comptime T: type, comptime path: []const u8, comptime depth: usize, comptime child_depth: usize, comptime source: []const u8, comptime position: usize) EachFn {
+    const resolved = resolveType(T, path, source, position);
     const base = optionalChild(resolved);
     switch (@typeInfo(base)) {
         .array => {},
         .pointer => {},
-        else => @compileError("for requires an array or slice"),
+        else => compileErrorAt(source, position, "for requires an array or slice"),
     }
     const S = struct {
-        fn each(writer: *std.Io.Writer, data: *const anyopaque, ops: []const Op, start: usize, end: usize) anyerror!void {
-            const value: *const T = @ptrCast(@alignCast(data));
-            try eachPath(writer, value.*, path, ops, start, end);
+        fn each(writer: *std.Io.Writer, context: *RenderContext, ops: []const Op, start: usize, end: usize) anyerror!void {
+            const value: *const T = @ptrCast(@alignCast(context.value(depth)));
+            try eachPath(writer, context, value.*, path, ops, start, end, child_depth);
         }
     };
     return S.each;
 }
 
 fn findFrom(source: []const u8, start: usize, needle: []const u8) ?usize {
-    if (start >= source.len) return null;
-    const found = std.mem.indexOf(u8, source[start..], needle) orelse return null;
-    return start + found;
-}
-
-fn lastIndex(source: []const u8, needle: []const u8) ?usize {
-    if (source.len < needle.len) return null;
-    var i = source.len - needle.len;
-    while (true) : (i -= 1) {
-        if (std.mem.eql(u8, source[i .. i + needle.len], needle)) return i;
-        if (i == 0) break;
+    if (needle.len == 0 or start > source.len or needle.len > source.len - start) return null;
+    var index = start;
+    while (index <= source.len - needle.len) : (index += 1) {
+        if (std.mem.eql(u8, source[index .. index + needle.len], needle)) return index;
     }
     return null;
 }
 
-fn inUnsafeContext(source: []const u8, position: usize) bool {
-    const before = source[0..position];
-    const open_script = lastIndex(before, "<script") orelse 0;
-    const close_script = lastIndex(before, "</script>") orelse 0;
-    const open_style = lastIndex(before, "<style") orelse 0;
-    const close_style = lastIndex(before, "</style>") orelse 0;
-    return open_script > close_script or open_style > close_style;
-}
+const HtmlInterpolationContext = enum { text, quoted_attribute, url_attribute, unquoted_attribute, tag_name, attribute_name, dangerous };
+const HtmlScanState = enum { text, tag_start, tag_name, before_attribute, attribute_name, after_attribute_name, before_value, quoted_value, unquoted_value, comment, raw_script, raw_style };
 
-fn inUrlAttribute(source: []const u8, position: usize) bool {
-    const tag = lastIndex(source[0..position], "<") orelse return false;
-    if (lastIndex(source[0..position], ">")) |close| if (close > tag) return false;
-    const fragment = source[tag..position];
-    for ([_][]const u8{ "href=\"", "src=\"", "action=\"" }) |attribute| {
-        const start = lastIndex(fragment, attribute) orelse continue;
-        const after = fragment[start + attribute.len ..];
-        if (std.mem.indexOfScalar(u8, after, '"') == null) return true;
+const HtmlScanner = struct {
+    state: HtmlScanState = .text,
+    closing_tag: bool = false,
+    quote: u8 = 0,
+    tag_name: [32]u8 = undefined,
+    tag_len: usize = 0,
+    attribute_name: [64]u8 = undefined,
+    attribute_len: usize = 0,
+    attribute_url: bool = false,
+    attribute_dangerous: bool = false,
+    attribute_has_static: bool = false,
+    attribute_has_dynamic: bool = false,
+    comment_dash_count: usize = 0,
+    raw_close_stage: usize = 0,
+    raw_close_name: []const u8 = "",
+
+    fn context(self: *const HtmlScanner) HtmlInterpolationContext {
+        return switch (self.state) {
+            .text => .text,
+            .quoted_value => if (self.attribute_dangerous) .dangerous else if (self.attribute_url) .url_attribute else .quoted_attribute,
+            .unquoted_value => .unquoted_attribute,
+            .tag_start, .tag_name => .tag_name,
+            .before_attribute, .attribute_name, .after_attribute_name, .before_value => if (self.attribute_dangerous) .dangerous else .attribute_name,
+            .comment, .raw_script, .raw_style => .dangerous,
+        };
     }
-    return false;
-}
 
-fn compileProgram(comptime source: []const u8, comptime Model: type) Program(source.len + 1) {
+    fn appendTag(self: *HtmlScanner, character: u8) void {
+        if (self.tag_len < self.tag_name.len) {
+            self.tag_name[self.tag_len] = std.ascii.toLower(character);
+            self.tag_len += 1;
+        }
+    }
+
+    fn appendAttribute(self: *HtmlScanner, character: u8) void {
+        if (self.attribute_len < self.attribute_name.len) {
+            self.attribute_name[self.attribute_len] = std.ascii.toLower(character);
+            self.attribute_len += 1;
+        }
+    }
+
+    fn attributeIs(self: *const HtmlScanner, name: []const u8) bool {
+        return std.mem.eql(u8, self.attribute_name[0..self.attribute_len], name);
+    }
+
+    fn finishAttributeName(self: *HtmlScanner) void {
+        self.attribute_url = self.attributeIs("href") or self.attributeIs("src") or
+            self.attributeIs("action") or self.attributeIs("formaction") or
+            self.attributeIs("cite") or self.attributeIs("poster") or
+            self.attributeIs("xlink:href");
+        self.attribute_dangerous = self.attributeIs("style") or self.attributeIs("srcdoc") or
+            (self.attribute_len >= 2 and std.mem.eql(u8, self.attribute_name[0..2], "on"));
+        self.attribute_has_static = false;
+        self.attribute_has_dynamic = false;
+    }
+
+    fn finishTag(self: *HtmlScanner) void {
+        const is_script = std.mem.eql(u8, self.tag_name[0..self.tag_len], "script");
+        const is_style = std.mem.eql(u8, self.tag_name[0..self.tag_len], "style");
+        if (self.closing_tag and (is_script or is_style)) {
+            self.state = .text;
+        } else if (!self.closing_tag and is_script) {
+            self.state = .raw_script;
+            self.raw_close_name = "script";
+        } else if (!self.closing_tag and is_style) {
+            self.state = .raw_style;
+            self.raw_close_name = "style";
+        } else {
+            self.state = .text;
+        }
+        self.closing_tag = false;
+        self.tag_len = 0;
+        self.attribute_len = 0;
+        self.attribute_url = false;
+        self.attribute_dangerous = false;
+        self.attribute_has_static = false;
+        self.attribute_has_dynamic = false;
+    }
+
+    fn feedRaw(self: *HtmlScanner, character: u8) void {
+        if (self.raw_close_stage == 0) {
+            if (character == '<') self.raw_close_stage = 1;
+            return;
+        }
+        if (self.raw_close_stage == 1) {
+            if (character == '/') self.raw_close_stage = 2 else self.raw_close_stage = if (character == '<') 1 else 0;
+            return;
+        }
+        if (self.raw_close_stage == self.raw_close_name.len + 2) {
+            if (character == '>') {
+                self.state = .text;
+                self.raw_close_stage = 0;
+            } else if (character == '<') {
+                self.raw_close_stage = 1;
+            } else {
+                self.raw_close_stage = 0;
+            }
+            return;
+        }
+        const index = self.raw_close_stage - 2;
+        if (index < self.raw_close_name.len and std.ascii.toLower(character) == self.raw_close_name[index]) {
+            self.raw_close_stage += 1;
+        } else if (character == '<') {
+            self.raw_close_stage = 1;
+        } else {
+            self.raw_close_stage = 0;
+        }
+    }
+
+    fn feed(comptime self: *HtmlScanner, comptime source: []const u8, comptime bytes: []const u8, comptime offset: usize) void {
+        for (bytes, 0..) |character, index| {
+            const position = offset + index;
+            switch (self.state) {
+                .raw_script, .raw_style => self.feedRaw(character),
+                .text => {
+                    if (character == '<') self.state = .tag_start;
+                },
+                .tag_start => switch (character) {
+                    '/' => {
+                        self.closing_tag = true;
+                        self.state = .tag_name;
+                    },
+                    '!' => self.state = .comment,
+                    else => {
+                        self.appendTag(character);
+                        self.state = .tag_name;
+                    },
+                },
+                .tag_name => {
+                    if (std.ascii.isWhitespace(character)) self.state = .before_attribute else if (character == '>') self.finishTag() else self.appendTag(character);
+                },
+                .before_attribute => {
+                    if (character == '>') self.finishTag() else if (!std.ascii.isWhitespace(character) and character != '/') {
+                        self.attribute_len = 0;
+                        self.appendAttribute(character);
+                        self.state = .attribute_name;
+                    }
+                },
+                .attribute_name => if (character == '=') {
+                    self.finishAttributeName();
+                    self.state = .before_value;
+                } else if (std.ascii.isWhitespace(character)) {
+                    self.finishAttributeName();
+                    self.state = .after_attribute_name;
+                } else if (character == '>') {
+                    self.finishAttributeName();
+                    self.finishTag();
+                } else {
+                    self.appendAttribute(character);
+                },
+                .after_attribute_name => {
+                    if (character == '=') self.state = .before_value else if (character == '>') self.finishTag() else if (!std.ascii.isWhitespace(character)) {
+                        self.attribute_len = 0;
+                        self.appendAttribute(character);
+                        self.state = .attribute_name;
+                    }
+                },
+                .before_value => if (std.ascii.isWhitespace(character)) {} else if (character == '"' or character == '\'') {
+                    self.quote = character;
+                    self.state = .quoted_value;
+                } else if (character == '>') {
+                    self.finishTag();
+                } else {
+                    self.state = .unquoted_value;
+                    self.attribute_has_static = true;
+                },
+                .quoted_value => if (character == self.quote) {
+                    self.state = .before_attribute;
+                    self.attribute_has_dynamic = false;
+                    self.attribute_has_static = false;
+                } else {
+                    if (self.attribute_url and self.attribute_has_dynamic) compileErrorAt(source, position, "SafeUrl must occupy the complete URL attribute value");
+                    self.attribute_has_static = true;
+                },
+                .unquoted_value => if (std.ascii.isWhitespace(character)) {
+                    self.state = .before_attribute;
+                    self.attribute_has_dynamic = false;
+                    self.attribute_has_static = false;
+                } else if (character == '>') {
+                    self.finishTag();
+                } else {
+                    if (self.attribute_url and self.attribute_has_dynamic) compileErrorAt(source, position, "SafeUrl must occupy the complete URL attribute value");
+                    self.attribute_has_static = true;
+                },
+                .comment => {
+                    if (character == '-') self.comment_dash_count += 1 else if (character == '>' and self.comment_dash_count >= 2) {
+                        self.state = .text;
+                        self.comment_dash_count = 0;
+                    } else self.comment_dash_count = 0;
+                },
+            }
+        }
+    }
+
+    fn noteInterpolation(comptime self: *HtmlScanner, comptime source: []const u8, comptime position: usize, comptime raw: bool) void {
+        switch (self.context()) {
+            .text => {},
+            .quoted_attribute, .url_attribute => {
+                if (raw) compileErrorAt(source, position, "raw HTML interpolation is only allowed in text context");
+                if (self.attribute_url) {
+                    if (self.attribute_has_static or self.attribute_has_dynamic) compileErrorAt(source, position, "SafeUrl must occupy the complete URL attribute value");
+                    self.attribute_has_dynamic = true;
+                }
+            },
+            .unquoted_attribute, .tag_name, .attribute_name, .dangerous => compileErrorAt(source, position, "interpolation is forbidden in this HTML context"),
+        }
+    }
+};
+
+fn compileProgram(comptime source: []const u8, comptime Model: type) Program(source.len / 2 + 8) {
     @setEvalBranchQuota(5_000_000);
-    var result: Program(source.len + 1) = .{};
+    var result: Program(source.len / 2 + 8) = .{};
     var bindings: [64]Binding = undefined;
-    bindings[0] = .{ .name = "", .T = Model };
+    bindings[0] = .{ .name = "", .T = Model, .depth = 0 };
     var binding_len: usize = 1;
     var frames: [64]Frame = undefined;
     var frame_len: usize = 0;
     var cursor: usize = 0;
+    var scanned_to: usize = 0;
+    var scanner = HtmlScanner{};
 
     const add = struct {
-        fn op(program: *Program(source.len + 1), value: Op) usize {
+        fn op(program: *Program(source.len / 2 + 8), value: Op) usize {
             if (program.len >= program.ops.len) @compileError("template operation limit exceeded");
             const index = program.len;
             program.ops[index] = value;
@@ -338,27 +583,34 @@ fn compileProgram(comptime source: []const u8, comptime Model: type) Program(sou
         const interpolation = findFrom(source, cursor, "{{");
         const next: ?usize = if (directive == null) interpolation else if (interpolation == null) directive else @min(directive.?, interpolation.?);
         const tag_start = next orelse {
-            _ = add(&result, .{ .kind = .text, .text = source[cursor..] });
+            if (cursor < source.len) {
+                scanner.feed(source, source[cursor..], cursor);
+                _ = add(&result, .{ .kind = .text, .text = source[cursor..] });
+            }
             cursor = source.len;
             break;
         };
-        if (tag_start > cursor) _ = add(&result, .{ .kind = .text, .text = source[cursor..tag_start] });
+        if (tag_start > cursor) {
+            scanner.feed(source, source[cursor..tag_start], cursor);
+            _ = add(&result, .{ .kind = .text, .text = source[cursor..tag_start] });
+        }
         if (directive != null and directive.? == tag_start) {
-            const end = findFrom(source, tag_start + 2, "%}") orelse @compileError("unclosed template directive");
+            const end = findFrom(source, tag_start + 2, "%}") orelse compileErrorAt(source, tag_start, "unclosed template directive");
             const command = std.mem.trim(u8, source[tag_start + 2 .. end], " \t\r\n");
             if (std.mem.startsWith(u8, command, "if ")) {
-                const expression = std.mem.trim(u8, command[3..], " \t");
+                const expression = parseExpression(source, tag_start + 2 + 3, command[3..]);
                 const binding = stripVariable(bindings[0..binding_len], expression);
-                const index = add(&result, .{ .kind = .if_start, .truth = makeTruthFn(binding.T, binding.path) });
+                if (frame_len >= frames.len) compileErrorAt(source, tag_start, "template block nesting limit exceeded");
+                const index = add(&result, .{ .kind = .if_start, .truth = makeTruthFn(binding.T, binding.path, binding.depth, source, tag_start) });
                 frames[frame_len] = .{ .kind = .if_block, .index = index };
                 frame_len += 1;
             } else if (std.mem.eql(u8, command, "else")) {
-                if (frame_len == 0 or frames[frame_len - 1].kind != .if_block) @compileError("else without matching if");
+                if (frame_len == 0 or frames[frame_len - 1].kind != .if_block) compileErrorAt(source, tag_start, "else without matching if");
                 const marker = add(&result, .{ .kind = .else_marker });
-                if (frames[frame_len - 1].else_index != null) @compileError("multiple else branches are not supported");
+                if (frames[frame_len - 1].else_index != null) compileErrorAt(source, tag_start, "multiple else branches are not supported");
                 frames[frame_len - 1].else_index = marker;
             } else if (std.mem.eql(u8, command, "endif")) {
-                if (frame_len == 0 or frames[frame_len - 1].kind != .if_block) @compileError("endif without matching if");
+                if (frame_len == 0 or frames[frame_len - 1].kind != .if_block) compileErrorAt(source, tag_start, "endif without matching if");
                 const frame = frames[frame_len - 1];
                 frame_len -= 1;
                 const end_index = add(&result, .{ .kind = .end_if });
@@ -366,64 +618,77 @@ fn compileProgram(comptime source: []const u8, comptime Model: type) Program(sou
                 if (frame.else_index) |marker| result.ops[marker].jump = end_index + 1;
             } else if (std.mem.startsWith(u8, command, "for ")) {
                 const rest = std.mem.trim(u8, command[4..], " \t");
-                const in_pos = std.mem.indexOf(u8, rest, " in ") orelse @compileError("for syntax is for item in items");
+                const in_pos = std.mem.indexOf(u8, rest, " in ") orelse compileErrorAt(source, tag_start, "for syntax is for item in items");
                 const name = std.mem.trim(u8, rest[0..in_pos], " \t");
-                if (name.len == 0 or std.mem.indexOfAny(u8, name, " .") != null) @compileError("invalid template loop variable");
-                const expression = std.mem.trim(u8, rest[in_pos + 4 ..], " \t");
+                if (name.len == 0) compileErrorAt(source, tag_start, "invalid template loop variable");
+                for (name, 0..) |character, index| {
+                    if (!(std.ascii.isAlphanumeric(character) or character == '_') or (index == 0 and std.ascii.isDigit(character))) {
+                        compileErrorAt(source, tag_start + 4 + index, "invalid template loop variable");
+                    }
+                }
+                const expression = parseExpression(source, tag_start + 2 + 4 + in_pos + 4, rest[in_pos + 4 ..]);
                 const binding = stripVariable(bindings[0..binding_len], expression);
-                const resolved = resolveType(binding.T, binding.path);
+                const resolved = resolveType(binding.T, binding.path, source, tag_start);
                 switch (@typeInfo(optionalChild(resolved))) {
                     .array => {},
                     .pointer => {},
-                    else => @compileError("for requires an array or slice"),
+                    else => compileErrorAt(source, tag_start, "for requires an array or slice"),
                 }
-                const index = add(&result, .{ .kind = .for_start, .each = makeEachFn(binding.T, binding.path) });
+                if (frame_len >= frames.len) compileErrorAt(source, tag_start, "template block nesting limit exceeded");
+                if (binding.depth + 1 >= 64) compileErrorAt(source, tag_start, "template scope nesting limit exceeded");
+                const child_depth = binding.depth + 1;
+                const index = add(&result, .{ .kind = .for_start, .each = makeEachFn(binding.T, binding.path, binding.depth, child_depth, source, tag_start) });
                 frames[frame_len] = .{ .kind = .for_block, .index = index };
                 frame_len += 1;
                 const element = switch (@typeInfo(optionalChild(resolved))) {
                     .array => |info| info.child,
-                    .pointer => |info| if (info.size == .slice) info.child else @compileError("for requires an array or slice"),
+                    .pointer => |info| if (info.size == .slice) info.child else compileErrorAt(source, tag_start, "for requires an array or slice"),
                     else => unreachable,
                 };
-                if (binding_len >= bindings.len) @compileError("template nesting limit exceeded");
-                bindings[binding_len] = .{ .name = name, .T = element };
+                if (binding_len >= bindings.len) compileErrorAt(source, tag_start, "template binding limit exceeded");
+                bindings[binding_len] = .{ .name = name, .T = element, .depth = child_depth };
                 binding_len += 1;
             } else if (std.mem.eql(u8, command, "endfor")) {
-                if (frame_len == 0 or frames[frame_len - 1].kind != .for_block) @compileError("endfor without matching for");
+                if (frame_len == 0 or frames[frame_len - 1].kind != .for_block) compileErrorAt(source, tag_start, "endfor without matching for");
                 const frame = frames[frame_len - 1];
                 frame_len -= 1;
-                if (binding_len <= 1) @compileError("template loop binding underflow");
+                if (binding_len <= 1) compileErrorAt(source, tag_start, "template loop binding underflow");
                 binding_len -= 1;
                 const end_index = add(&result, .{ .kind = .end_for });
                 result.ops[frame.index].jump = end_index + 1;
             } else {
-                @compileError("unknown template directive");
+                compileErrorAt(source, tag_start, "unknown template directive");
             }
             cursor = end + 2;
+            scanned_to = cursor;
         } else {
             if (std.mem.startsWith(u8, source[tag_start..], "{{{")) {
-                const end = findFrom(source, tag_start + 3, "}}}") orelse @compileError("unclosed raw template interpolation");
-                const expression = std.mem.trim(u8, source[tag_start + 3 .. end], " \t\r\n");
-                const binding = stripVariable(bindings[0..binding_len], trimExpression(expression));
-                if (inUnsafeContext(source, tag_start)) @compileError("template interpolation is forbidden in script/style context");
-                _ = add(&result, .{ .kind = .raw, .write = makeWriteFn(binding.T, binding.path, true) });
+                const end = findFrom(source, tag_start + 3, "}}}") orelse compileErrorAt(source, tag_start, "unclosed raw template interpolation");
+                const expression = parseExpression(source, tag_start + 3, source[tag_start + 3 .. end]);
+                scanner.noteInterpolation(source, tag_start, true);
+                const binding = stripVariable(bindings[0..binding_len], expression);
+                _ = add(&result, .{ .kind = .raw, .write = makeWriteFn(binding.T, binding.path, binding.depth, true, source, tag_start) });
                 cursor = end + 3;
+                scanned_to = cursor;
             } else {
-                const end = findFrom(source, tag_start + 2, "}}") orelse @compileError("unclosed template interpolation");
-                const expression = std.mem.trim(u8, source[tag_start + 2 .. end], " \t\r\n");
-                const binding = stripVariable(bindings[0..binding_len], trimExpression(expression));
-                if (inUnsafeContext(source, tag_start)) @compileError("template interpolation is forbidden in script/style context");
-                if (inUrlAttribute(source, tag_start) and !isSafeUrl(resolveType(binding.T, binding.path))) @compileError("URL attributes require web.template.SafeUrl");
-                _ = add(&result, .{ .kind = .escaped, .write = makeWriteFn(binding.T, binding.path, false) });
+                const end = findFrom(source, tag_start + 2, "}}") orelse compileErrorAt(source, tag_start, "unclosed template interpolation");
+                const expression = parseExpression(source, tag_start + 2, source[tag_start + 2 .. end]);
+                scanner.noteInterpolation(source, tag_start, false);
+                const binding = stripVariable(bindings[0..binding_len], expression);
+                if (scanner.context() == .url_attribute and !isSafeUrl(resolveType(binding.T, binding.path, source, tag_start))) {
+                    compileErrorAt(source, tag_start, "URL attributes require web.template.SafeUrl");
+                }
+                _ = add(&result, .{ .kind = .escaped, .write = makeWriteFn(binding.T, binding.path, binding.depth, false, source, tag_start) });
                 cursor = end + 2;
+                scanned_to = cursor;
             }
         }
     }
-    if (frame_len != 0) @compileError("unclosed template block");
+    if (frame_len != 0) compileErrorAt(source, source.len, "unclosed template block");
     return result;
 }
 
-fn renderProgram(writer: *std.Io.Writer, data: *const anyopaque, ops: []const Op, start: usize, end: usize) anyerror!void {
+fn renderProgram(writer: *std.Io.Writer, context: *RenderContext, ops: []const Op, start: usize, end: usize) anyerror!void {
     var index = start;
     while (index < end) {
         const op = ops[index];
@@ -433,15 +698,15 @@ fn renderProgram(writer: *std.Io.Writer, data: *const anyopaque, ops: []const Op
                 index += 1;
             },
             .escaped, .raw => {
-                try op.write.?(writer, data);
+                try op.write.?(writer, context);
                 index += 1;
             },
             .if_start => {
-                if (op.truth.?(data)) index += 1 else index = op.jump;
+                if (op.truth.?(context)) index += 1 else index = op.jump;
             },
             .else_marker => index = op.jump,
             .for_start => {
-                try op.each.?(writer, data, ops, index + 1, op.jump - 1);
+                try op.each.?(writer, context, ops, index + 1, op.jump - 1);
                 index = op.jump;
             },
             .end_if, .end_for => index += 1,
@@ -456,7 +721,10 @@ pub fn Template(comptime source: []const u8, comptime Model: type) type {
         pub const template_source = source;
 
         pub fn render(writer: *std.Io.Writer, data: *const Model) !void {
-            try renderProgram(writer, @ptrCast(data), program.ops[0..program.len], 0, program.len);
+            var context = RenderContext{};
+            context.scopes[0] = .{ .data = @ptrCast(data) };
+            context.len = 1;
+            try renderProgram(writer, &context, program.ops[0..program.len], 0, program.len);
         }
 
         pub fn renderAlloc(allocator: std.mem.Allocator, data: *const Model) ![]u8 {
@@ -502,6 +770,9 @@ pub fn Template(comptime source: []const u8, comptime Model: type) type {
 pub fn Layout(comptime layout_source: []const u8, comptime body_source: []const u8, comptime Model: type) type {
     const marker = "{{{slot}}}";
     const marker_pos = std.mem.indexOf(u8, layout_source, marker) orelse @compileError("layout is missing {{{slot}}}");
+    if (findFrom(layout_source, marker_pos + marker.len, marker) != null) {
+        compileErrorAt(layout_source, marker_pos, "layout must contain exactly one {{{slot}}} marker");
+    }
     const Joined = struct {
         const bytes: [layout_source.len + body_source.len - marker.len]u8 = blk: {
             var result: [layout_source.len + body_source.len - marker.len]u8 = undefined;
@@ -519,13 +790,32 @@ pub fn Component(comptime source: []const u8, comptime Props: type) type {
     return Template(source, Props);
 }
 
+pub fn Partial(comptime source: []const u8, comptime Props: type) type {
+    return Template(source, Props);
+}
+
 pub fn StaticPage(comptime source: []const u8) type {
     const Empty = struct {};
     const compiled = Template(source, Empty);
+    const hash = comptime blk: {
+        var digest: [32]u8 = undefined;
+        std.crypto.hash.sha2.Sha256.hash(source, &digest, .{});
+        break :blk digest;
+    };
+    const hex = std.fmt.bytesToHex(hash, .lower);
+    const etag = std.fmt.comptimePrint("\"{s}\"", .{hex});
     return struct {
         pub const bytes = source;
+        pub const entity_tag = etag;
+        pub const headers = &[_]http.Header{
+            .{ .name = "cache-control", .value = "public, max-age=0, must-revalidate" },
+            .{ .name = "etag", .value = entity_tag },
+        };
+
         pub fn response() http.Response {
-            return http.Response.html(compiled.template_source);
+            var result = http.Response.html(compiled.template_source);
+            result.headers = headers;
+            return result;
         }
     };
 }
@@ -550,6 +840,32 @@ test "typed templates render loops and trusted raw fragments" {
     try std.testing.expectEqualStrings("<li>one</li><li>two</li><strong>ok</strong>", body);
 }
 
+test "nested loops keep lexical outer scopes and allow shadowing" {
+    const Item = struct { name: []const u8 };
+    const Group = struct { name: []const u8, items: []const Item };
+    const Model = struct { groups: []const Group };
+    const Page = Template("{% for group in groups %}{{ group.name }}:{% for item in group.items %}{{ group.name }}/{{ item.name }};{% endfor %}{% endfor %}", Model);
+    const first_items = [_]Item{ .{ .name = "a" }, .{ .name = "b" } };
+    const second_items = [_]Item{.{ .name = "c" }};
+    const groups = [_]Group{
+        .{ .name = "one", .items = &first_items },
+        .{ .name = "two", .items = &second_items },
+    };
+    const model = Model{ .groups = &groups };
+    const body = try Page.renderAlloc(std.testing.allocator, &model);
+    defer std.testing.allocator.free(body);
+    try std.testing.expectEqualStrings("one:one/a;one/b;two:two/c;", body);
+}
+
+test "HTML scanner handles case-insensitive and single-quoted URL attributes" {
+    const Model = struct { href: SafeUrl, label: []const u8 };
+    const Page = Template("<A HREF='{{ href }}' title=\"{{ label }}\">{{ label }}</A>", Model);
+    const model = Model{ .href = try SafeUrl.init("/docs?q=one&x=two"), .label = "<docs>" };
+    const body = try Page.renderAlloc(std.testing.allocator, &model);
+    defer std.testing.allocator.free(body);
+    try std.testing.expectEqualStrings("<A HREF='/docs?q=one&amp;x=two' title=\"&lt;docs&gt;\">&lt;docs&gt;</A>", body);
+}
+
 test "safe URLs are required in URL attributes" {
     try std.testing.expectError(error.InvalidUrl, SafeUrl.init("javascript:alert(1)"));
     try std.testing.expectEqualStrings("/docs", (try SafeUrl.init("/docs")).bytes);
@@ -569,5 +885,8 @@ test "layout composition and static pages are compile-time operations" {
     defer std.testing.allocator.free(body);
     try std.testing.expectEqualStrings("<title>Home</title><main><p>ok</p></main>", body);
     const Static = StaticPage("<p>static</p>");
-    try std.testing.expectEqualStrings("<p>static</p>", Static.response().body);
+    const static_response = Static.response();
+    try std.testing.expectEqualStrings("<p>static</p>", static_response.body);
+    try std.testing.expectEqualStrings(Static.entity_tag, static_response.headers[1].value);
+    try std.testing.expectEqualStrings("public, max-age=0, must-revalidate", static_response.headers[0].value);
 }

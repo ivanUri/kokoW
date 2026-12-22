@@ -280,3 +280,17 @@ rendering. TrustedHtml and SafeUrl make the two sensitive interpolation
 boundaries explicit. Runtime now releases optional stream state exactly once
 after serialization. No HTTP parser, router, socket or application dispatch
 implementation moved into the web subsystem. See ADR-0048.
+
+## Template context and stream ownership hardening - 2026-12-22
+
+The rendering engine now uses lexical scope depth for nested loops and a
+stateful compile-time HTML scanner for quoted, single-quoted, unquoted and
+case-insensitive attributes. Script/style/event/srcdoc/tag-name contexts,
+unsupported filters and SafeUrl composition fail with source coordinates.
+`Response.deinit` closes the invalid/replaced response path before runtime
+serialization takes ownership. StaticPage emits an ETag and revalidation
+policy, and compile-fail fixtures cover the hostile template boundaries.
+
+Verification for this batch: `node scripts/architecture.ts` (pending final
+batch run), `zig build test --summary all` (155 passed, 2 skipped on Windows),
+`node tests/compile_fail/run.js` (4 passed). See ADR-0049.

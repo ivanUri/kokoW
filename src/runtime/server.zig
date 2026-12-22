@@ -450,10 +450,21 @@ fn handleRequest(
 
     try token.check();
     try scope.dispatch();
-    const candidate = dispatcher.call(a, request, token, &scope.deadline, io);
+    var candidate = dispatcher.call(a, request, token, &scope.deadline, io);
+    var candidate_owned = true;
+    defer if (candidate_owned) candidate.deinit();
     try token.check();
     const rejected = !responseValid(candidate, options);
-    const response = if (rejected) http.Response.text("Internal server error").withStatus(.internal_server_error) else candidate;
+    var response: http.Response = undefined;
+    if (rejected) {
+        // A malformed response is replaced, so its stream owner must be
+        // released before the replacement is serialized.
+        candidate.deinit();
+        candidate_owned = false;
+        response = http.Response.text("Internal server error").withStatus(.internal_server_error);
+    } else {
+        response = candidate;
+    }
     try scope.write();
     if (response.websocket_upgrade) |upgrade| {
         const validated = handshake orelse return writeErrorAndClose(&req, .bad_request, "WebSocket handshake required", options);
@@ -495,6 +506,10 @@ fn handleRequest(
         .force_close = force_close or rejected or handshake != null or !options.keep_alive or
             (control != null and control.?.draining.load(.acquire)),
     });
+    // writeResponse owns the stream for every serialization outcome,
+    // including HEAD, cancellation and writer failure. The candidate remains
+    // owned here until the last operation that can fail before serialization.
+    candidate_owned = false;
     try writeResponse(&req, response, response_plan.keep_alive, request_id);
     try loop.finish(response_plan);
     if (options.observability) |hooks| {
@@ -745,6 +760,33 @@ fn testDispatch(
     return http.Response.text("ok");
 }
 
+const InvalidStreamState = struct { released: usize = 0 };
+
+fn invalidStreamRelease(context: *anyopaque) void {
+    const state: *InvalidStreamState = @ptrCast(@alignCast(context));
+    state.released += 1;
+}
+
+fn invalidStreamWrite(_: *anyopaque, _: *std.Io.Writer) anyerror!void {}
+
+fn invalidStreamDispatch(
+    context: *anyopaque,
+    _: std.mem.Allocator,
+    _: http.Request,
+    _: *const cancellation.Token,
+    _: *const deadline.Deadline,
+    _: ?std.Io,
+) http.Response {
+    return .{
+        .status = .no_content,
+        .stream = .{
+            .context = context,
+            .write = invalidStreamWrite,
+            .deinit = invalidStreamRelease,
+        },
+    };
+}
+
 test "runtime server validates options and dispatches through an interface" {
     var context: u8 = 0;
     const dispatcher: Dispatcher = .{ .context = @ptrCast(&context), .dispatch = testDispatch };
@@ -754,6 +796,17 @@ test "runtime server validates options and dispatches through an interface" {
     try handleOne(dispatcher, std.testing.allocator, &reader, &output.writer, .{});
     try std.testing.expect(std.mem.find(u8, output.written(), "200 OK") != null);
     try std.testing.expectError(error.InvalidWorkerLimit, (Options{ .max_workers = 0 }).validate());
+}
+
+test "invalid replaced streaming response is released before serialization" {
+    var state = InvalidStreamState{};
+    const dispatcher: Dispatcher = .{ .context = @ptrCast(&state), .dispatch = invalidStreamDispatch };
+    var reader = std.Io.Reader.fixed("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try handleOne(dispatcher, std.testing.allocator, &reader, &output.writer, .{});
+    try std.testing.expectEqual(@as(usize, 1), state.released);
+    try std.testing.expect(std.mem.find(u8, output.written(), "500 Internal Server Error") != null);
 }
 
 test "shutdown controller is sticky before a listener is attached" {

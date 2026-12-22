@@ -78,7 +78,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Runtime server and connection ownership live below src/runtime", "Dispatch uses an explicit interface and does not import application modules"],
-      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/health.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md", "docs/architecture/adr/0010-operational-core-instrumentation.md", "src/runtime/signals.zig", "scripts/shutdown-smoke.ts", "scripts/websocket-smoke.ts", "docs/architecture/adr/0024-drain-upgrade-and-file-streaming.md", "docs/architecture/adr/0027-windows-socket-deadlines.md"],
+      "actual_evidence": ["src/runtime/connection.zig", "src/runtime/concurrent.zig", "src/http/http1/root.zig", "src/runtime/server.zig", "src/runtime/socket.zig", "src/runtime/transport.zig", "src/runtime/health.zig", "src/runtime/websocket.zig", "build.zig.zon", "docs/architecture/adr/0006-optional-websocket-transport.md", "docs/architecture/adr/0007-graceful-shutdown-controller.md", "docs/architecture/adr/0010-operational-core-instrumentation.md", "src/runtime/signals.zig", "scripts/shutdown-smoke.ts", "scripts/websocket-smoke.ts", "docs/architecture/adr/0024-drain-upgrade-and-file-streaming.md", "docs/architecture/adr/0027-windows-socket-deadlines.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md"],
       "blockers": ["Uncooperative handler hard kill belongs to supervisor; native TLS and heartbeat scheduling remain separate"]
     },
     {
@@ -90,7 +90,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["HTTP primitives are independent of application and transport", "Request/response contracts have bounded parsing and deterministic tests"],
-      "actual_evidence": ["src/http/headers.zig", "src/http/http1/root.zig", "src/http/request.zig", "src/http/response.zig", "src/http/root.zig", "src/http/multipart.zig", "tests/integration/http_server.zig", "src/http/websocket.zig", "src/http/response.zig"],
+      "actual_evidence": ["src/http/headers.zig", "src/http/http1/root.zig", "src/http/request.zig", "src/http/response.zig", "src/http/root.zig", "src/http/multipart.zig", "tests/integration/http_server.zig", "src/http/websocket.zig", "src/http/response.zig", "docs/architecture/adr/0049-template-context-and-stream-ownership.md"],
       "blockers": []
     },
     {
@@ -157,12 +157,12 @@
       "module_id": "web",
       "path": "src/web",
       "responsibility": "web-facing adapters, compile-time HTML rendering and rendering integration points",
-      "public_api": ["Asset", "File", "File.gzip", "Bundle", "assets.handler", "files.Download", "uploads.Store", "api_docs.handler", "template.Template", "template.Layout", "template.Component", "template.StaticPage", "template.TrustedHtml", "template.SafeUrl"],
+      "public_api": ["Asset", "File", "File.gzip", "Bundle", "assets.handler", "files.Download", "uploads.Store", "api_docs.handler", "template.Template", "template.Layout", "template.Component", "template.Partial", "template.StaticPage", "template.TrustedHtml", "template.SafeUrl", "template.SafeUrl.initComptime"],
       "allowed_dependencies": ["core", "http", "routing", "middleware", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Frontend integration is optional and does not enter the native runtime by default"],
-      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "tests/integration/http_server.zig", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
+      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "tests/integration/http_server.zig", "tests/compile_fail/run.js", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
       "blockers": []
     },
     {

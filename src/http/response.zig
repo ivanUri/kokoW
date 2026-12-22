@@ -72,6 +72,16 @@ pub const Response = struct {
     pub fn streaming(content_type: []const u8, stream: BodyStream) Response {
         return .{ .content_type = content_type, .stream = stream };
     }
+
+    /// Releases a response-owned stream context. Response values are shallow
+    /// moves: call this on the one response value that still owns the stream,
+    /// and clear ownership before handing it to the serializer.
+    pub fn deinit(self: *Response) void {
+        if (self.stream) |stream| {
+            self.stream = null;
+            if (stream.deinit) |release| release(stream.context);
+        }
+    }
 };
 
 test "response constructors preserve status and content type" {
@@ -88,4 +98,25 @@ test "JSON response body has explicit allocator ownership" {
     defer allocator.free(response.body);
     try std.testing.expectEqualStrings("{\"value\":42}", response.body);
     try std.testing.expectEqualStrings("application/json", response.content_type);
+}
+
+test "response deinit releases a stream exactly once" {
+    const State = struct { count: usize = 0 };
+    var state = State{};
+    const release = struct {
+        fn call(context: *anyopaque) void {
+            const value: *State = @ptrCast(@alignCast(context));
+            value.count += 1;
+        }
+    }.call;
+    var response = Response.streaming("text/plain", .{
+        .context = @ptrCast(&state),
+        .write = struct {
+            fn call(_: *anyopaque, _: *std.Io.Writer) anyerror!void {}
+        }.call,
+        .deinit = release,
+    });
+    response.deinit();
+    response.deinit();
+    try std.testing.expectEqual(@as(usize, 1), state.count);
 }
