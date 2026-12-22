@@ -54,6 +54,12 @@ function contract(manifest: any): unknown {
   };
 }
 
+export function measuredFrameworkCommit(manifest: any): string {
+  const measured = manifest.environment?.repository?.frameworkSha;
+  if (manifest.framework === "kokow" && typeof measured === "string" && /^[0-9a-f]{40}$/.test(measured)) return measured;
+  return manifest.adapter?.upstream?.commit ?? "NOT_MEASURED";
+}
+
 function loadRun(runDir: string): { manifest: any; summary: any } | { error: string } {
   try {
     const manifest = json(join(runDir, "manifest.json"));
@@ -99,7 +105,7 @@ export function compareCrossFramework(runDirectories: readonly string[]): CrossF
         const observations = run.summary.observations.filter((row: any) => observationKey(row) === key);
         return {
           framework: run.manifest.framework,
-          commit: run.manifest.adapter?.upstream?.commit ?? "NOT_MEASURED",
+          commit: measuredFrameworkCommit(run.manifest),
           binarySha256: run.manifest.environment?.binary?.sha256 ?? "NOT_MEASURED",
           repetitions: observations.length,
           throughputPerSecond: metric(observations, row => row.throughputPerSecond),
@@ -122,7 +128,7 @@ export function compareCrossFramework(runDirectories: readonly string[]): CrossF
     numeric(framework.peakRssBytes)));
   return {
     status: workerParity && enoughRepetitions && completeMetrics ? "PASS" : "DESCRIPTIVE",
-    frameworks: runs.map(run => ({ id: run.manifest.framework, commit: run.manifest.adapter?.upstream?.commit ?? "NOT_MEASURED", binarySha256: run.manifest.environment?.binary?.sha256 ?? "NOT_MEASURED" })),
+    frameworks: runs.map(run => ({ id: run.manifest.framework, commit: measuredFrameworkCommit(run.manifest), binarySha256: run.manifest.environment?.binary?.sha256 ?? "NOT_MEASURED" })),
     rows,
     reason: workerParity && enoughRepetitions && completeMetrics ? "verified comparison with equivalent host/toolchain/configuration and at least three repetitions" : !workerParity ? "worker budgets differ; numbers are descriptive and are not a ranking" : !enoughRepetitions ? "fewer than three repetitions; numbers are descriptive and are not a ranking" : "required latency/throughput/RSS metrics are missing; numbers are descriptive and are not a ranking",
   };
