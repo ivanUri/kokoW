@@ -125,10 +125,13 @@ pub const Socket = struct {
             if (err == error.Timeout) self.retireExpired();
             return err;
         };
-        const result = try self.operateUntil(.{ .net_read = .{
+        const result = self.operateUntil(.{ .net_read = .{
             .socket_handle = self.stream.socket.handle,
             .data = data,
-        } }, timeout);
+        } }, timeout) catch |err| {
+            if (err == error.Timeout) self.retireExpired();
+            return err;
+        };
         return (try result.net_read).data_len;
     }
 
@@ -137,12 +140,15 @@ pub const Socket = struct {
             if (err == error.Timeout) self.retireExpired();
             return err;
         };
-        const result = try self.operateUntil(.{ .net_write = .{
+        const result = self.operateUntil(.{ .net_write = .{
             .socket_handle = self.stream.socket.handle,
             .header = header,
             .data = data,
             .splat = splat,
-        } }, timeout);
+        } }, timeout) catch |err| {
+            if (err == error.Timeout) self.retireExpired();
+            return err;
+        };
         return result.net_write;
     }
 
@@ -240,6 +246,11 @@ pub const Socket = struct {
     /// Read-only coordination signal for adapters/tests. It exposes no handle.
     pub fn isReadActive(self: *const Socket) bool {
         return self.read_active.load(.acquire);
+    }
+
+    /// Read-only coordination signal for adapters/tests. It exposes no handle.
+    pub fn isWriteActive(self: *const Socket) bool {
+        return self.write_active.load(.acquire);
     }
 
     /// Adapter used by std.http.Server. The adapter preserves the socket's
@@ -548,11 +559,10 @@ test "finite socket deadline allows live data and expires a silent peer" {
     try std.testing.expectEqual(@as(usize, 1), try socket.read(&data));
     try std.testing.expectEqualStrings("r", &buffer);
     try std.testing.expectError(error.Timeout, socket.read(&data));
+    try std.testing.expectError(error.Timeout, socket.writeBytes("not after timeout"));
 }
 
-test "a timed out read retires the stream on Windows" {
-    // POSIX cancels only the expired operation; the stream stays usable there.
-    if (!is_windows) return error.SkipZigTest;
+test "a timed out read retires the stream on every backend" {
     const io = std.testing.io;
     const pair = try makePair(io);
     defer pair[1].close(io);
@@ -628,4 +638,70 @@ test "close wakes a read that is already pending" {
     socket.close();
     try std.testing.expectEqual(Socket.State.closed, socket.stateOf());
     try blocked.done.waitTimeout(io, .{ .duration = .{ .clock = .awake, .raw = .fromMilliseconds(2000) } });
+    try std.testing.expectEqual(error.Closed, blocked.failure.?);
+}
+
+test "concurrent close callers join one socket owner" {
+    const io = std.testing.io;
+    const pair = try makePair(io);
+    defer pair[1].close(io);
+    var socket = Socket.init(io, pair[0], .{});
+
+    var blocked: BlockedRead = .{ .socket = &socket };
+    const reader_thread = try std.Thread.spawn(.{}, BlockedRead.run, .{&blocked});
+    defer {
+        socket.close();
+        reader_thread.join();
+    }
+    try std.Io.sleep(io, .fromMilliseconds(50), .awake);
+
+    const Closer = struct {
+        fn run(value: *Socket) void {
+            value.close();
+        }
+    };
+    const first = try std.Thread.spawn(.{}, Closer.run, .{&socket});
+    const second = try std.Thread.spawn(.{}, Closer.run, .{&socket});
+    first.join();
+    second.join();
+    try std.testing.expectEqual(Socket.State.closed, socket.stateOf());
+    try std.testing.expectEqual(error.Closed, blocked.failure.?);
+}
+
+test "cancel wakes a write that is already pending" {
+    const io = std.testing.io;
+    const pair = try makePair(io);
+    defer pair[1].close(io);
+    var socket = Socket.init(io, pair[0], .{});
+
+    const BlockedWrite = struct {
+        socket: *Socket,
+        failure: ?Socket.WriteError = null,
+        done: std.Io.Event = .unset,
+
+        fn run(self: *@This()) void {
+            const chunk: [64 * 1024]u8 = @splat('w');
+            while (true) {
+                _ = self.socket.writeBytes(&chunk) catch |err| {
+                    self.failure = err;
+                    break;
+                };
+            }
+            self.done.set(self.socket.io);
+        }
+    };
+    var blocked: BlockedWrite = .{ .socket = &socket };
+    const thread = try std.Thread.spawn(.{}, BlockedWrite.run, .{&blocked});
+    defer {
+        socket.close();
+        thread.join();
+    }
+    for (0..1000) |_| {
+        if (socket.isWriteActive()) break;
+        std.Thread.yield() catch {};
+    }
+    try std.testing.expect(socket.isWriteActive());
+    socket.cancel();
+    try blocked.done.waitTimeout(io, .{ .duration = .{ .clock = .awake, .raw = .fromMilliseconds(2000) } });
+    try std.testing.expectEqual(error.Canceled, blocked.failure.?);
 }

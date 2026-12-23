@@ -37,11 +37,12 @@ the handle.
 - Handlers still run at most `max_workers` at a time. Stream callbacks, file
   transfer and upgraded WebSocket sessions run outside that bound, so stream
   callbacks must tolerate more concurrency than before.
-- Waiting for a handler slot counts against the request deadline; a request
-  still waiting when it expires is dropped.
+- Waiting for a handler slot counts against the request deadline; the runtime
+  polls the bounded semaphore so request cancellation and deadline expiry are
+  observed even while all handler slots are occupied.
 - A server now creates at least 128 threads. In one Windows measurement the
-  idle demo had 52 MiB private bytes; Windows deadline guards add a thread per
-  blocked read.
+  idle demo had 52 MiB private bytes. Windows bounded socket I/O is handled by
+  direct overlapped AFD requests (ADR-0067), not a guard thread per read.
 
 ## Migration / rollback
 

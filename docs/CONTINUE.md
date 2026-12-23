@@ -7,7 +7,7 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 - kokoW và koko-idl: làm trên `main`; `git pull` trước khi bắt đầu.
 - Đọc `AGENTS.md` trước. Đổi ranh giới hoặc public API cần ADR (tiếp từ 0070).
-- Hỏi chủ repo trước khi push, tag hoặc release.
+- Hỏi chủ repo trước khi tag hoặc release.
 - Mục tiêu đã chốt: production trên Windows và macOS; app đầu tiên là
   `../koko-webv2`; chưa cần xác thực; license MIT.
 
@@ -15,18 +15,10 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ### Phase 1: runtime
 
-- [ ] Chạy lại profile `standard` (bị dừng giữa chừng), gồm churn kết nối, và
-  `endurance`. Stress concurrency 50 đã PASS.
 - [ ] Đưa phép đo tải 1/32/128/256 kết nối vào Performance Lab. Phép đo hiện tại
   làm bằng script tạm, chỉ ghi trong `docs/PROGRESS.md`.
-- [ ] ADR-0066 còn câu nói Windows tạo guard thread cho mỗi read; không còn đúng
-  sau ADR-0067.
 - [ ] Chạy test, smoke và `perf-quick` trên macOS và Linux (cần push để CI chạy).
   Mới chỉ cross-build.
-
-### Phase 2: trải nghiệm dev
-
-- [x] Nâng koko-idl, dùng `generate --utf8-strings` (ADR-0070).
 
 ### Phase 3: test
 

@@ -1543,3 +1543,32 @@ present, while the captured binary SHA remains the measurement-time identity.
 | `zig build perf-test` | PASS: 19/19 Performance Lab tests |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 | `git diff --check` | PASS |
+
+### Core stabilization: bounded handler-slot waits - 2026-12-23
+
+The runtime no longer waits on a full handler semaphore with an uncancelable
+wait. Each wait polls a short bounded interval and re-checks the request token
+and absolute request deadline; a raced permit is returned when cancellation or
+expiry wins. This keeps handler concurrency unchanged while preventing a full
+pool from holding expired requests or shutdown tasks indefinitely.
+
+| Command | Result |
+|---|---|
+| `zig build test --summary all` | PASS: 190/190 on Windows x64, Zig 0.17.1 |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 193/193 on Windows x64, Zig 0.17.1 |
+| handler-slot deadline regression | PASS: request expires while all permits are occupied |
+| handler-slot cancellation regression | PASS: cancellation is observed while all permits are occupied |
+| `git diff --check` | PASS |
+
+### Core stabilization: terminal I/O deadlines - 2026-12-23
+
+Submitted read/write timeouts now retire the socket on both POSIX and Windows.
+This prevents a later response from reusing a stream after a partial write or
+ambiguous read; a timeout discovered before submitting I/O remains a normal
+deadline failure. The rule and rollback impact are recorded in ADR-0071.
+
+| Command | Result |
+|---|---|
+| `zig test src/runtime/socket.zig --test-filter socket` | PASS: 12/12 on Windows x64, Zig 0.17.1 |
+| timeout reuse regression | PASS: a timed-out read rejects subsequent writes on the active backend |
+| pending cancellation / concurrent close regressions | PASS: read and write cancellation plus two racing close callers complete safely |

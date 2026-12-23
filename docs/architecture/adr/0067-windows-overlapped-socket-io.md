@@ -22,7 +22,8 @@ passed because their peers close when they receive the FIN.
 with its own event. The calling thread waits on the event until the deadline
 and then calls `NtCancelIoFileEx`, waiting for completion before it returns.
 `Socket.cancel` and `Socket.close` shut the socket down and then cancel every
-pending request on the handle. POSIX behaviour is unchanged.
+pending request on the handle. Submitted I/O timeouts are terminal on both
+backends; the shared rule is recorded in ADR-0071.
 
 ## Alternatives
 
@@ -34,7 +35,8 @@ pending request on the handle. POSIX behaviour is unchanged.
 ## Consequences
 
 - Read and write deadlines, cancellation and drain interrupt pending
-  operations on Windows. The previously skipped tests run there.
+  operations on Windows. The previously skipped tests run there; ADR-0071
+  makes post-submission timeout retirement consistent on POSIX as well.
 - No guard thread is created per bounded operation.
 - The runtime depends on the AFD control codes and structures exposed by Zig's
   standard library. A toolchain update must be checked against the socket

@@ -470,9 +470,14 @@ fn handleRequest(
     try token.check();
     var candidate = blk: {
         // A handler slot is held for dispatch only, never while the runtime
-        // waits on the peer.
-        if (control) |drain| drain.handler_slots.waitUncancelable(drain.io);
-        defer if (control) |drain| drain.handler_slots.post(drain.io);
+        // waits on the peer. The wait itself is bounded and cancellation-aware
+        // so a full handler pool cannot outlive this request's deadline.
+        var handler_slot_acquired = false;
+        if (control) |drain| {
+            try waitForHandlerSlot(drain, &scope, token);
+            handler_slot_acquired = true;
+        }
+        defer if (handler_slot_acquired) control.?.handler_slots.post(control.?.io);
         try token.check();
         try scope.dispatch();
         break :blk dispatcher.call(a, request, token, &scope.deadline, io);
@@ -556,6 +561,41 @@ fn handleRequest(
     return response_plan.keep_alive;
 }
 
+const handler_slot_poll_timeout: std.Io.Timeout = .{ .duration = .{
+    .raw = .{ .nanoseconds = 10 * std.time.ns_per_ms },
+    .clock = .awake,
+} };
+
+/// Waits for a bounded handler permit without losing the request cancellation
+/// and deadline contracts. `std.Io.Semaphore.waitUncancelable` cannot observe a
+/// request token, so short timed waits are used to re-check both boundaries.
+fn waitForHandlerSlot(
+    drain: *DrainControl,
+    scope: *const transport.RequestScope,
+    token: *const cancellation.Token,
+) !void {
+    while (true) {
+        try token.check();
+        try scope.check();
+        drain.handler_slots.waitTimeout(drain.io, handler_slot_poll_timeout) catch |err| switch (err) {
+            error.Timeout => continue,
+            error.Canceled => return error.Canceled,
+        };
+
+        // A cancellation/deadline can race with the permit signal. Never keep
+        // a permit that the request is no longer allowed to use.
+        if (token.isCanceled()) {
+            drain.handler_slots.post(drain.io);
+            return error.Canceled;
+        }
+        scope.check() catch |err| {
+            drain.handler_slots.post(drain.io);
+            return err;
+        };
+        return;
+    }
+}
+
 const DrainControl = struct {
     io: std.Io,
     mutex: std.Io.Mutex = .init,
@@ -619,6 +659,32 @@ const DrainControl = struct {
         pool.join() catch unreachable;
     }
 };
+
+test "handler slot wait honors the request deadline" {
+    const io = std.testing.io;
+    var drain: DrainControl = .{ .io = io, .handler_slots = .{ .permits = 0 } };
+    var scope = transport.RequestScope.init(std.testing.allocator, io, 30, null);
+    var token = cancellation.Token{};
+
+    try std.testing.expectError(error.Timeout, waitForHandlerSlot(&drain, &scope, &token));
+}
+
+test "handler slot wait observes cancellation while the pool is full" {
+    const io = std.testing.io;
+    var drain: DrainControl = .{ .io = io, .handler_slots = .{ .permits = 0 } };
+    var scope = transport.RequestScope.init(std.testing.allocator, io, null, null);
+    var token = cancellation.Token{};
+    const Canceler = struct {
+        fn run(value: *cancellation.Token) void {
+            std.Io.sleep(std.testing.io, .fromMilliseconds(20), .awake) catch {};
+            value.cancel();
+        }
+    };
+    const thread = try std.Thread.spawn(.{}, Canceler.run, .{&token});
+    defer thread.join();
+
+    try std.testing.expectError(error.Canceled, waitForHandlerSlot(&drain, &scope, &token));
+}
 
 const ConnectionTask = struct {
     io: std.Io,
