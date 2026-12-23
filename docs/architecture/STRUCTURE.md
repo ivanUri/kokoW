@@ -109,6 +109,11 @@ owns the destination stream.
 | `integrations` | optional external-system adapters | dependencies required by core |
 | `testing` | deterministic fixtures, test doubles and harness contracts | production runtime state |
 
+The runtime derives the listener's pending admission backlog from its existing
+connection-thread and queue budgets; this does not increase handler
+concurrency or change socket ownership. See ADR-0073 for the boundary decision
+and rollback rule.
+
 ## Dependency rules
 
 The matrix is the source of truth for allowed subsystem imports. The intended

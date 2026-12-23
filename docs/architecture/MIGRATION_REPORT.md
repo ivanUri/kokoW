@@ -430,3 +430,18 @@ Two consecutive generations produced identical SHA-256 values for contracts,
 HTTP mappings, OpenAPI and TypeScript SDK artifacts. The IDL, Koko-app and
 example tests passed with the new dependency; the CI generated-diff assertion
 remains enabled.
+
+## Runtime admission backlog - 2026-12-23
+
+The listener previously used Zig's fixed kernel backlog of 128 even when the
+runtime was configured for 128 connection threads plus a 256-entry task queue.
+That boundary reproduced 51 `connect ETIMEDOUT` failures during a same-host
+256-client benchmark. `serveWithShutdown` now derives a saturating backlog from
+those existing budgets and passes it to the listener; handler concurrency,
+thread count, queue ownership, socket lifecycle and timeout contracts remain
+unchanged. See ADR-0073.
+
+Evidence: KokoW `0ab112b`, `zig test src/runtime/listener.zig` (5/5),
+`zig test src/runtime/socket.zig` (12/12), `zig test src/runtime/concurrent.zig`
+(6/6), and the before/after run records in
+`docs/PERFORMANCE_CONNECTION_THREADS_2026-12-23.md`.

@@ -107,3 +107,34 @@ response, not a general failure to admit 256 small connections. The default
 thread topology remains unchanged. This does not erase the original matrix
 FAIL; it explains the observed failure and supplies a reproducible mitigation
 for measurement (`10 s` warm-up), not a runtime behavior change.
+
+## Admission backlog regression — 2026-12-23
+
+The baseline was rerun from KokoW `36caf49` with the exact command used for the
+earlier isolation (`http.plaintext`, concurrency 256, payload parameter
+1048576, 2-second warm-up, 2-second measurement, 3 repeats). It reproduced the
+connection-admission failure in repeat 3:
+
+| Source | Status | Attempted / successful / failed | Timeout failures | Raw run |
+|---|---|---:|---:|---|
+| `36caf49` before fix | FAIL | 58,920 / 58,869 / 51 | 51 `connect ETIMEDOUT` | `2026-12-23T10-00-37-399Z_kokow_win32_b20d3185` |
+| `0ab112b` after fix | PASS | 57,450 / 57,450 / 0 | 0 | `2026-12-23T10-03-32-944Z_kokow_win32_5f8ca66b` |
+
+The post-fix repeats reached 256 active connections and created 255 new
+measurement sockets each; p50/p95/p99 latency ranges were
+23.8773–25.6719 / 29.0545–46.9749 / 55.8169–89.6948 ms. The baseline's
+repeat-3 startup rose to 2,723.7025 ms and created 51 replacement connections,
+while the post-fix repeats had startup 118.1507–158.4341 ms and no failures.
+
+The confirmed cause was the custom listener's fixed backlog of 128, smaller
+than the existing 128 connection threads plus 256 queue entries. The fix
+requests `max(128, connection_threads + queue_capacity)` with saturating
+arithmetic. It does not increase threads, handler slots, queue capacity or
+socket buffers.
+
+The old command's 1 MiB value is a benchmark input payload for `GET /plaintext`,
+whose response is 16 bytes; it is not a 1 MiB response test. A separate
+post-fix direct probe against `/render/size/1048576` at concurrency 256 ran
+three 2-second repeats: 1,504/1,504, 1,689/1,689 and 1,854/1,854 successful
+requests, with zero failures and zero response-size validation errors. That
+probe is supplementary and is not claimed as a before/after comparison.

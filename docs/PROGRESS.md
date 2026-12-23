@@ -1701,3 +1701,25 @@ installed; no browser PASS is claimed.
 The pin update includes the Koko-IDL lockfile synchronization and generated
 contract drift fix from KokoW `2941e5f`; the webv2 Debug and ReleaseSafe gates
 were rerun after updating the gitlink and passed 5/5 each.
+
+### Runtime admission backlog fix - 2026-12-23
+
+Baseline KokoW `36caf49` was rerun with the exact c=256 focused command. It
+reproduced 51 `connect ETIMEDOUT` failures in repeat 3. Source inspection and
+the measured before/after result identified the fixed listener backlog of 128
+as smaller than the existing 128 connection threads plus 256 queue entries.
+ADR-0073 records the decision; KokoW `0ab112b` derives a saturating backlog
+from those existing budgets without changing thread count, handler slots,
+queue capacity, buffer ownership or timeout semantics.
+
+| Check | Result |
+|---|---|
+| `zig test src/runtime/listener.zig` | PASS: 5/5 |
+| `zig test src/runtime/socket.zig` | PASS: 12/12 |
+| `zig test src/runtime/concurrent.zig` | PASS: 6/6 |
+| `zig build test --summary all` | PASS: 196/196 in Debug and ReleaseSafe after stabilizing the pending-write cancellation regression; direct listener gate PASS: 5/5 |
+| exact c=256 focused benchmark | baseline FAIL 51 timeouts → post-fix PASS 57,450/57,450 |
+| direct `/render/size/1048576` probe, c=256 | PASS: 5,047/5,047 responses, zero failures |
+
+The existing benchmark's `--payload 1048576` on `http.plaintext` is not a 1 MiB
+response test; this distinction is recorded in the performance report.
