@@ -1604,3 +1604,40 @@ is released exactly once.
 | `zig build test --summary all` | PASS: 196/196 on Windows x64, Zig 0.17.1 |
 | `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 196/196 on Windows x64, Zig 0.17.1 |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+
+### P1 connection/thread capacity evidence - 2026-12-23
+
+Added a focused, reproducible Performance Lab matrix at concurrency 1, 32,
+128 and 256 using the stress profile. The c=1, c=32 and c=128 invocations
+passed with zero request failures. The c=256 invocation is correctly retained
+as `FAIL`: one of five observations had 45 failed requests (45,886 attempted,
+45,841 successful). All observations reached their requested concurrency and
+reported zero queue waiting time. The full table and raw run directories are
+in [`docs/PERFORMANCE_CONNECTION_THREADS_2026-12-23.md`](PERFORMANCE_CONNECTION_THREADS_2026-12-23.md).
+
+A separate Windows process probe measured 131 threads both idle and with 128
+silent TCP clients; private bytes rose from 37,494,784 to 40,660,992 and the
+working set from 5,226,496 to 10,031,104. Context-switch counters returned
+blank/zero from the selected Windows provider and remain `NOT_MEASURED`.
+The default connection-thread budget was not changed. Baseline comparison is
+`INCONCLUSIVE` because no verified baseline was supplied.
+
+### Final post-change verification - 2026-12-23
+
+| Command | Result |
+|---|---|
+| `zig build fmt` | PASS |
+| `zig build perf-micro` | PASS: 100,000 iterations, 2,693.952 ns/op, 371,201.863 ops/s |
+| `zig build compile-fail` | PASS: 8/8 templates |
+| `zig build perf-test` | PASS: 19/19 tests |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: 2/2 generated contract tests |
+| `zig build -Dwith-websocket=true websocket-check --summary all` | PASS: 5/5 build steps |
+| `node scripts/websocket-smoke.ts` | PASS: rejected upgrades plus real TCP 101/frame handoff |
+| `node scripts/shutdown-smoke.ts` | SKIP: POSIX supervisor signal smoke is not applicable on Windows |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `node scripts/smoke.ts` | PASS: 7/7 |
+| `node scripts/cli-smoke.ts` | PASS: minimal, api and fullstack templates; recovery/cleanup passed |
+| `zig build perf-quick` | PASS workload: 21/21 observations, 142,398/142,398 successful, 0 failed; baseline `INCONCLUSIVE` |
+
+The latest quick run and its checksum result are indexed in
+[`docs/PERFORMANCE_BENCHMARK_2026-12-23.md`](PERFORMANCE_BENCHMARK_2026-12-23.md).

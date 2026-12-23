@@ -15,8 +15,10 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ### Phase 1: runtime
 
-- [ ] Đưa phép đo tải 1/32/128/256 kết nối vào Performance Lab. Phép đo hiện tại
-  làm bằng script tạm, chỉ ghi trong `docs/PROGRESS.md`.
+- [x] Đưa phép đo tải 1/32/128/256 kết nối vào Performance Lab. Kết quả và các
+  raw run directory được ghi tại
+  `docs/PERFORMANCE_CONNECTION_THREADS_2026-12-23.md`; c=256 được giữ đúng
+  trạng thái FAIL do có 45 request lỗi.
 - [ ] Chạy test, smoke và `perf-quick` trên macOS và Linux (cần push để CI chạy).
   Mới chỉ cross-build.
 

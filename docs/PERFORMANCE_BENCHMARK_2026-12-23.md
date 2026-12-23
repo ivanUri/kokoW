@@ -100,3 +100,25 @@ baseline.
 | Median first-response startup | 114.188 ms |
 | Baseline comparison | INCONCLUSIVE: no verified baseline supplied |
 | Cleanup | PASS: no `kokow-perf-server` process remained |
+
+## Latest HEAD quick verification
+
+The complete quick contract was rerun after the listener and streaming cleanup
+coverage landed at `3e5bc51`. All 21 observations passed their workload
+validation and all requests succeeded. The command still returns an overall
+`INCONCLUSIVE` status because no verified regression baseline was supplied.
+
+| Field | Result |
+|---|---|
+| Commit | `3e5bc517a659bf62bea30a1cb0b0cf4c17a95d74` |
+| Run directory | `benchmarks/performance/results/2026-12-23T05-40-19-492Z_kokow_win32_a56b9516` |
+| Workloads / observations | 21 / 21 |
+| Attempted / successful / failed | 142,398 / 142,398 / 0 |
+| Evidence validation | PASS; checksums verified; 0 errors |
+| Peak RSS | 5,652,480 bytes |
+| Median first-response startup | 115.4751 ms |
+| Baseline comparison | INCONCLUSIVE: no verified baseline supplied |
+| Cleanup | PASS: no `kokow-perf-server` process remained |
+
+The focused connection/thread matrix is documented separately in
+[`PERFORMANCE_CONNECTION_THREADS_2026-12-23.md`](PERFORMANCE_CONNECTION_THREADS_2026-12-23.md).
