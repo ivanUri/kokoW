@@ -39,9 +39,12 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ### Phase 5: đưa koko-webv2 lên production (chưa bắt đầu)
 
-- [ ] Cập nhật submodule `vendor/kokow` (đang ở `2b7f4e8`, vẫn có lỗi treo kết
-  nối trên Windows), chạy `zig build test` và `node scripts/check-browser.mjs`.
-  Xem lại timeout 5 s trong `src/main.zig`.
+- [x] Cập nhật submodule `koko-webv2/vendor/kokow` lên `715a41c`; webv2 Debug
+  và ReleaseSafe test đều PASS 5/5. Kết quả được ghi trong webv2 README và
+  `docs/MIGRATION.md`.
+- [ ] Chạy `node scripts/check-browser.mjs` trong koko-webv2 và xem lại timeout
+  5 s trong `src/main.zig`; browser smoke hiện BLOCKED vì máy này không có
+  executable `google-chrome`.
 - [ ] Log ra file có xoay vòng; `/health` cho supervisor.
 - [ ] `deploy/`: Caddyfile, WinSW cho Windows (kiểm chứng Ctrl+C khi stop),
   `launchd` cho macOS, script cài, cập nhật, rollback có smoke.

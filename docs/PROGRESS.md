@@ -1641,3 +1641,11 @@ The default connection-thread budget was not changed. Baseline comparison is
 
 The latest quick run and its checksum result are indexed in
 [`docs/PERFORMANCE_BENCHMARK_2026-12-23.md`](PERFORMANCE_BENCHMARK_2026-12-23.md).
+
+### koko-webv2 integration pin - 2026-12-23
+
+Updated and pushed `koko-webv2` commit `6eb5048` with its
+`vendor/kokow` gitlink pinned to KokoW `715a41c`. The webv2 application passed
+both Debug and ReleaseSafe `zig build test` gates (5/5 each). Its browser smoke
+was attempted and is `BLOCKED` on this host because `google-chrome` is not
+installed; no browser PASS is claimed.
