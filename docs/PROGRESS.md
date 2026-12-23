@@ -1692,14 +1692,14 @@ The latest quick run and its checksum result are indexed in
 
 ### koko-webv2 integration pin - 2026-12-23
 
-Updated and pushed `koko-webv2` commit `b85c61b` with its
-`vendor/kokow` gitlink pinned to KokoW `2941e5f`. The webv2 application passed
+Updated and pushed `koko-webv2` commit `7c46cb0` with its
+`vendor/kokow` gitlink pinned to KokoW `b0bae9a`. The webv2 application passed
 both Debug and ReleaseSafe `zig build test` gates (5/5 each). Its browser smoke
 was attempted and is `BLOCKED` on this host because `google-chrome` is not
 installed; no browser PASS is claimed.
 
 The pin update includes the Koko-IDL lockfile synchronization and generated
-contract drift fix from KokoW `2941e5f`; the webv2 Debug and ReleaseSafe gates
+contract drift and listener-admission fixes from KokoW `b0bae9a`; the webv2 Debug and ReleaseSafe gates
 were rerun after updating the gitlink and passed 5/5 each.
 
 ### Runtime admission backlog fix - 2026-12-23
