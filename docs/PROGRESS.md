@@ -1544,6 +1544,22 @@ present, while the captured binary SHA remains the measurement-time identity.
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 | `git diff --check` | PASS |
 
+### Post-push quick benchmark on core stabilization - 2026-12-23
+
+The complete quick workload contract was rerun on the pushed runtime commit.
+All 21 observations and 144,489 requests were successful, and the evidence
+bundle validated with checksums. The workload run is PASS; regression baseline
+comparison remains INCONCLUSIVE because no verified baseline was supplied.
+
+| Command / artifact | Result |
+|---|---|
+| `zig build perf-quick` | PASS workload: 21/21 observations, 144,489/144,489 successful, 0 failed |
+| tracked report | [`docs/PERFORMANCE_BENCHMARK_2026-12-23.md`](PERFORMANCE_BENCHMARK_2026-12-23.md) |
+| raw run directory | `benchmarks/performance/results/2026-12-23T05-25-10-675Z_kokow_win32_7cac853d` |
+| evidence validation | PASS: 0 errors, checksums verified |
+| baseline comparison | INCONCLUSIVE: no verified baseline supplied |
+| cleanup | PASS: no `kokow-perf-server` process remained |
+
 ### Core stabilization: bounded handler-slot waits - 2026-12-23
 
 The runtime no longer waits on a full handler semaphore with an uncancelable

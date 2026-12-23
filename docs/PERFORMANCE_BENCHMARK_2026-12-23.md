@@ -5,6 +5,10 @@ measurement artifacts remain in the ignored `benchmarks/performance/results/`
 directory; the phase reports below are tracked and pushed so the evidence is
 available even when raw results are not committed.
 
+The post-core-stabilization quick verification is recorded below as a separate
+run on commit `9daf8dd`; it does not overwrite the earlier full standard matrix
+or its retained failures.
+
 ## Source and host
 
 - Current repository HEAD after the evidence metadata fix: `4747ec3`
@@ -76,3 +80,23 @@ repeat per scenario. It is a matrix-coverage smoke, not the official
   during the task.
 - Allocation counts, hardware counters, Linux/macOS native execution and the
   literal full stress profile remain `NOT_MEASURED`/`NOT_RUN`.
+
+## Post-core-stabilization quick verification
+
+The quick profile was rerun after the handler-slot and terminal-timeout fixes
+were pushed. It covered the complete 21-workload quick contract and produced a
+verified evidence bundle. The workload result is PASS; baseline comparison is
+INCONCLUSIVE because this invocation was not supplied a verified regression
+baseline.
+
+| Field | Result |
+|---|---|
+| Commit | `9daf8dd50f3d96a4c0a7d2011842ac291d2c73fb` |
+| Run directory | `benchmarks/performance/results/2026-12-23T05-25-10-675Z_kokow_win32_7cac853d` |
+| Workloads / observations | 21 / 21 |
+| Attempted / successful / failed | 144,489 / 144,489 / 0 |
+| Evidence validation | PASS; checksums verified; 0 errors |
+| Peak RSS | 5,640,192 bytes |
+| Median first-response startup | 114.188 ms |
+| Baseline comparison | INCONCLUSIVE: no verified baseline supplied |
+| Cleanup | PASS: no `kokow-perf-server` process remained |
