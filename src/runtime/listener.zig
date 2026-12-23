@@ -12,6 +12,7 @@ const Threaded = std.Io.Threaded;
 const is_windows = builtin.os.tag == .windows;
 
 pub const Error = error{
+    InvalidBacklog,
     AddressInUse,
     AccessDenied,
     AddressUnavailable,
@@ -21,13 +22,21 @@ pub const Error = error{
 
 /// The caller releases the result with `close`, not with `Server.deinit`.
 pub fn listen(address: net.IpAddress) Error!net.Server {
+    return listenWithBacklog(address, net.default_kernel_backlog);
+}
+
+/// Opens a listener with an explicit pending-connection budget. The default
+/// wrapper preserves std.Io's platform default for callers that do not own a
+/// runtime admission policy.
+pub fn listenWithBacklog(address: net.IpAddress, kernel_backlog: u31) Error!net.Server {
+    if (kernel_backlog == 0) return error.InvalidBacklog;
     var storage: Threaded.PosixAddress = undefined;
     const length = Threaded.addressToPosix(&address, &storage);
     const family = Threaded.posixAddressFamily(&address);
     const socket = if (is_windows)
-        try windows.open(family, &storage, length)
+        try windows.open(family, &storage, length, kernel_backlog)
     else
-        try unix.open(family, &storage, length);
+        try unix.open(family, &storage, length, kernel_backlog);
     const defaults: net.IpAddress.ListenOptions = .{};
     return .{
         .socket = .{ .handle = socket, .address = Threaded.addressFromPosix(&storage) },
@@ -43,7 +52,7 @@ pub fn close(io: std.Io, server: *net.Server) void {
 }
 
 const unix = struct {
-    fn open(family: posix.sa_family_t, storage: *Threaded.PosixAddress, length: posix.socklen_t) Error!posix.socket_t {
+    fn open(family: posix.sa_family_t, storage: *Threaded.PosixAddress, length: posix.socklen_t, kernel_backlog: u31) Error!posix.socket_t {
         const system = posix.system;
         const created = system.socket(family, posix.SOCK.STREAM, posix.IPPROTO.TCP);
         if (posix.errno(created) != .SUCCESS) return error.SystemResources;
@@ -57,7 +66,7 @@ const unix = struct {
         if (posix.errno(system.setsockopt(socket, posix.SOL.SOCKET, posix.SO.REUSEADDR, std.mem.asBytes(&enabled), @sizeOf(c_int))) != .SUCCESS)
             return error.Unexpected;
         try check(system.bind(socket, &storage.any, length));
-        try check(system.listen(socket, net.default_kernel_backlog));
+        try check(system.listen(socket, @intCast(kernel_backlog)));
         var actual = length;
         try check(system.getsockname(socket, &storage.any, &actual));
         return socket;
@@ -94,7 +103,7 @@ const windows = struct {
         pub extern "ws2_32" fn closesocket(socket: usize) callconv(.winapi) c_int;
     };
 
-    fn open(family: posix.sa_family_t, storage: *Threaded.PosixAddress, length: posix.socklen_t) Error!Socket {
+    fn open(family: posix.sa_family_t, storage: *Threaded.PosixAddress, length: posix.socklen_t, kernel_backlog: u31) Error!Socket {
         // Larger than WSADATA on every architecture. Calls are reference
         // counted and paired with WSACleanup in `release`.
         var data: [1024]u8 align(8) = undefined;
@@ -106,7 +115,7 @@ const windows = struct {
         const enabled: c_int = 1;
         try check(ws2.setsockopt(socket, sol_socket, so_exclusive_address, &enabled, @sizeOf(c_int)));
         try check(ws2.bind(socket, &storage.any, @intCast(length)));
-        try check(ws2.listen(socket, net.default_kernel_backlog));
+        try check(ws2.listen(socket, @intCast(kernel_backlog)));
         var actual: c_int = @intCast(length);
         try check(ws2.getsockname(socket, &storage.any, &actual));
         return @ptrFromInt(socket);
@@ -168,6 +177,10 @@ test "listener supports IPv4 wildcard port zero" {
     var server = try listen(.{ .ip4 = .unspecified(0) });
     defer close(io, &server);
     try std.testing.expect(server.socket.address.getPort() != 0);
+}
+
+test "listener rejects an empty backlog" {
+    try std.testing.expectError(error.InvalidBacklog, listenWithBacklog(.{ .ip4 = .loopback(0) }, 0));
 }
 
 test "listener supports IPv6 loopback when the host exposes it" {

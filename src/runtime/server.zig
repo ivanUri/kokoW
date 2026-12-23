@@ -752,6 +752,17 @@ fn logListenFailure(address: std.Io.net.IpAddress, err: anyerror) void {
     if (builtin.is_test) std.log.debug(format, .{ address, @errorName(err), hint }) else std.log.err(format, .{ address, @errorName(err), hint });
 }
 
+fn listenerBacklog(options: Options) u31 {
+    // The accept loop owns the pending connection budget separately from the
+    // worker pool. Cover both active connection threads and tasks waiting in
+    // the bounded queue, while preserving the standard minimum backlog.
+    const max_backlog: usize = std.math.maxInt(u31);
+    const queue = @min(options.queue_capacity, max_backlog);
+    const worker = @min(options.connection_threads, max_backlog);
+    const combined = if (worker > max_backlog - queue) max_backlog else worker + queue;
+    return @intCast(@max(@as(usize, std.Io.net.default_kernel_backlog), combined));
+}
+
 /// Accepts streams and transfers each accepted stream to the bounded worker
 /// pool. The runtime owns each accepted stream exactly once: either the task
 /// owns it after submission, or this function closes it on rejection.
@@ -785,7 +796,7 @@ pub fn serveWithShutdown(
 ) !void {
     try options.validate();
     if (options.health) |state| state.markStarting();
-    var listener = listening.listen(address) catch |err| {
+    var listener = listening.listenWithBacklog(address, listenerBacklog(options)) catch |err| {
         if (options.health) |state| state.markFailed();
         logListenFailure(address, err);
         return err;
@@ -952,6 +963,11 @@ test "runtime server validates options and dispatches through an interface" {
     try handleOne(dispatcher, std.testing.allocator, &reader, &output.writer, .{});
     try std.testing.expect(std.mem.find(u8, output.written(), "200 OK") != null);
     try std.testing.expectError(error.InvalidWorkerLimit, (Options{ .max_workers = 0 }).validate());
+}
+
+test "listener backlog covers connection threads and queued admission" {
+    try std.testing.expectEqual(@as(u31, 384), listenerBacklog(.{ .connection_threads = 128, .queue_capacity = 256 }));
+    try std.testing.expectEqual(@as(u31, std.Io.net.default_kernel_backlog), listenerBacklog(.{ .connection_threads = 1, .queue_capacity = 1 }));
 }
 
 test "runtime options reject an overflowing chunked body sentinel" {
