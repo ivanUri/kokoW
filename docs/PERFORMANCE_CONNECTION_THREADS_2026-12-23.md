@@ -85,3 +85,25 @@ made by this evidence-only task.
 
 Native Linux/macOS execution was not available in this workspace; cross-build
 evidence does not replace native execution.
+
+## Follow-up isolation of the c=256 failure
+
+The original c=256 matrix intentionally covered five payload sizes. Its one
+failed observation was the 1 MiB payload, with `connect ETIMEDOUT` errors while
+the server was still entering the high-throughput state; the 128-byte,
+1 KiB, 10 KiB and 100 KiB observations had zero failures.
+
+To distinguish connection admission from large-response warm-up, the same
+source and runner were executed with one payload size at a time:
+
+| Scenario | Result | Attempted / successful / failed | p50 / p95 / p99 | Raw run |
+|---|---|---:|---:|---|
+| c=256, 128 B, 2 s warm-up, 3 repeats | PASS | 58,431 / 58,431 / 0 | 22.9066–26.7548 / 27.3127–42.8654 / 51.9942–87.9077 ms | `2026-12-23T09-32-43-351Z_kokow_win32_9fe07326` |
+| c=256, 1 MiB, 2 s warm-up, 3 repeats | FAIL: first repeat only | 60,714 / 60,666 / 48 | first repeat p50/p95/p99 22.9066/32.1989/97.2095 ms | `2026-12-23T09-33-20-258Z_kokow_win32_1b617030` |
+| c=256, 1 MiB, 10 s warm-up, 1 repeat | PASS | 18,457 / 18,457 / 0 | 24.1261 / 43.7471 / 84.4386 ms | `2026-12-23T09-34-00-868Z_kokow_win32_09269f7b` |
+
+The isolated results support a warm-up/startup capacity boundary for the 1 MiB
+response, not a general failure to admit 256 small connections. The default
+thread topology remains unchanged. This does not erase the original matrix
+FAIL; it explains the observed failure and supplies a reproducible mitigation
+for measurement (`10 s` warm-up), not a runtime behavior change.

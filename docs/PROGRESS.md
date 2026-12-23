@@ -1605,6 +1605,54 @@ is released exactly once.
 | `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 196/196 on Windows x64, Zig 0.17.1 |
 | `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
 
+### CI generated-contract drift fix - 2026-12-23
+
+Investigated workflow run `51259184011`. The `postgres-crud` job passed
+generation, compilation and 13/13 application tests, then failed only because
+`git diff --exit-code -- koko-app/generated` detected two stale contract files.
+The pinned compiler-generated output adds the canonical
+`__koko_idl_BigInt` helper to `health.contract.zig` and `watch.contract.zig`.
+The files were regenerated; no generated code was hand-edited.
+
+| Check | Result |
+|---|---|
+| Koko-IDL remote pin | `7c399db14b21a8d2453f98cf5666854e29107370`, exact Zig package hash recorded in all consumers |
+| `zig build generate` in `koko-app` | PASS; generated BigInt declarations present |
+| two consecutive generation hashes | PASS; contracts, mappings, OpenAPI and SDK outputs identical |
+| `node tools/codegen/check.ts` | PASS: deterministic HTTP/OpenAPI/TypeScript output |
+| `node tools/codegen/client-check.ts` | PASS |
+| `zig build -Dwith-idl=true idl-check --summary all` | PASS: 2/2 |
+| `koko-app: zig build generate test --summary all` | PASS: 13/13 |
+| `examples/koko-api: zig build generate test --summary all` | PASS: 11/11 |
+
+The CI generated-diff assertion remains enabled. The dependency decision and
+rollback rule are recorded in ADR-0072.
+
+### Runtime body-limit overflow guard - 2026-12-23
+
+Configuration now rejects `usize.max` as a body limit because the bounded
+chunked reader needs one sentinel byte (`max_body_bytes + 1`) to detect an
+oversized body. This closes an integer-overflow path before allocation while
+leaving the normal body fast path unchanged. Regression coverage exists in
+`src/core/config.zig` and `src/runtime/server.zig`.
+
+| Check | Result |
+|---|---|
+| `zig test src/core/config.zig` | PASS: 2/2 |
+| `zig build test --summary all` | PASS after integration |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS after integration |
+
+### Connection-capacity follow-up - 2026-12-23
+
+The c=256 failure was isolated by payload and warm-up. c=256 with 128-byte
+payload passed 3/3 with zero failures. c=256 with 1 MiB payload failed only on
+the first repeat under a 2-second warm-up (48 connect timeouts), then passed
+the remaining repeats; the same 1 MiB scenario passed with a 10-second
+warm-up. The original five-payload matrix remains recorded as FAIL, while the
+follow-up indicates a large-response warm-up boundary rather than a general
+small-connection admission failure. See
+[`docs/PERFORMANCE_CONNECTION_THREADS_2026-12-23.md`](PERFORMANCE_CONNECTION_THREADS_2026-12-23.md).
+
 ### P1 connection/thread capacity evidence - 2026-12-23
 
 Added a focused, reproducible Performance Lab matrix at concurrency 1, 32,

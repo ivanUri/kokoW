@@ -138,7 +138,7 @@
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["KokoW maps generated types without duplicating the IDL compiler", "Generated contract compatibility is tested independently"],
-      "actual_evidence": ["src/contract/idl.zig", "src/contract/http.zig", "build.zig", "examples/koko-api/contracts/echo.idl", "examples/koko-api/contracts/echo.http.json", "examples/koko-api/contracts/echo_test.zig", "examples/koko-api/contracts/path-query_test.zig", "examples/koko-api/contracts/items.idl", "examples/koko-api/sdk-smoke.ts", "tests/contract/http_mapping.zig", "docs/architecture/adr/0003-contract-field-validation.md", "docs/architecture/adr/0004-multi-operation-http-mapping.md"],
+      "actual_evidence": ["src/contract/idl.zig", "src/contract/http.zig", "build.zig", "build.zig.zon", "koko-app/build.zig.zon", "koko-app/generated/health.contract.zig", "koko-app/generated/watch.contract.zig", "examples/koko-api/contracts/echo.idl", "examples/koko-api/contracts/echo.http.json", "examples/koko-api/contracts/echo_test.zig", "examples/koko-api/contracts/path-query_test.zig", "examples/koko-api/contracts/items.idl", "examples/koko-api/sdk-smoke.ts", "tests/contract/http_mapping.zig", "docs/architecture/adr/0003-contract-field-validation.md", "docs/architecture/adr/0004-multi-operation-http-mapping.md", "docs/architecture/adr/0072-koko-idl-pin-and-generated-artifacts.md"],
       "blockers": []
     },
     {

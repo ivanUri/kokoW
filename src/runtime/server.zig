@@ -173,7 +173,9 @@ pub const Options = struct {
     }
 
     pub fn validate(self: Options) !void {
-        if (self.max_body_bytes == 0) return error.InvalidBodyLimit;
+        // Chunked request admission uses one sentinel byte to detect an
+        // oversized body; reject the only value for which max + 1 overflows.
+        if (self.max_body_bytes == 0 or self.max_body_bytes == std.math.maxInt(usize)) return error.InvalidBodyLimit;
         if (self.max_headers == 0 or self.max_headers > max_headers) return error.InvalidHeaderLimit;
         if (self.max_response_headers == 0 or self.max_response_headers > max_response_headers) return error.InvalidResponseHeaderLimit;
         if (self.max_connections) |limit| if (limit == 0) return error.InvalidConnectionLimit;
@@ -950,6 +952,10 @@ test "runtime server validates options and dispatches through an interface" {
     try handleOne(dispatcher, std.testing.allocator, &reader, &output.writer, .{});
     try std.testing.expect(std.mem.find(u8, output.written(), "200 OK") != null);
     try std.testing.expectError(error.InvalidWorkerLimit, (Options{ .max_workers = 0 }).validate());
+}
+
+test "runtime options reject an overflowing chunked body sentinel" {
+    try std.testing.expectError(error.InvalidBodyLimit, (Options{ .max_body_bytes = std.math.maxInt(usize) }).validate());
 }
 
 test "invalid replaced streaming response is released before serialization" {

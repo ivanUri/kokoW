@@ -102,7 +102,7 @@ owns the destination stream.
 | `routing` | route registration, matching, params, bounded path normalization and query decoding | socket/transport details |
 | `middleware` | ordered request/response interception contracts, borrowed request helpers and high-level response conveniences | socket access and business persistence |
 | `services` | typed registry and service lifecycle contracts | global mutable application state |
-| `contract` | Koko IDL adapter boundary, versioned HTTP mapping, field validation and generated contract consumption | a duplicate IDL compiler or HTTP server |
+| `contract` | Koko IDL adapter boundary, versioned HTTP mapping, field validation and generated contract consumption; compiler revision is pinned at build time | a duplicate IDL compiler or HTTP server |
 | `security` | security policy interfaces and enforcement adapters | mandatory provider dependencies in core |
 | `web` | web-facing adapters, compile-time HTML rendering, HTML-context validation and rendering integration points | transport internals |
 | `observability` | logging/metrics/tracing interfaces and optional sinks | request ownership or business decisions |

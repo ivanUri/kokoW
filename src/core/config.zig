@@ -30,7 +30,10 @@ pub const Config = struct {
         if (self.max_services == 0) return error.InvalidServiceLimit;
         if (self.max_headers == 0 or self.max_headers > 64) return error.InvalidHeaderLimit;
         if (self.max_response_headers == 0 or self.max_response_headers > 32) return error.InvalidResponseHeaderLimit;
-        if (self.max_body_bytes == 0) return error.InvalidBodyLimit;
+        // The HTTP chunked reader allocates one sentinel byte to distinguish
+        // an exactly-at-limit body from an oversized body. Keep that addition
+        // representable before any allocation is attempted.
+        if (self.max_body_bytes == 0 or self.max_body_bytes == std.math.maxInt(usize)) return error.InvalidBodyLimit;
         if (self.max_connections) |limit| if (limit == 0) return error.InvalidConnectionLimit;
         if (self.max_workers == 0) return error.InvalidWorkerLimit;
         if (self.connection_threads == 0) return error.InvalidConnectionThreadLimit;
@@ -53,5 +56,6 @@ test "configuration rejects unsafe or unsupported zero limits" {
     try std.testing.expectError(error.InvalidConnectionLimit, (Config{ .max_connections = 0 }).validate());
     try std.testing.expectError(error.InvalidWorkerLimit, (Config{ .max_workers = 0 }).validate());
     try std.testing.expectError(error.InvalidQueueLimit, (Config{ .queue_capacity = 0 }).validate());
+    try std.testing.expectError(error.InvalidBodyLimit, (Config{ .max_body_bytes = std.math.maxInt(usize) }).validate());
     try std.testing.expectError(error.InvalidReadTimeout, (Config{ .read_timeout_ms = 0 }).validate());
 }

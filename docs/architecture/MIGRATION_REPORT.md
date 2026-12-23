@@ -415,3 +415,18 @@ runtime file as a build module; it depends only on the standard library.
 
 Upgraded the Koko-IDL revision and passed `--utf8-strings` in every build script
 (ADR-0070). No module dependency or required path changed.
+
+## Koko-IDL generated artifact synchronization - 2026-12-23
+
+CI run `51259184011` exposed stale committed `koko-app` contract artifacts:
+`zig build generate` added the compiler-owned `__koko_idl_BigInt` declaration to
+both native contracts, and the existing CI drift check correctly stopped the
+job. Koko-IDL is now pinned to remote commit
+`7c399db14b21a8d2453f98cf5666854e29107370` with its exact package hash, and
+the contracts were regenerated rather than edited manually (ADR-0072).
+
+The root, application, example and CLI template lockfiles use the same pin.
+Two consecutive generations produced identical SHA-256 values for contracts,
+HTTP mappings, OpenAPI and TypeScript SDK artifacts. The IDL, Koko-app and
+example tests passed with the new dependency; the CI generated-diff assertion
+remains enabled.
