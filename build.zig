@@ -80,6 +80,7 @@ pub fn build(b: *std.Build) !void {
     perf_test.addFileArg(b.path("benchmarks/performance/tests/adapters.test.ts"));
     perf_test.addFileArg(b.path("benchmarks/performance/tests/adapter-integration.test.ts"));
     perf_test.addFileArg(b.path("benchmarks/performance/tests/cross-framework.test.ts"));
+    perf_test.addFileArg(b.path("benchmarks/performance/tests/evidence.test.ts"));
     b.step("perf-test", "Run Performance Lab unit and contract tests").dependOn(&perf_test.step);
 
     const performanceCommand = struct {

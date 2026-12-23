@@ -1526,3 +1526,20 @@ Moved every build to Koko-IDL `72afa73` with `generate --utf8-strings`
 templates with no `failed command` line. An earlier run stopped on a loopback
 connect timeout; a plain Node server on this host showed the same (1 of 20
 connects). Linux and macOS were not run.
+
+### Core stabilization: cross-platform evidence validation - 2026-12-23
+
+Fixed Performance Lab evidence validation so checksum paths use canonical
+forward-slash names and a resolved run-directory boundary on every host. The
+validator now rejects traversal, duplicate checksum entries, changed bytes,
+missing checksum coverage and unlisted artifacts. Historical PASS reports no
+longer depend on the absolute binary path from the machine that created them;
+an optional binary copy inside the run directory is still verified when one is
+present, while the captured binary SHA remains the measurement-time identity.
+
+| Command | Result |
+|---|---|
+| `node --experimental-strip-types --test benchmarks/performance/tests/evidence.test.ts` | PASS: 2/2 regression tests |
+| `zig build perf-test` | PASS: 19/19 Performance Lab tests |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |
+| `git diff --check` | PASS |

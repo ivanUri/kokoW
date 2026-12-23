@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const requiredArtifacts = [
   "manifest.json",
@@ -26,6 +26,26 @@ export type EvidenceValidation = {
 
 function json(path: string): any {
   return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function filesUnder(directory: string, prefix = ""): string[] {
+  const files: string[] = [];
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...filesUnder(path, name));
+    else files.push(name.replaceAll("\\", "/"));
+  }
+  return files;
+}
+
+function artifactPath(runDir: string, artifact: string): string | undefined {
+  if (!artifact || artifact.includes("\\")) return undefined;
+  const root = resolve(runDir);
+  const candidate = resolve(root, ...artifact.split("/"));
+  const rel = relative(root, candidate);
+  if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return undefined;
+  return candidate;
 }
 
 function checkCounters(row: any, errors: string[], label: string): void {
@@ -66,9 +86,15 @@ export function validateRunEvidence(runDir: string, expectedObservationCount: nu
   if (requireCleanSource && environment.repository?.dirty === true) errors.push("verified evidence was produced from a dirty source tree");
   if (manifest.status === "PASS" && environment.binary?.sha256 === "NOT_MEASURED") errors.push("PASS run has no binary SHA-256");
   if (manifest.status === "PASS") {
-    const binaryPath = environment.binary?.path;
-    if (typeof binaryPath !== "string" || binaryPath === "NOT_MEASURED" || !existsSync(binaryPath)) errors.push("PASS run binary is missing");
-    else if (createHash("sha256").update(readFileSync(binaryPath)).digest("hex") !== environment.binary.sha256) errors.push("PASS run binary SHA-256 does not match the fingerprint");
+    const binarySha = environment.binary?.sha256;
+    if (typeof binarySha !== "string" || !/^[0-9a-f]{64}$/.test(binarySha)) errors.push("PASS run binary SHA-256 is missing or malformed");
+    const capturedBinaryArtifact = environment.binary?.artifactPath;
+    if (capturedBinaryArtifact !== undefined) {
+      const binaryPath = artifactPath(runDir, capturedBinaryArtifact);
+      if (!binaryPath) errors.push("PASS run binary artifact path escapes the run directory");
+      else if (!existsSync(binaryPath) || !statSync(binaryPath).isFile()) errors.push("PASS run binary artifact is missing");
+      else if (createHash("sha256").update(readFileSync(binaryPath)).digest("hex") !== binarySha) errors.push("PASS run binary artifact SHA-256 does not match the captured fingerprint");
+    }
   }
   if (Array.isArray(rows)) rows.forEach((row, index) => checkCounters(row, errors, `observation[${index}]`));
   const checksums = existsSync(join(runDir, "checksums.sha256")) ? verifyChecksums(runDir) : undefined;
@@ -80,13 +106,20 @@ export function verifyChecksums(runDir: string): EvidenceValidation {
   const errors: string[] = [];
   const path = join(runDir, "checksums.sha256");
   if (!existsSync(path)) return { ok: false, errors: ["missing checksums.sha256"], expectedObservationCount: 0, actualObservationCount: 0, checksumVerified: false };
+  const listed = new Set<string>();
   for (const line of readFileSync(path, "utf8").split(/\r?\n/).filter(Boolean)) {
     const match = /^([0-9a-f]{64})  (.+)$/.exec(line);
     if (!match) { errors.push(`malformed checksum line: ${line}`); continue; }
-    const artifact = join(runDir, match[2].replaceAll("/", "\\"));
-    if (!existsSync(artifact)) { errors.push(`checksum target missing: ${match[2]}`); continue; }
+    const name = match[2];
+    if (listed.has(name)) errors.push(`duplicate checksum entry: ${name}`);
+    listed.add(name);
+    const artifact = artifactPath(runDir, name);
+    if (!artifact) { errors.push(`checksum path escapes run directory or is not canonical: ${name}`); continue; }
+    if (!existsSync(artifact) || !statSync(artifact).isFile()) { errors.push(`checksum target missing: ${name}`); continue; }
     const actual = createHash("sha256").update(readFileSync(artifact)).digest("hex");
-    if (actual !== match[1]) errors.push(`checksum mismatch: ${match[2]}`);
+    if (actual !== match[1]) errors.push(`checksum mismatch: ${name}`);
   }
+  const actualFiles = filesUnder(runDir).filter(name => name !== "checksums.sha256" && name !== "evidence-validation.json");
+  for (const name of actualFiles) if (!listed.has(name)) errors.push(`artifact is not covered by checksums: ${name}`);
   return { ok: errors.length === 0, errors, expectedObservationCount: 0, actualObservationCount: 0, checksumVerified: errors.length === 0 };
 }
