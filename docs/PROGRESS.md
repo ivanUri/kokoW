@@ -1570,8 +1570,8 @@ pool from holding expired requests or shutdown tasks indefinitely.
 
 | Command | Result |
 |---|---|
-| `zig build test --summary all` | PASS: 190/190 on Windows x64, Zig 0.17.1 |
-| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 193/193 on Windows x64, Zig 0.17.1 |
+| `zig build test --summary all` | PASS: 196/196 on Windows x64, Zig 0.17.1 |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 196/196 on Windows x64, Zig 0.17.1 |
 | handler-slot deadline regression | PASS: request expires while all permits are occupied |
 | handler-slot cancellation regression | PASS: cancellation is observed while all permits are occupied |
 | `git diff --check` | PASS |
@@ -1588,3 +1588,19 @@ deadline failure. The rule and rollback impact are recorded in ADR-0071.
 | `zig test src/runtime/socket.zig --test-filter socket` | PASS: 12/12 on Windows x64, Zig 0.17.1 |
 | timeout reuse regression | PASS: a timed-out read rejects subsequent writes on the active backend |
 | pending cancellation / concurrent close regressions | PASS: read and write cancellation plus two racing close callers complete safely |
+
+### Core stabilization: listener and streaming cleanup coverage - 2026-12-23
+
+The existing exclusive listener implementation was retained and tested across
+IPv4 wildcard, IPv6 loopback, port-zero allocation, busy-port refusal and
+TIME_WAIT restart. Runtime response cleanup also now has a regression for a
+valid streaming response whose callback fails during serialization; its owner
+is released exactly once.
+
+| Command / regression | Result |
+|---|---|
+| `zig test src/runtime/listener.zig` | PASS: 4/4 on Windows x64, Zig 0.17.1 |
+| streaming callback failure ownership regression | PASS: response owner released once |
+| `zig build test --summary all` | PASS: 196/196 on Windows x64, Zig 0.17.1 |
+| `zig build -Doptimize=ReleaseSafe test --summary all` | PASS: 196/196 on Windows x64, Zig 0.17.1 |
+| `node scripts/architecture.ts` | PASS: 0 errors, 0 warnings |

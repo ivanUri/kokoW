@@ -162,3 +162,25 @@ test "a port can be bound again after serving a connection" {
     var second = try listen(address);
     close(io, &second);
 }
+
+test "listener supports IPv4 wildcard port zero" {
+    const io = std.testing.io;
+    var server = try listen(.{ .ip4 = .unspecified(0) });
+    defer close(io, &server);
+    try std.testing.expect(server.socket.address.getPort() != 0);
+}
+
+test "listener supports IPv6 loopback when the host exposes it" {
+    const io = std.testing.io;
+    var server = listen(.{ .ip6 = .loopback(0) }) catch |err| switch (err) {
+        error.AddressUnavailable, error.AccessDenied => return error.SkipZigTest,
+        else => return err,
+    };
+    defer close(io, &server);
+    try std.testing.expect(server.socket.address.getPort() != 0);
+
+    const client = try server.socket.address.connect(io, .{ .mode = .stream });
+    defer client.close(io);
+    const accepted = try server.accept(io);
+    accepted.close(io);
+}

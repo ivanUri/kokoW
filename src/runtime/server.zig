@@ -922,6 +922,25 @@ fn invalidStreamDispatch(
     };
 }
 
+fn failingStreamWrite(_: *anyopaque, _: *std.Io.Writer) anyerror!void {
+    return error.IntentionalStreamFailure;
+}
+
+fn failingStreamDispatch(
+    context: *anyopaque,
+    _: std.mem.Allocator,
+    _: http.Request,
+    _: *const cancellation.Token,
+    _: *const deadline.Deadline,
+    _: ?std.Io,
+) http.Response {
+    return http.Response.streaming("text/plain", .{
+        .context = context,
+        .write = failingStreamWrite,
+        .deinit = invalidStreamRelease,
+    });
+}
+
 test "runtime server validates options and dispatches through an interface" {
     var context: u8 = 0;
     const dispatcher: Dispatcher = .{ .context = @ptrCast(&context), .dispatch = testDispatch };
@@ -942,6 +961,16 @@ test "invalid replaced streaming response is released before serialization" {
     try handleOne(dispatcher, std.testing.allocator, &reader, &output.writer, .{});
     try std.testing.expectEqual(@as(usize, 1), state.released);
     try std.testing.expect(std.mem.find(u8, output.written(), "500 Internal Server Error") != null);
+}
+
+test "streaming callback failure releases its response owner" {
+    var state = InvalidStreamState{};
+    const dispatcher: Dispatcher = .{ .context = @ptrCast(&state), .dispatch = failingStreamDispatch };
+    var reader = std.Io.Reader.fixed("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try std.testing.expectError(error.StreamFailed, handleOne(dispatcher, std.testing.allocator, &reader, &output.writer, .{}));
+    try std.testing.expectEqual(@as(usize, 1), state.released);
 }
 
 test "shutdown controller is sticky before a listener is attached" {
