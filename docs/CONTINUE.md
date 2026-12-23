@@ -39,7 +39,7 @@ nằm trong `docs/PROGRESS.md`, feature matrix và các ADR tương ứng.
 
 ### Phase 5: đưa koko-webv2 lên production (chưa bắt đầu)
 
-- [x] Cập nhật submodule `koko-webv2/vendor/kokow` lên `2d314ca`; webv2 Debug
+- [x] Cập nhật submodule `koko-webv2/vendor/kokow` lên `2941e5f`; webv2 Debug
   và ReleaseSafe test đều PASS 5/5. Kết quả được ghi trong webv2 README và
   `docs/MIGRATION.md`.
 - [ ] Chạy `node scripts/check-browser.mjs` trong koko-webv2 và xem lại timeout
