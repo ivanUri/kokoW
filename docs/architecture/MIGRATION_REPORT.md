@@ -462,3 +462,9 @@ silent connections a new request changed from reset to answered, also with
 3000. At 500 keep-alive clients on Linux, failed requests changed from 28310 to
 0 and throughput from about 6400-7600 to 9600 requests per second. At 10 to 190
 clients throughput was within 8% of before; one client alone was 9-16% slower.
+
+## Precomputed asset store - 2026-12-25
+
+ADR-0075 adds `web.assets.Store` and `web.assets.version`, and makes
+`assets.handler` compute each digest once. Ownership stays inside the web
+module; no dependency edge changed.

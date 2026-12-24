@@ -15,6 +15,11 @@ here under **Changed**.
 
 ### Changed
 
+- `web.assets.handler` computes each ETag once instead of on every request, and
+  no longer needs a raised branch quota for larger manifests (ADR-0075).
+- Added `web.assets.Store` for gzip, ETags and versioned immutable URLs on files
+  prepared at startup, and `web.assets.version` (ADR-0075).
+
 - On Linux and Windows, connections waiting for a request no longer hold a
   connection thread; up to 4096 can wait (ADR-0074).
 

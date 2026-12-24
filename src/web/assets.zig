@@ -62,47 +62,181 @@ pub const Bundle = struct {
     }
 
     /// Borrows bytes from the bundle; header allocations use the request arena.
+    /// Hashes the selected representation on every call; `handler` and `Store`
+    /// keep the digest instead.
     pub fn respond(self: Bundle, allocator: std.mem.Allocator, request: http.Request) !http.Response {
-        if (request.method != .GET and request.method != .HEAD) return .{
-            .status = .method_not_allowed,
-            .headers = &.{.{ .name = "allow", .value = "GET, HEAD" }},
-        };
-        if (!canonicalPath(request.path)) return http.Response.text("Not found").withStatus(.not_found);
+        if (refused(request)) |response| return response;
         for (self.files) |file| {
-            if (!std.mem.eql(u8, file.path, request.path)) continue;
-            const encoded = if (file.gzip != null) negotiate(request) orelse return .{
-                .status = .not_acceptable,
-                .headers = &.{ .{ .name = "vary", .value = "Accept-Encoding" }, .{ .name = "cache-control", .value = "no-store" } },
-            } else false;
-            const bytes = if (encoded) file.gzip.? else file.bytes;
-            const count: usize = 2 + @as(usize, @intFromBool(file.cache != .no_store)) +
-                @as(usize, @intFromBool(file.gzip != null)) + @as(usize, @intFromBool(encoded));
-            const headers = try allocator.alloc(http.Header, count);
-            errdefer allocator.free(headers);
-            headers[0] = .{ .name = "cache-control", .value = file.cache.value() };
-            headers[1] = .{ .name = "x-content-type-options", .value = "nosniff" };
-            var next: usize = 2;
-            if (file.gzip != null) {
-                headers[next] = .{ .name = "vary", .value = "Accept-Encoding" };
-                next += 1;
-            }
-            if (encoded) {
-                headers[next] = .{ .name = "content-encoding", .value = "gzip" };
-                next += 1;
-            }
-            if (file.cache != .no_store) {
-                var hash: [32]u8 = undefined;
-                std.crypto.hash.sha2.Sha256.hash(bytes, &hash, .{});
-                const hex = std.fmt.bytesToHex(hash, .lower);
-                const tag = try std.fmt.allocPrint(allocator, "\"{s}{s}\"", .{ &hex, if (encoded) "-gzip" else "" });
-                headers[next] = .{ .name = "etag", .value = tag };
-                if (matches(request, tag)) return .{ .status = .not_modified, .content_type = file.content_type, .headers = headers };
-            }
-            return .{ .content_type = file.content_type, .body = bytes, .headers = headers };
+            if (std.mem.eql(u8, file.path, request.path)) return serve(allocator, request, file, null);
         }
         return http.Response.text("Not found").withStatus(.not_found);
     }
 };
+
+/// Responses that do not depend on which file was asked for.
+fn refused(request: http.Request) ?http.Response {
+    if (request.method != .GET and request.method != .HEAD) return .{
+        .status = .method_not_allowed,
+        .headers = &.{.{ .name = "allow", .value = "GET, HEAD" }},
+    };
+    if (!canonicalPath(request.path)) return http.Response.text("Not found").withStatus(.not_found);
+    return null;
+}
+
+const Digest = [64]u8;
+
+fn digestOf(bytes: []const u8) Digest {
+    var hash: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(bytes, &hash, .{});
+    return std.fmt.bytesToHex(hash, .lower);
+}
+
+/// Short content identifier for cache-busting URLs such as `/app.js?v=...`.
+/// `Store` answers a request carrying the current value as immutable.
+pub fn version(bytes: []const u8) [16]u8 {
+    return digestOf(bytes)[0..16].*;
+}
+
+/// A digest computed once and shared by all request threads. The first caller
+/// publishes it; callers that race with that write compute their own copy.
+const Slot = struct {
+    state: std.atomic.Value(u8) = .init(0),
+    digest: Digest = undefined,
+
+    fn get(self: *Slot, bytes: []const u8) Digest {
+        if (self.state.load(.acquire) == 2) return self.digest;
+        const digest = digestOf(bytes);
+        if (self.state.cmpxchgStrong(0, 1, .acquire, .monotonic) == null) {
+            self.digest = digest;
+            self.state.store(2, .release);
+        }
+        return digest;
+    }
+};
+
+/// One slot for the identity bytes and one for the gzip bytes.
+const Slots = [2]Slot;
+
+fn serve(allocator: std.mem.Allocator, request: http.Request, file: File, slots: ?*Slots) !http.Response {
+    const encoded = if (file.gzip != null) negotiate(request) orelse return .{
+        .status = .not_acceptable,
+        .headers = &.{ .{ .name = "vary", .value = "Accept-Encoding" }, .{ .name = "cache-control", .value = "no-store" } },
+    } else false;
+    const bytes = if (encoded) file.gzip.? else file.bytes;
+    const count: usize = 2 + @as(usize, @intFromBool(file.cache != .no_store)) +
+        @as(usize, @intFromBool(file.gzip != null)) + @as(usize, @intFromBool(encoded));
+    const headers = try allocator.alloc(http.Header, count);
+    errdefer allocator.free(headers);
+    headers[0] = .{ .name = "cache-control", .value = file.cache.value() };
+    headers[1] = .{ .name = "x-content-type-options", .value = "nosniff" };
+    var next: usize = 2;
+    if (file.gzip != null) {
+        headers[next] = .{ .name = "vary", .value = "Accept-Encoding" };
+        next += 1;
+    }
+    if (encoded) {
+        headers[next] = .{ .name = "content-encoding", .value = "gzip" };
+        next += 1;
+    }
+    if (file.cache != .no_store) {
+        const digest = if (slots) |cached| cached[@intFromBool(encoded)].get(bytes) else digestOf(bytes);
+        const tag = try std.fmt.allocPrint(allocator, "\"{s}{s}\"", .{ &digest, if (encoded) "-gzip" else "" });
+        headers[next] = .{ .name = "etag", .value = tag };
+        if (matches(request, tag)) return .{ .status = .not_modified, .content_type = file.content_type, .headers = headers };
+    }
+    return .{ .content_type = file.content_type, .body = bytes, .headers = headers };
+}
+
+/// Files hashed and compressed once, when the application starts. Use it for
+/// bytes that exist only at runtime, such as prerendered pages, or to get gzip
+/// without a build step. The store owns a copy of everything it serves.
+pub const Store = struct {
+    arena: std.heap.ArenaAllocator,
+    entries: std.StringHashMapUnmanaged(*Entry),
+
+    const Entry = struct {
+        file: File,
+        version: [16]u8,
+        slots: Slots,
+    };
+
+    /// Smaller bodies fit in one packet, so compression is not worth it.
+    const min_compressed_input = 1024;
+
+    pub fn init(gpa: std.mem.Allocator, files: []const File) !Store {
+        _ = try Bundle.init(files);
+        var store: Store = .{ .arena = .init(gpa), .entries = .empty };
+        errdefer store.arena.deinit();
+        const owned = store.arena.allocator();
+        for (files) |file| {
+            var copy = file;
+            copy.path = try owned.dupe(u8, file.path);
+            copy.content_type = try owned.dupe(u8, file.content_type);
+            copy.bytes = try owned.dupe(u8, file.bytes);
+            if (file.gzip) |bytes| {
+                copy.gzip = try owned.dupe(u8, bytes);
+            } else if (compressible(file.content_type) and file.bytes.len >= min_compressed_input) {
+                const packed_bytes = try compress(gpa, file.bytes);
+                defer gpa.free(packed_bytes);
+                if (packed_bytes.len < file.bytes.len) copy.gzip = try owned.dupe(u8, packed_bytes);
+            }
+            const entry = try owned.create(Entry);
+            entry.* = .{ .file = copy, .version = version(copy.bytes), .slots = .{ .{}, .{} } };
+            _ = entry.slots[0].get(copy.bytes);
+            if (copy.gzip) |bytes| _ = entry.slots[1].get(bytes);
+            try store.entries.put(owned, copy.path, entry);
+        }
+        return store;
+    }
+
+    pub fn deinit(self: *Store) void {
+        self.arena.deinit();
+        self.* = undefined;
+    }
+
+    pub fn contains(self: *const Store, path: []const u8) bool {
+        return self.entries.contains(path);
+    }
+
+    /// Borrows bytes from the store; header allocations use the request arena.
+    pub fn respond(self: *const Store, allocator: std.mem.Allocator, request: http.Request) !http.Response {
+        if (refused(request)) |response| return response;
+        const entry = self.entries.get(request.path) orelse return http.Response.text("Not found").withStatus(.not_found);
+        var file = entry.file;
+        if (requestsVersion(request.query, &entry.version)) file.cache = .immutable;
+        return serve(allocator, request, file, &entry.slots);
+    }
+};
+
+fn requestsVersion(query: []const u8, current: []const u8) bool {
+    var pairs = std.mem.splitScalar(u8, query, '&');
+    while (pairs.next()) |pair| {
+        if (std.mem.startsWith(u8, pair, "v=") and std.mem.eql(u8, pair[2..], current)) return true;
+    }
+    return false;
+}
+
+fn compressible(content_type: []const u8) bool {
+    if (std.mem.startsWith(u8, content_type, "text/")) return true;
+    for ([_][]const u8{ "json", "xml", "javascript" }) |marker| {
+        if (std.mem.indexOf(u8, content_type, marker) != null) return true;
+    }
+    return false;
+}
+
+fn compress(gpa: std.mem.Allocator, bytes: []const u8) ![]u8 {
+    const flate = std.compress.flate;
+    var output: std.Io.Writer.Allocating = try .initCapacity(gpa, 4096);
+    defer output.deinit();
+    const window = try gpa.alloc(u8, flate.max_window_len);
+    defer gpa.free(window);
+    const compressor = try gpa.create(flate.Compress);
+    defer gpa.destroy(compressor);
+    compressor.* = try flate.Compress.init(&output.writer, window, .gzip, .best);
+    try compressor.writer.writeAll(bytes);
+    try compressor.finish();
+    return output.toOwnedSlice();
+}
 
 fn quality(raw: []const u8) u16 {
     const trimmed = std.mem.trim(u8, raw, " \t");
@@ -185,12 +319,22 @@ fn matches(request: http.Request, tag: []const u8) bool {
 /// Compile-time validated handler for explicit routes or a wildcard mount.
 /// The file paths are absolute request paths, not relative disk paths.
 pub fn handler(comptime files: []const File) chain.Handler {
-    const bundle = comptime Bundle.init(files) catch @compileError("invalid static asset manifest");
+    const bundle = comptime blk: {
+        // Validation compares every pair of paths.
+        @setEvalBranchQuota(10_000 + files.len * 2_000 + files.len * files.len * 200);
+        break :blk Bundle.init(files) catch @compileError("invalid static asset manifest");
+    };
     return struct {
-        fn serve(ctx: *context.Context) !http.Response {
-            return bundle.respond(ctx.allocator, ctx.request);
+        var slots: [files.len]Slots = @splat(.{ .{}, .{} });
+
+        fn respond(ctx: *context.Context) !http.Response {
+            if (refused(ctx.request)) |response| return response;
+            for (bundle.files, 0..) |file, i| {
+                if (std.mem.eql(u8, file.path, ctx.request.path)) return serve(ctx.allocator, ctx.request, file, &slots[i]);
+            }
+            return http.Response.text("Not found").withStatus(.not_found);
         }
-    }.serve;
+    }.respond;
 }
 
 test "asset bundle rejects traversal, duplicates and header injection" {
@@ -199,4 +343,47 @@ test "asset bundle rejects traversal, duplicates and header injection" {
     try std.testing.expectError(error.InvalidAssetPath, Bundle.init(&.{.{ .path = "/a/../b", .content_type = "text/plain", .bytes = "b" }}));
     try std.testing.expectError(error.InvalidAssetPath, Bundle.init(&.{.{ .path = "/a%2fb", .content_type = "text/plain", .bytes = "b" }}));
     try std.testing.expectError(error.InvalidAsset, Bundle.init(&.{.{ .path = "/b", .content_type = "text/plain\r\n", .bytes = "b" }}));
+}
+
+test "store compresses once, revalidates and serves versioned URLs as immutable" {
+    const allocator = std.testing.allocator;
+    const line = "<p>hello</p>\n";
+    var repeated: [line.len * 200]u8 = undefined;
+    for (0..200) |i| @memcpy(repeated[i * line.len ..][0..line.len], line);
+    const body: []const u8 = &repeated;
+    var store = try Store.init(allocator, &.{
+        .{ .path = "/page", .content_type = "text/html; charset=utf-8", .bytes = body, .cache = .revalidate },
+        .{ .path = "/photo.png", .content_type = "image/png", .bytes = body, .cache = .revalidate },
+    });
+    defer store.deinit();
+    var arena = std.heap.ArenaAllocator.init(allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    const gzip_request = try http.Request.init(.GET, "/page", &.{.{ .name = "accept-encoding", .value = "gzip" }}, "");
+    const packed_response = try store.respond(a, gzip_request);
+    try std.testing.expect(packed_response.body.len < body.len);
+    var input: std.Io.Reader = .fixed(packed_response.body);
+    var window: [std.compress.flate.max_window_len]u8 = undefined;
+    var decompressor: std.compress.flate.Decompress = .init(&input, .gzip, &window);
+    const unpacked = try decompressor.reader.allocRemaining(a, .unlimited);
+    try std.testing.expectEqualStrings(body, unpacked);
+
+    const plain = try store.respond(a, try http.Request.init(.GET, "/page", &.{}, ""));
+    try std.testing.expectEqualStrings(body, plain.body);
+    try std.testing.expectEqualStrings("public, max-age=0, must-revalidate", plain.headers[0].value);
+    const tag = plain.headers[plain.headers.len - 1].value;
+    const again = try store.respond(a, try http.Request.init(.GET, "/page", &.{.{ .name = "if-none-match", .value = tag }}, ""));
+    try std.testing.expectEqual(http.Status.not_modified, again.status);
+
+    const current = version(body);
+    const target = try std.fmt.allocPrint(a, "/page?v={s}", .{&current});
+    const pinned = try store.respond(a, try http.Request.init(.GET, target, &.{}, ""));
+    try std.testing.expectEqualStrings("public, max-age=31536000, immutable", pinned.headers[0].value);
+    const stale = try store.respond(a, try http.Request.init(.GET, "/page?v=0000000000000000", &.{}, ""));
+    try std.testing.expectEqualStrings("public, max-age=0, must-revalidate", stale.headers[0].value);
+
+    const image = try store.respond(a, try http.Request.init(.GET, "/photo.png", &.{.{ .name = "accept-encoding", .value = "gzip" }}, ""));
+    try std.testing.expectEqualStrings(body, image.body);
+    try std.testing.expect(!store.contains("/missing"));
 }

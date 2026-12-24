@@ -157,12 +157,12 @@
       "module_id": "web",
       "path": "src/web",
       "responsibility": "web-facing adapters, compile-time HTML rendering and rendering integration points",
-      "public_api": ["Asset", "File", "File.gzip", "Bundle", "assets.handler", "files.Download", "uploads.Store", "api_docs.handler", "template.Template", "template.Layout", "template.Component", "template.Partial", "template.StaticPage", "template.StaticPage.responseWithContentType", "template.TrustedHtml", "template.SafeUrl", "template.SafeUrl.initComptime"],
+      "public_api": ["Asset", "File", "File.gzip", "Bundle", "assets.handler", "assets.Store", "assets.version", "files.Download", "uploads.Store", "api_docs.handler", "template.Template", "template.Layout", "template.Component", "template.Partial", "template.StaticPage", "template.StaticPage.responseWithContentType", "template.TrustedHtml", "template.SafeUrl", "template.SafeUrl.initComptime"],
       "allowed_dependencies": ["core", "http", "routing", "middleware", "contract"],
       "implementation_status": "implemented",
       "test_status": "verified",
       "acceptance_criteria": ["Frontend integration is optional and does not enter the native runtime by default"],
-      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0053-static-page-fail-closed.md", "docs/architecture/adr/0056-static-page-media-types.md", "docs/architecture/adr/0058-template-root-scope-and-search-cost.md", "tests/integration/http_server.zig", "tests/compile_fail/run.js", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md"],
+      "actual_evidence": ["src/web/assets.zig", "src/web/api_docs.zig", "src/web/root.zig", "src/web/template.zig", "docs/architecture/adr/0028-optional-openapi-explorer.md", "docs/architecture/adr/0048-native-html-rendering-engine.md", "docs/architecture/adr/0049-template-context-and-stream-ownership.md", "docs/architecture/adr/0053-static-page-fail-closed.md", "docs/architecture/adr/0056-static-page-media-types.md", "docs/architecture/adr/0058-template-root-scope-and-search-cost.md", "tests/integration/http_server.zig", "tests/compile_fail/run.js", "docs/architecture/adr/0023-static-manifest-and-bounded-multipart.md", "src/web/files.zig", "src/web/uploads.zig", "docs/architecture/adr/0043-precompressed-public-assets.md", "docs/architecture/adr/0075-precomputed-asset-store.md"],
       "blockers": []
     },
     {

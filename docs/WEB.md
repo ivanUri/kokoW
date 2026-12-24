@@ -26,6 +26,15 @@ prebuilt representation. The server selects it according to Accept-Encoding
 and sends Vary plus a representation-specific validator. Identity remains
 available to clients that omit compression support.
 
+## Files prepared at startup
+
+`web.assets.Store.init(allocator, files)` copies the files once, computes their
+ETags and adds gzip for text, JSON, XML and JavaScript of 1 KiB or more. Use it
+for embedded assets or for pages rendered at startup that do not change while
+the process runs. `store.respond(allocator, request)` serves them without
+hashing again. A request with `?v=` set to `web.assets.version(bytes)` is
+cached as immutable; any other value keeps the file's own cache policy.
+
 ## Multipart forms and file uploads
 
 The transport already enforces the maximum request body size. Once a complete
