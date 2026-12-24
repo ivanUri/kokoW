@@ -1723,3 +1723,15 @@ queue capacity, buffer ownership or timeout semantics.
 
 The existing benchmark's `--payload 1048576` on `http.plaintext` is not a 1 MiB
 response test; this distinction is recorded in the performance report.
+
+### Precomputed asset store - 2026-12-25
+
+Zig 0.17.1, Windows x64, ADR-0075.
+
+| Check | Result |
+|---|---|
+| `zig build test --summary all` | PASS: 207/207 in Debug and ReleaseSafe |
+| `zig build fmt` | PASS |
+| `zig build compile-fail` | PASS: 8 templates |
+| `node scripts/architecture.ts` | PASS |
+| `node scripts/smoke.ts` | PASS: 7/7 |
