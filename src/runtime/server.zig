@@ -16,6 +16,7 @@ const http1 = @import("../http/http1/root.zig");
 const connection = @import("connection.zig");
 const listening = @import("listener.zig");
 const health = @import("health.zig");
+const parker = @import("parker.zig");
 const observability = @import("../observability/events.zig");
 
 pub const max_headers = 64;
@@ -151,6 +152,10 @@ pub const Options = struct {
     /// reads and writes. Never fewer than `max_workers` are started.
     connection_threads: usize = core_config.default_connection_threads,
     queue_capacity: usize = 64,
+    /// Connections that may wait for a request without holding a connection
+    /// thread (ADR-0074). Beyond it, and on targets without readiness support,
+    /// a waiting connection holds a thread. `0` turns parking off.
+    max_idle_connections: usize = 4096,
     keep_alive: bool = true,
     max_requests_per_connection: ?usize = 100,
     max_connections: ?usize = null,
@@ -609,22 +614,17 @@ const DrainControl = struct {
     fn add(self: *DrainControl, task: *ConnectionTask) void {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
+        task.prev = null;
         task.next = self.first;
+        if (self.first) |first| first.prev = task;
         self.first = task;
     }
 
     fn remove(self: *DrainControl, task: *ConnectionTask) void {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        var link = &self.first;
-        while (link.*) |current| {
-            if (current == task) {
-                link.* = task.next;
-                return;
-            }
-            link = &current.next;
-        }
-        unreachable;
+        if (task.prev) |prev| prev.next = task.next else self.first = task.next;
+        if (task.next) |next| next.prev = task.prev;
     }
 
     fn cancelAll(self: *DrainControl) void {
@@ -638,23 +638,38 @@ const DrainControl = struct {
     }
 
     // Runs on the serve owner thread, leaving worker/context lifetime intact.
-    fn drain(self: *DrainControl, pool: *concurrent.Pool, timeout_ms: ?u64) void {
+    fn drain(self: *DrainControl, pool: *concurrent.Pool, idle: ?*parker.Parker, timeout_ms: ?u64) void {
         self.draining.store(true, .release);
+        const until = if (timeout_ms) |ms| deadline.Deadline.fromMilliseconds(self.io, ms) else null;
+        var expired = false;
+        // Parked connections still need the pool, so admission stays open until
+        // every one of them has been handed over or has expired.
+        if (idle) |waiting| {
+            while (waiting.pending() != 0) {
+                if (until) |limit| if (limit.isExpired(self.io)) {
+                    expired = true;
+                    break;
+                };
+                std.Io.sleep(self.io, .fromMilliseconds(5), .awake) catch {
+                    expired = true;
+                    break;
+                };
+            }
+            if (expired) self.cancelAll();
+            waiting.stop();
+        }
         pool.shutdown(.drain);
-        if (timeout_ms) |ms| {
-            const until = deadline.Deadline.fromMilliseconds(self.io, ms);
+        if (until) |limit| {
             while (true) {
                 const stats = pool.stats();
-                if (stats.queued == 0 and stats.active == 0) break;
-                if (until.isExpired(self.io)) {
+                if (!expired and stats.queued == 0 and stats.active == 0) break;
+                if (expired or limit.isExpired(self.io)) {
                     self.cancelAll();
                     pool.shutdown(.cancel_pending);
                     break;
                 }
                 std.Io.sleep(self.io, .fromMilliseconds(5), .awake) catch {
-                    self.cancelAll();
-                    pool.shutdown(.cancel_pending);
-                    break;
+                    expired = true;
                 };
             }
         }
@@ -700,9 +715,41 @@ const ConnectionTask = struct {
     http_server: std.http.Server,
     loop: http1.RequestLoop,
     requeue_after_run: bool = false,
+    park_after_run: bool = false,
+    pool: *concurrent.Pool,
+    idle: ?*parker.Parker,
+    idle_node: parker.Node = .{},
     token: cancellation.Token = .{},
+    prev: ?*ConnectionTask = null,
     next: ?*ConnectionTask = null,
+
+    fn work(self: *ConnectionTask) concurrent.Task {
+        return .{ .context = @ptrCast(self), .run = runConnection, .destroy = releaseConnection, .requeue = requeueConnection };
+    }
+
+    /// Hands the connection to the parker; `false` leaves it with the caller.
+    fn park(self: *ConnectionTask) bool {
+        const waiting = self.idle orelse return false;
+        return waiting.park(&self.idle_node, self.owned.owner.stream.socket.handle);
+    }
 };
+
+fn parkedReady(_: *anyopaque, node: *parker.Node) bool {
+    const task: *ConnectionTask = @fieldParentPtr("idle_node", node);
+    task.pool.trySubmit(task.work()) catch |err| switch (err) {
+        error.QueueFull => return false,
+        else => destroyConnection(task),
+    };
+    return true;
+}
+
+fn parkedDrop(_: *anyopaque, node: *parker.Node) void {
+    const task: *ConnectionTask = @fieldParentPtr("idle_node", node);
+    if (task.options.observability) |hooks| {
+        if (hooks.metrics) |metrics| metrics.recordTimeout();
+    }
+    destroyConnection(task);
+}
 
 fn runConnection(raw: *anyopaque) void {
     const task: *ConnectionTask = @ptrCast(@alignCast(raw));
@@ -730,7 +777,23 @@ fn requeueConnection(raw: *anyopaque) ?concurrent.Task {
     const task: *ConnectionTask = @ptrCast(@alignCast(raw));
     if (!task.requeue_after_run) return null;
     task.requeue_after_run = false;
-    return .{ .context = @ptrCast(task), .run = runConnection, .destroy = destroyConnection, .requeue = requeueConnection };
+    // Bytes already read will never make the socket readable again.
+    if (task.idle != null and task.reader.interface.bufferedLen() == 0) {
+        task.park_after_run = true;
+        return null;
+    }
+    return task.work();
+}
+
+/// Runs when the pool is done with a task: the connection is parked until its
+/// next request, or closed.
+fn releaseConnection(raw: *anyopaque) void {
+    const task: *ConnectionTask = @ptrCast(@alignCast(raw));
+    if (!task.park_after_run) return destroyConnection(task);
+    task.park_after_run = false;
+    // Once parked, another thread may already own the task.
+    if (task.park()) return;
+    task.pool.trySubmit(task.work()) catch destroyConnection(task);
 }
 
 fn destroyConnection(raw: *anyopaque) void {
@@ -818,13 +881,26 @@ pub fn serveWithShutdown(
     defer pool.deinit();
     try pool.start();
     var drain_control: DrainControl = .{ .io = io, .handler_slots = .{ .permits = options.max_workers } };
+    var parker_storage: parker.Parker = undefined;
+    var idle: ?*parker.Parker = null;
+    if (parker.supported and options.max_idle_connections != 0) {
+        parker_storage = try parker.Parker.init(io, .{ .context = @ptrCast(&drain_control), .ready = parkedReady, .drop = parkedDrop }, .{
+            .capacity = options.max_idle_connections,
+            .timeout_ms = options.request_timeout_ms,
+        });
+        errdefer parker_storage.deinit();
+        try parker_storage.start();
+        idle = &parker_storage;
+    }
+    // Declared before the drain so it outlives every user of the parker.
+    defer if (idle) |waiting| waiting.deinit();
     if (options.health) |state| state.markReady();
     defer {
         if (options.health) |state| state.markDraining();
         if (shutdown) |controller| controller.requested.store(true, .release);
         releaseListener(io, &listener, shutdown);
         listener_released = true;
-        drain_control.drain(&pool, options.shutdown_timeout_ms);
+        drain_control.drain(&pool, idle, options.shutdown_timeout_ms);
     }
 
     var accepted: usize = 0;
@@ -857,6 +933,8 @@ pub fn serveWithShutdown(
             .dispatcher = dispatcher,
             .options = options,
             .control = &drain_control,
+            .pool = &pool,
+            .idle = idle,
             .reader = undefined,
             .writer = undefined,
             .http_server = undefined,
@@ -877,12 +955,8 @@ pub fn serveWithShutdown(
             return err;
         };
         drain_control.add(task);
-        pool.trySubmit(.{
-            .context = @ptrCast(task),
-            .run = runConnection,
-            .destroy = destroyConnection,
-            .requeue = requeueConnection,
-        }) catch {
+        if (task.park()) continue;
+        pool.trySubmit(task.work()) catch {
             if (options.observability) |hooks| {
                 if (hooks.metrics) |metrics| {
                     metrics.recordQueueRejection();
@@ -1283,6 +1357,85 @@ test "handlers never run concurrently beyond max_workers" {
     try fixture.entered.waitTimeout(io, connection.timeoutFromMilliseconds(2000));
     try std.Io.sleep(io, .fromMilliseconds(100), .awake);
     try std.testing.expectEqual(@as(usize, 1), fixture.running.load(.acquire));
+}
+
+fn sendRequests(peer: std.Io.net.Stream, count: usize) !void {
+    var buffer: [256]u8 = undefined;
+    var writer = peer.writer(std.testing.io, &buffer);
+    for (0..count) |_| try writer.interface.writeAll("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    try writer.interface.flush();
+}
+
+fn expectResponses(reader: *std.Io.Reader, count: usize) !void {
+    while (std.mem.count(u8, reader.buffered(), "finished") < count) try reader.fillMore();
+    reader.tossBuffered();
+}
+
+test "silent connections do not hold connection threads" {
+    if (!parker.supported) return error.SkipZigTest;
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 100, .request_timeout_ms = 5000, .connection_threads = 1, .release = .init(true) };
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        controller.request();
+        thread.join();
+    }
+    var silent: [8]std.Io.net.Stream = undefined;
+    var opened: usize = 0;
+    defer for (silent[0..opened]) |peer| peer.close(io);
+    for (&silent) |*peer| {
+        peer.* = try fixture.connect();
+        opened += 1;
+    }
+    const started = std.Io.Clock.now(.awake, io).nanoseconds;
+    const peer = try fixture.connect();
+    defer peer.close(io);
+    var buffer: [2048]u8 = undefined;
+    var reader = peer.reader(io, &buffer);
+    try sendRequests(peer, 1);
+    try expectResponses(&reader.interface, 1);
+    // Far below the deadline a silent peer would have held the only thread for.
+    try std.testing.expect(std.Io.Clock.now(.awake, io).nanoseconds - started < 2 * std.time.ns_per_s);
+}
+
+test "a parked keep-alive connection serves later and pipelined requests" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 100, .request_timeout_ms = 2000, .connection_threads = 1, .release = .init(true) };
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        controller.request();
+        thread.join();
+    }
+    const peer = try fixture.connect();
+    defer peer.close(io);
+    var buffer: [4096]u8 = undefined;
+    var reader = peer.reader(io, &buffer);
+    for (0..3) |_| {
+        try std.Io.sleep(io, .fromMilliseconds(30), .awake);
+        try sendRequests(peer, 1);
+        try expectResponses(&reader.interface, 1);
+    }
+    // The second request is already buffered when the first response ends.
+    try sendRequests(peer, 2);
+    try expectResponses(&reader.interface, 2);
+}
+
+test "a parked connection that stays silent is closed at the request deadline" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 100, .request_timeout_ms = 100, .release = .init(true) };
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        controller.request();
+        thread.join();
+    }
+    const peer = try fixture.connect();
+    defer peer.close(io);
+    var buffer: [128]u8 = undefined;
+    var reader = peer.reader(io, &buffer);
+    try std.testing.expectError(error.EndOfStream, reader.interface.takeByte());
 }
 
 var released_files: usize = 0;

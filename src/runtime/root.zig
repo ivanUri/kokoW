@@ -9,6 +9,7 @@ pub const signals = @import("signals.zig");
 pub const socket = @import("socket.zig");
 pub const transport = @import("transport.zig");
 pub const health = @import("health.zig");
+pub const parker = @import("parker.zig");
 
 test {
     _ = cancellation;
@@ -21,4 +22,5 @@ test {
     _ = socket;
     _ = transport;
     _ = health;
+    _ = parker;
 }

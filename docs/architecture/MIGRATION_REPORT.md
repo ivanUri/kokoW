@@ -445,3 +445,20 @@ Evidence: KokoW `0ab112b`, `zig test src/runtime/listener.zig` (5/5),
 `zig test src/runtime/socket.zig` (12/12), `zig test src/runtime/concurrent.zig`
 (6/6), and the before/after run records in
 `docs/PERFORMANCE_CONNECTION_THREADS_2026-12-23.md`.
+
+## Parked idle connections - 2026-12-25
+
+`runtime/parker.zig` watches connections that are waiting for a request, so
+they no longer hold connection threads. It stays inside the runtime module and
+adds no dependency. See ADR-0074.
+
+Evidence, Zig 0.17.1: `zig build test` 209/209 in Debug and
+ReleaseSafe on Windows x64 and on Alpine x86_64 under
+WSL2; loopback HTTP smoke 7/7 on both; POSIX shutdown smoke on Linux;
+WebSocket smoke on Windows. macOS was not run.
+
+Same-host Debug measurement of the Koko website, before and after: with 200
+silent connections a new request changed from reset to answered, also with
+3000. At 500 keep-alive clients on Linux, failed requests changed from 28310 to
+0 and throughput from about 6400-7600 to 9600 requests per second. At 10 to 190
+clients throughput was within 8% of before; one client alone was 9-16% slower.

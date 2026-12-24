@@ -314,6 +314,8 @@ Request head and body share one absolute read deadline, and socket timeouts are
 finite by default; see [ADR 0065](adr/0065-absolute-request-read-deadline.md).
 Connection threads are bounded separately from handler slots; see
 [ADR 0066](adr/0066-connection-threads-and-response-resources.md).
+Waiting connections are parked outside those threads by `runtime/parker.zig`;
+see [ADR 0074](adr/0074-park-idle-connections.md).
 Cancellation is terminal and shuts down both socket directions before the
 runtime releases the handle, so blocked Windows reads can join safely; see
 [ADR 0059](adr/0059-cancellation-shutdown-ownership.md).

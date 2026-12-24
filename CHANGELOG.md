@@ -15,6 +15,9 @@ here under **Changed**.
 
 ### Changed
 
+- On Linux and Windows, connections waiting for a request no longer hold a
+  connection thread; up to 4096 can wait (ADR-0074).
+
 - Read and write timeouts default to 10 seconds instead of unlimited
   (ADR-0065).
 - Up to 128 connections are served at once, separately from the 4 handler
