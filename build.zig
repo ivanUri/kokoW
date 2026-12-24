@@ -72,6 +72,19 @@ pub fn build(b: *std.Build) !void {
     perf_micro_run.addArg("100000");
     b.step("perf-micro", "Run dependency-free native Performance Lab microbenchmarks").dependOn(&perf_micro_run.step);
 
+    const seo_bench = b.addExecutable(.{
+        .name = "kokow-seo-bench",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("benchmarks/seo.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "kokow", .module = mod }},
+        }),
+    });
+    const seo_bench_run = b.addRunArtifact(seo_bench);
+    seo_bench_run.addArg("1000");
+    b.step("seo-bench", "Measure native SEO rendering and discovery artifacts").dependOn(&seo_bench_run.step);
+
     const perf_test = b.addSystemCommand(&.{"node"});
     perf_test.addArg("--test");
     perf_test.addFileArg(b.path("benchmarks/performance/tests/statistics.test.ts"));
@@ -234,6 +247,7 @@ pub fn build(b: *std.Build) !void {
             "examples/websocket.zig",
             "benchmarks/facade.zig",
             "benchmarks/performance/adapters/kokow/server.zig",
+            "benchmarks/seo.zig",
             "examples/koko-api/build.zig",
             "examples/koko-api/src",
             "examples/koko-api/contracts/echo_test.zig",

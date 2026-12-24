@@ -3,6 +3,16 @@
 Performance claims must be backed by reproducible benchmarks here. The native
 KokoW API benchmark measures both transport hot paths and dependency-sensitive
 database work as separate workloads.
+
+The SEO subsystem has a native allocator-backed probe. It measures head,
+sitemap, and RSS rendering together:
+
+```sh
+zig build seo-bench -Doptimize=ReleaseFast
+```
+
+The output is a local measurement of rendering cost, not an HTTP throughput
+claim; compare only runs with the same host and build mode.
 Run the repeatable loopback benchmark after building the native demo:
 
 ```sh
