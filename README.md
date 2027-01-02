@@ -6,51 +6,89 @@ runtime dependencies.
 This is a development release (0.1.0-dev). The public API may change before
 1.0, and it has not been proven under production traffic.
 
-## Requirements
+## Quick start
 
-Zig 0.17.1.
+Requires [Zig 0.17.1](https://ziglang.org/download/) and Git.
 
-## Install
+Install the `kokow` command.
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/ivanUri/kokoW/main/install.ps1 | iex
+```
+
+Linux and macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ivanUri/kokoW/main/install.sh | sh
+```
+
+Create an application and run it:
+
+```sh
+kokow new shop
+cd shop
+kokow dev
+```
+
+Open <http://127.0.0.1:8080/users>. `kokow dev` rebuilds when you save a file.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `kokow new <name>` | creates an application |
+| `kokow g res <name>` | adds a module with controller, service and test |
+| `kokow g middleware <name>` | adds a middleware |
+| `kokow dev` | runs and rebuilds on change |
+| `kokow run`, `build`, `test` | the matching `zig build` step |
+| `kokow doctor` | checks the toolchain and the default port |
+
+## Application structure
+
+Each feature is a module, much like in NestJS. There are no decorators or
+reflection: wiring is ordinary Zig that is checked at compile time.
+
+```
+src/
+  main.zig                 starts the process
+  app.zig                  the list of modules
+  modules/users/
+    module.zig             creates the service, registers the controller, tests
+    controller.zig         routes, input checks, responses
+    service.zig            business logic, no HTTP
+```
+
+A controller declares its routes and reads its service from the context:
+
+```zig
+pub fn register(app: *w.Application) !void {
+    const routes = app.group("/users", &.{});
+    try routes.get("", list);
+    try routes.get("/:id", find);
+    try routes.post("", create);
+}
+
+fn list(ctx: *w.Context) !w.Response {
+    const service = ctx.service(UsersService).?;
+    return ctx.json(try service.list(ctx.allocator));
+}
+```
+
+## Use the library without the CLI
 
 ```sh
 zig fetch --save git+https://github.com/ivanUri/kokoW
 ```
-
-In `build.zig`, add the module to your executable:
 
 ```zig
 const kokow = b.dependency("kokow", .{ .target = target, .optimize = optimize });
 exe.root_module.addImport("kokow", kokow.module("kokow"));
 ```
 
-## Example
-
-This is [examples/hello.zig](examples/hello.zig):
-
-```zig
-const std = @import("std");
-const w = @import("kokow");
-
-fn hello(ctx: *w.Context) !w.Response {
-    return w.Response.json(ctx.allocator, .{ .hello = ctx.param("name").? });
-}
-
-const routes = [_]w.Route{
-    .{ .method = .GET, .pattern = "/hello/:name", .handler = hello, .operation_id = "hello" },
-};
-
-pub fn main(init: std.process.Init) !void {
-    const app = try w.App.init(&routes, &.{});
-    const address = try std.Io.net.IpAddress.parse("127.0.0.1", 8080);
-    try w.server.serve(init.io, init.gpa, address, app, .{});
-}
-```
-
-Run it and open <http://127.0.0.1:8080/hello/world>:
-
-```sh
-zig build hello
-```
+The smallest server is [examples/hello.zig](examples/hello.zig); run it with
+`zig build hello`.
 
 ## Development
 
@@ -59,6 +97,7 @@ zig build test
 zig build test -Doptimize=ReleaseSafe
 zig build fmt
 zig build examples
+zig build cli
 zig build -Dwith-websocket=true websocket-check
 ```
 

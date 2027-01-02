@@ -5,6 +5,12 @@
 Before 1.0, a minor version may change the public API. Such changes are listed
 here under **Changed**.
 
+### Added
+
+- `install.ps1` and `install.sh`, which build and install the `kokow` command.
+- `kokow new` creates a module-based application, and
+  `kokow generate resource` adds a module and registers it.
+
 ### Fixed
 
 - A `HEAD` request carrying `Content-Length` or chunked framing, or an
@@ -34,8 +40,8 @@ here under **Changed**.
 
 - The product-image tool and `koko-app/`, which are not part of the framework,
   and the TypeScript package generated from removed code generators.
-- The `kokow` CLI, the IDL code generators and `zig build compile-fail`. Entries
-  below that mention them describe history.
+- The IDL code generators, `zig build compile-fail` and the CLI templates that
+  needed them. Entries below that mention them describe history.
 
 ### Changed
 

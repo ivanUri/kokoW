@@ -27,6 +27,19 @@ pub fn build(b: *std.Build) !void {
         check.dependOn(&run_adapter.step);
     }
 
+    const cli = b.addExecutable(.{
+        .name = "kokow",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/cli/src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    cli.root_module.addAnonymousImport("listener", .{ .root_source_file = b.path("src/runtime/listener.zig") });
+    b.step("cli", "Build and install the kokow developer CLI").dependOn(&b.addInstallArtifact(cli, .{}).step);
+    const cli_tests = b.addTest(.{ .root_module = cli.root_module });
+    b.top_level_steps.get("test").?.step.dependOn(&b.addRunArtifact(cli_tests).step);
+
     const examples = b.step("examples", "Build the example programs");
     const hello = b.addExecutable(.{
         .name = "hello",
@@ -44,6 +57,7 @@ pub fn build(b: *std.Build) !void {
         .paths = b.pathList(&.{
             "src",
             "examples",
+            "tools/cli/src",
             "build.zig",
             "build.zig.zon",
         }),

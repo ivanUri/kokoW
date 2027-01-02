@@ -12,3 +12,6 @@
 *.html text eol=lf
 *.css text eol=lf
 .gitattributes text eol=lf
+*.sh text eol=lf
+*.ps1 text
+tools/cli/src/templates/** text eol=lf

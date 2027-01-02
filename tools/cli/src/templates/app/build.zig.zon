@@ -1,0 +1,10 @@
+.{
+    .name = .app,
+    .version = "0.1.0",
+    .fingerprint = __FINGERPRINT__,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        // __KOKOW_DEPENDENCY__
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}

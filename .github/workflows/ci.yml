@@ -26,6 +26,15 @@ jobs:
       - run: zig build test --summary all
       - run: zig build test -Doptimize=ReleaseSafe --summary all
       - run: zig build examples --summary all
+      - run: zig build cli --summary all
+      - name: Create an application with the CLI and test it
+        shell: bash
+        run: |
+          kokow="$PWD/zig-out/bin/kokow"
+          "$kokow" new smoke --framework-path .
+          cd smoke
+          "$kokow" generate resource products
+          "$kokow" test --summary all
   websocket:
     runs-on: ubuntu-latest
     timeout-minutes: 20
