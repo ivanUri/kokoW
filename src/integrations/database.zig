@@ -137,6 +137,7 @@ pub const ScriptFn = *const fn (*anyopaque, *anyopaque, []const u8) anyerror!voi
 pub const Driver = struct {
     name: []const u8,
     context: *anyopaque,
+    /// May be called from several threads at once.
     connect: ConnectFn,
     close: CloseFn,
     /// Optional cheap check of an idle handle before assigning a new lease.
@@ -380,14 +381,13 @@ pub const Database = struct {
             }
             // Reserve an empty slot while locked, then establish the connection
             // outside the pool lock. Other threads can use/release live leases.
-            // Serialize new connections to preserve driver context semantics.
+            // Several may be dialing at once: a burst must not see an
+            // exhausted pool while slots are still free.
             var dial_slot: ?usize = null;
-            var dialing = false;
             for (self.slots, 0..) |slot, index| {
-                if (slot.handle == null and slot.busy) dialing = true;
                 if (slot.handle == null and !slot.busy and dial_slot == null) dial_slot = index;
             }
-            if (!dialing) {
+            {
                 if (dial_slot) |index| {
                     self.slots[index].busy = true;
                     self.mutex.unlock();
@@ -837,4 +837,39 @@ test "unhealthy idle pool handles are retired before the next lease" {
     lease.release();
     try database.stop();
     try std.testing.expectEqual(@as(usize, 2), state.closes);
+}
+
+test "a burst on a cold pool does not report it exhausted" {
+    const Slow = struct {
+        fn connect(context: *anyopaque, _: std.mem.Allocator) !*anyopaque {
+            try std.Io.sleep(std.testing.io, .fromMilliseconds(20), .awake);
+            return context;
+        }
+        fn close(_: *anyopaque, _: *anyopaque) !void {}
+        fn worker(database: *Database, go: *std.atomic.Value(bool), failures: *std.atomic.Value(u32)) void {
+            while (!go.load(.acquire)) std.atomic.spinLoopHint();
+            var lease = database.acquire(.{}) catch {
+                _ = failures.fetchAdd(1, .acq_rel);
+                return;
+            };
+            // Hold it until every thread has one.
+            std.Io.sleep(std.testing.io, .fromMilliseconds(100), .awake) catch {};
+            lease.release();
+        }
+    };
+    var fake = FakeDriver{};
+    var driver = fakeDriver(&fake);
+    driver.connect = Slow.connect;
+    driver.close = Slow.close;
+    var database = try Database.init(std.testing.allocator, driver, 1, 16);
+    defer database.deinit() catch unreachable;
+    try database.start();
+    defer database.stop() catch {};
+    var go: std.atomic.Value(bool) = .init(false);
+    var failures: std.atomic.Value(u32) = .init(0);
+    var threads: [16]std.Thread = undefined;
+    for (&threads) |*thread| thread.* = try std.Thread.spawn(.{}, Slow.worker, .{ &database, &go, &failures });
+    go.store(true, .release);
+    for (threads) |thread| thread.join();
+    try std.testing.expectEqual(0, failures.load(.acquire));
 }

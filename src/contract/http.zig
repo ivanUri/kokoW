@@ -125,6 +125,7 @@ pub fn parseJsonWithTransport(
     var arena = std.heap.ArenaAllocator.init(allocator);
     defer arena.deinit();
     const arena_allocator = arena.allocator();
+    if (!@import("../http/validation.zig").nestingWithinLimit(body)) return error.InvalidJson;
     var value = std.json.parseFromSliceLeaky(std.json.Value, arena_allocator, body, .{}) catch
         return error.InvalidJson;
     const object = switch (value) {

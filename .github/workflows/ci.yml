@@ -23,6 +23,29 @@ jobs:
           version: 0.17.1
       - run: zig build
       - run: zig build fmt
+      # `zig build test` only says that something hung. Running the binary prints
+      # each test name, and `sample` shows where the threads are stuck.
+      - name: Find a hanging test (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          zig test src/root.zig --test-no-exec -femit-bin=kokow-test
+          ./kokow-test > test.log 2>&1 &
+          pid=$!
+          for _ in $(seq 240); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          # Annotations can be read without signing in; they carry the evidence.
+          annotate() { echo "::error title=$1::$(awk '{gsub(/%/, "%25"); printf "%s%%0A", $0}' "$2")"; }
+          if kill -0 $pid 2>/dev/null; then
+            sample $pid 3 -file sample.txt > /dev/null || true
+            kill -9 $pid
+            tail -n 8 test.log > last.txt
+            sed -n '/Call graph:/,/Total number in stack/p' sample.txt | grep -E 'Thread_|kokow-test' | cut -c1-220 | head -n 150 > stacks.txt
+            annotate "hung test" last.txt
+            annotate "stacks" stacks.txt
+            cat sample.txt
+            exit 1
+          fi
+          wait $pid || { grep -v 'OK$' test.log | tail -n 60 > last.txt; annotate "failed test" last.txt; cat last.txt; exit 1; }
       - run: zig build test --summary all
       - run: zig build test -Doptimize=ReleaseSafe --summary all
       - run: zig build examples --summary all

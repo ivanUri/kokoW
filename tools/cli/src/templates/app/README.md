@@ -15,8 +15,9 @@ Without the CLI: `zig build run`, `zig build test`.
 The server listens on <http://127.0.0.1:8080>. Change the port with
 `KOKOW_PORT` (environment or `.env`) or `zig build run -- 9000`.
 
-The API document is generated from the routes at
-<http://127.0.0.1:8080/openapi.json>.
+Try the API at <http://127.0.0.1:8080/docs>. The document behind it is generated
+from the routes at <http://127.0.0.1:8080/openapi.json>. Neither asks for
+authentication; remove them in `src/app.zig` where that matters.
 
 ## Typed input and errors
 

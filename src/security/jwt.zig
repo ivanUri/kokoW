@@ -10,15 +10,19 @@ const header_segment = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"; // {"alg":"HS256"
 
 pub const Error = error{ WeakSecret, InvalidToken, ExpiredToken, TokenNotYetValid, OutOfMemory };
 
-/// `claims` is any JSON-serializable struct. Include `exp` (Unix seconds):
-/// `verify` rejects a token without it. The caller owns the result.
+/// `claims` is any JSON-serializable struct with `exp` (Unix seconds). A token
+/// that `verify` would always reject is not created. The caller owns the result.
 pub fn sign(allocator: std.mem.Allocator, claims: anytype, secret: []const u8) ![]u8 {
     if (secret.len < min_secret_bytes) return error.WeakSecret;
     const payload = try std.json.Stringify.valueAlloc(allocator, claims, .{});
     defer allocator.free(payload);
+    if (std.json.parseFromSlice(Times, allocator, payload, .{ .ignore_unknown_fields = true })) |times| {
+        times.deinit();
+    } else |err| return if (err == error.OutOfMemory) error.OutOfMemory else error.MissingExpiry;
     const payload_len = base64.Encoder.calcSize(payload.len);
     const signature_len = base64.Encoder.calcSize(Hmac.mac_length);
     const signed_len = header_segment.len + 1 + payload_len;
+    if (signed_len + 1 + signature_len > max_token_bytes) return error.TokenTooLarge;
     const token = try allocator.alloc(u8, signed_len + 1 + signature_len);
     @memcpy(token[0..header_segment.len], header_segment);
     token[header_segment.len] = '.';
@@ -41,7 +45,7 @@ pub fn verify(comptime T: type, allocator: std.mem.Allocator, token: []const u8,
     const header = parts.next().?;
     const payload = parts.next() orelse return error.InvalidToken;
     const signature = parts.next() orelse return error.InvalidToken;
-    if (parts.next() != null or !std.mem.eql(u8, header, header_segment)) return error.InvalidToken;
+    if (parts.next() != null) return error.InvalidToken;
 
     var expected: [Hmac.mac_length]u8 = undefined;
     Hmac.create(&expected, token[0 .. header.len + 1 + payload.len], secret);
@@ -50,6 +54,10 @@ pub fn verify(comptime T: type, allocator: std.mem.Allocator, token: []const u8,
     if (size != actual.len) return error.InvalidToken;
     base64.Decoder.decode(&actual, signature) catch return error.InvalidToken;
     if (!std.crypto.timing_safe.eql([Hmac.mac_length]u8, expected, actual)) return error.InvalidToken;
+
+    // Read the header only once it is known to be signed. Other libraries order
+    // its members differently.
+    if (!std.mem.eql(u8, header, header_segment)) try checkHeader(allocator, header);
 
     const length = base64.Decoder.calcSizeForSlice(payload) catch return error.InvalidToken;
     const json = try allocator.alloc(u8, length);
@@ -64,6 +72,18 @@ pub fn verify(comptime T: type, allocator: std.mem.Allocator, token: []const u8,
 
     return std.json.parseFromSlice(T, allocator, json, .{ .ignore_unknown_fields = true, .allocate = .alloc_always }) catch |err|
         return if (err == error.OutOfMemory) error.OutOfMemory else error.InvalidToken;
+}
+
+fn checkHeader(allocator: std.mem.Allocator, segment: []const u8) Error!void {
+    const length = base64.Decoder.calcSizeForSlice(segment) catch return error.InvalidToken;
+    const json = try allocator.alloc(u8, length);
+    defer allocator.free(json);
+    base64.Decoder.decode(json, segment) catch return error.InvalidToken;
+    const Header = struct { alg: []const u8, crit: ?[]const []const u8 = null };
+    const header = std.json.parseFromSlice(Header, allocator, json, .{ .ignore_unknown_fields = true }) catch |err|
+        return if (err == error.OutOfMemory) error.OutOfMemory else error.InvalidToken;
+    defer header.deinit();
+    if (!std.mem.eql(u8, header.value.alg, "HS256") or header.value.crit != null) return error.InvalidToken;
 }
 
 test "tokens round-trip and tampering, expiry and other algorithms are rejected" {

@@ -4,6 +4,7 @@
 //! keys only, so deployment-provided variables always take precedence over a
 //! local file. The loader intentionally does not mutate the process environment.
 const std = @import("std");
+const validation = @import("../http/validation.zig");
 
 const max_file_bytes = 64 * 1024;
 
@@ -60,6 +61,38 @@ pub const Environment = struct {
 
     pub fn get(self: *const Environment, key: []const u8) ?[]const u8 {
         return self.values.get(key);
+    }
+
+    /// Fills `T` from variables named after its fields in upper case:
+    /// `database_url` is `DATABASE_URL`. Fields with a default or an optional
+    /// type may be unset, and `T.rules` apply. A problem is logged with the
+    /// variable name, never its value. Strings borrow from this environment.
+    pub fn parseInto(self: *const Environment, comptime T: type) error{InvalidEnvironment}!T {
+        const info = @typeInfo(T).@"struct";
+        var out: T = undefined;
+        inline for (info.field_names, info.field_types, info.field_attrs) |name, Field, attributes| {
+            const key = comptime upper(name);
+            if (self.get(&key)) |text| {
+                @field(out, name) = validation.parseText(Field, text) orelse return invalid(&key, "type");
+            } else if (attributes.default_value_ptr) |default| {
+                @field(out, name) = @as(*const Field, @ptrCast(@alignCast(default))).*;
+            } else if (@typeInfo(Field) == .optional) {
+                @field(out, name) = null;
+            } else return invalid(&key, "required");
+        }
+        if (validation.check(T, out)) |violation| return invalid(violation.field, violation.rule);
+        return out;
+    }
+
+    fn invalid(name: []const u8, rule: []const u8) error{InvalidEnvironment} {
+        std.log.warn("environment: {s} breaks rule '{s}'", .{ name, rule });
+        return error.InvalidEnvironment;
+    }
+
+    fn upper(comptime name: []const u8) [name.len]u8 {
+        var out: [name.len]u8 = undefined;
+        _ = std.ascii.upperString(&out, name);
+        return out;
     }
 
     pub fn require(self: *const Environment, key: []const u8) ![]const u8 {
@@ -154,6 +187,23 @@ test "dotenv parser supports comments quotes and process precedence" {
     try std.testing.expectEqualStrings("value", values.get("PLAIN").?);
     try std.testing.expectEqualStrings("hello world", values.get("QUOTED").?);
     try std.testing.expectEqualStrings("development", values.get("MODE").?);
+}
+
+test "environment fills a typed struct" {
+    var environment = Environment{ .values = std.process.Environ.Map.init(std.testing.allocator) };
+    defer environment.deinit();
+    const Settings = struct {
+        database_url: []const u8,
+        port: u16 = 8080,
+        debug: ?bool,
+    };
+    try std.testing.expectError(error.InvalidEnvironment, environment.parseInto(Settings));
+    try environment.values.put("DATABASE_URL", "postgresql://localhost/app");
+    const defaults = try environment.parseInto(Settings);
+    try std.testing.expectEqual(8080, defaults.port);
+    try std.testing.expectEqual(null, defaults.debug);
+    try environment.values.put("PORT", "90000");
+    try std.testing.expectError(error.InvalidEnvironment, environment.parseInto(Settings));
 }
 
 test "dotenv parser rejects malformed lines" {

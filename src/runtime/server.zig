@@ -301,8 +301,10 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_al
             },
         });
         if (req.head.method == .HEAD) return body.http_protocol_output.flush();
-        var flushing: FlushingWriter = .init(&body);
+        var user_buffer: [4096]u8 = undefined;
+        var flushing: FlushingWriter = .init(&body, &user_buffer);
         stream.write(stream.context, &flushing.interface) catch return error.StreamFailed;
+        try flushing.commit();
         return body.end();
     }
 
@@ -331,22 +333,31 @@ fn writeBodiless(req: *std.http.Server.Request, status: http.Status, keep_alive:
 }
 
 /// Makes `flush` in a stream callback reach the client: the std body writer
-/// alone keeps bytes in its chunk buffer.
+/// alone keeps bytes in its chunk buffer. It has a buffer of its own because
+/// calls such as `writableSlice` and `writeInt` write into one.
 const FlushingWriter = struct {
     body: *std.http.BodyWriter,
     interface: std.Io.Writer,
 
-    fn init(body: *std.http.BodyWriter) FlushingWriter {
-        return .{ .body = body, .interface = .{ .vtable = &.{ .drain = drain, .flush = flush }, .buffer = &.{} } };
+    fn init(body: *std.http.BodyWriter, buffer: []u8) FlushingWriter {
+        return .{ .body = body, .interface = .{ .vtable = &.{ .drain = drain, .flush = flush }, .buffer = buffer } };
+    }
+
+    /// Hands buffered bytes to the body writer without sending them yet.
+    fn commit(self: *FlushingWriter) std.Io.Writer.Error!void {
+        try self.body.writer.writeAll(self.interface.buffered());
+        self.interface.end = 0;
     }
 
     fn drain(writer: *std.Io.Writer, data: []const []const u8, splat: usize) std.Io.Writer.Error!usize {
         const self: *FlushingWriter = @alignCast(@fieldParentPtr("interface", writer));
+        try self.commit();
         return self.body.writer.writeSplat(data, splat);
     }
 
     fn flush(writer: *std.Io.Writer) std.Io.Writer.Error!void {
         const self: *FlushingWriter = @alignCast(@fieldParentPtr("interface", writer));
+        try self.commit();
         try self.body.writer.flush();
         try self.body.flush();
     }
@@ -1195,6 +1206,27 @@ test "invalid replaced streaming response is released before serialization" {
     try handleOne(dispatcher, std.testing.allocator, &reader, &output.writer, .{});
     try std.testing.expectEqual(@as(usize, 1), state.released);
     try std.testing.expect(std.mem.find(u8, output.written(), "500 Internal Server Error") != null);
+}
+
+test "a stream callback may write through the buffer" {
+    const Writer = struct {
+        fn write(_: *anyopaque, writer: *std.Io.Writer) anyerror!void {
+            @memcpy(try writer.writableSlice(4), "abcd");
+            try writer.writeInt(u8, 'e', .big);
+            try writer.flush();
+            try writer.writeAll("tail");
+        }
+        fn dispatch(_: *anyopaque, _: std.mem.Allocator, _: http.Request, _: *const cancellation.Token, _: *const deadline.Deadline, _: ?std.Io) http.Response {
+            return http.Response.streaming("text/plain", .{ .context = undefined, .write = write });
+        }
+    };
+    var context: u8 = 0;
+    var reader = std.Io.Reader.fixed("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try handleOne(.{ .context = @ptrCast(&context), .dispatch = Writer.dispatch }, std.testing.allocator, &reader, &output.writer, .{});
+    try std.testing.expect(std.mem.find(u8, output.written(), "abcde") != null);
+    try std.testing.expect(std.mem.find(u8, output.written(), "tail") != null);
 }
 
 test "streaming callback failure releases its response owner" {

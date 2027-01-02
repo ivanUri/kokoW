@@ -75,12 +75,14 @@ fn errorStatus(err: anyerror) ?http.Status {
     };
 }
 
-fn defaultError(ctx: *Context, status: http.Status) !http.Response {
+fn defaultError(ctx: *Context, status: http.Status, err: anyerror) !http.Response {
     const message = switch (status) {
         .internal_server_error => "Internal server error",
         else => status.phrase() orelse "Error",
     };
-    const response = if (ctx.violation) |violation|
+    // A handler may have ignored an earlier validation failure.
+    const failed = if (err == error.ValidationFailed) ctx.violation else null;
+    const response = if (failed) |violation|
         try http.Response.json(ctx.allocator, .{ .@"error" = "validation failed", .field = violation.field, .rule = violation.rule })
     else
         try http.Response.json(ctx.allocator, .{ .@"error" = message });
@@ -93,7 +95,7 @@ pub const App = struct {
         // 4xx outcomes are the client's; only the rest are worth an error log.
         if (status == null) logFailure("handler", ctx.request, err);
         if (self.on_error) |hook| if (hook(ctx, err)) |response| return response;
-        return defaultError(ctx, status orelse .internal_server_error) catch
+        return defaultError(ctx, status orelse .internal_server_error, err) catch
             http.Response.text("Internal server error").withStatus(.internal_server_error);
     }
 
@@ -364,7 +366,13 @@ pub const App = struct {
             return self.applyCors(allocator, routed_request, response, false) catch
                 http.Response.text("Internal server error").withStatus(.internal_server_error);
         };
-        var ctx: Context = .{
+        // A response may borrow query text held by the context and is written
+        // after this returns, so a context with a query lives in the request
+        // arena. Without one nothing points into it and the stack is cheaper.
+        var local: Context = undefined;
+        const ctx = if (routed_request.query.len == 0) &local else allocator.create(Context) catch
+            return http.Response.text("Internal server error").withStatus(.internal_server_error);
+        ctx.* = .{
             .allocator = allocator,
             .request = routed_request,
             .params = found.params,
@@ -383,7 +391,7 @@ pub const App = struct {
             .middleware = self.middleware,
             .route_middleware = found.route.middleware,
             .handler = found.route.handler,
-        }).run(&ctx) catch |err| self.errorResponse(&ctx, err);
+        }).run(ctx) catch |err| self.errorResponse(ctx, err);
         return self.applyCors(allocator, routed_request, response, false) catch |err| {
             logFailure("CORS processing", routed_request, err);
             // The handler's response is dropped here, so release it here.
@@ -484,4 +492,24 @@ test "a response dropped by failed CORS processing releases its stream" {
     const response = app.handle(arena.allocator(), try http.Request.init(.GET, "/", &.{}, ""));
     try std.testing.expectEqual(http.Status.internal_server_error, response.status);
     try std.testing.expectEqual(@as(usize, 1), State.released);
+}
+
+test "a response may borrow query text after the handler returns" {
+    const handler = struct {
+        fn run(ctx: *Context) !http.Response {
+            return http.Response.text(ctx.query("q").?);
+        }
+    }.run;
+    const app = try App.init(&.{.{ .method = .GET, .pattern = "/", .handler = handler }}, &.{});
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const response = app.handle(arena.allocator(), try http.Request.init(.GET, "/?q=borrowed-from-the-query", &.{}, ""));
+    const scribble = struct {
+        noinline fn run() void {
+            var noise: [64 * 1024]u8 = @splat(0x55);
+            std.mem.doNotOptimizeAway(&noise);
+        }
+    };
+    scribble.run();
+    try std.testing.expectEqualStrings("borrowed-from-the-query", response.body);
 }

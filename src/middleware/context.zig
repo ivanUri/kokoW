@@ -36,6 +36,7 @@ pub const Context = struct {
     /// live as long as the request. A handler can simply `try` this: the error
     /// becomes a 400 that names the field and rule.
     pub fn body(self: *Context, comptime T: type) error{ BadRequest, ValidationFailed, OutOfMemory }!T {
+        if (!validation.nestingWithinLimit(self.request.body)) return error.BadRequest;
         const value = std.json.parseFromSliceLeaky(T, self.allocator, self.request.body, .{}) catch |err|
             return if (err == error.OutOfMemory) error.OutOfMemory else error.BadRequest;
         if (validation.check(T, value)) |violation| {
@@ -48,13 +49,13 @@ pub const Context = struct {
     /// A route parameter as an integer, enum or string.
     pub fn paramAs(self: *Context, comptime T: type, comptime name: []const u8) error{ValidationFailed}!T {
         const text_value = self.param(name) orelse return self.reject(name, "required");
-        return convert(T, text_value) orelse self.reject(name, "type");
+        return validation.parseText(T, text_value) orelse self.reject(name, "type");
     }
 
     /// A query parameter, or `null` when it is absent.
     pub fn queryAs(self: *Context, comptime T: type, comptime name: []const u8) error{ValidationFailed}!?T {
         const text_value = self.query(name) orelse return null;
-        return convert(T, text_value) orelse self.reject(name, "type");
+        return validation.parseText(T, text_value) orelse self.reject(name, "type");
     }
 
     fn reject(self: *Context, field: []const u8, rule: []const u8) error{ValidationFailed} {
@@ -62,14 +63,25 @@ pub const Context = struct {
         return error.ValidationFailed;
     }
 
-    fn convert(comptime T: type, value: []const u8) ?T {
-        return switch (@typeInfo(T)) {
-            .int => std.fmt.parseInt(T, value, 10) catch null,
-            .float => std.fmt.parseFloat(T, value) catch null,
-            .bool => if (std.mem.eql(u8, value, "true")) true else if (std.mem.eql(u8, value, "false")) false else null,
-            .@"enum" => std.meta.stringToEnum(T, value),
-            else => if (T == []const u8) value else @compileError("unsupported parameter type: " ++ @typeName(T)),
-        };
+    /// The query string as a struct. A field with a default or an optional type
+    /// may be absent; `T.rules` apply as for a body.
+    pub fn queryInto(self: *Context, comptime T: type) error{ValidationFailed}!T {
+        const info = @typeInfo(T).@"struct";
+        var out: T = undefined;
+        inline for (info.field_names, info.field_types, info.field_attrs) |name, Field, attributes| {
+            if (self.query_params.get(name)) |text_value| {
+                @field(out, name) = validation.parseText(Field, text_value) orelse return self.reject(name, "type");
+            } else if (attributes.default_value_ptr) |default| {
+                @field(out, name) = @as(*const Field, @ptrCast(@alignCast(default))).*;
+            } else if (@typeInfo(Field) == .optional) {
+                @field(out, name) = null;
+            } else return self.reject(name, "required");
+        }
+        if (validation.check(T, out)) |violation| {
+            self.violation = violation;
+            return error.ValidationFailed;
+        }
+        return out;
     }
 
     /// The peer's IP address without its port, or `null` outside a socket.
@@ -180,6 +192,23 @@ test "context exposes route params without owning request storage" {
     context.params.values[0] = .{ .name = "id", .value = "42" };
     context.params.len = 1;
     try std.testing.expectEqualStrings("42", context.param("id").?);
+}
+
+test "a query string fills a typed struct" {
+    const Page = struct {
+        page: u32 = 1,
+        limit: u8 = 20,
+        q: ?[]const u8,
+
+        pub const rules = .{ .limit = .{ .min = 1, .max = 100 } };
+    };
+    var context: Context = .{ .allocator = std.testing.allocator, .request = undefined };
+    const defaults = try context.queryInto(Page);
+    try std.testing.expectEqual(1, defaults.page);
+    try std.testing.expectEqual(null, defaults.q);
+    try path.parseQuery("page=3&limit=500", &context.query_params);
+    try std.testing.expectError(error.ValidationFailed, context.queryInto(Page));
+    try std.testing.expectEqualStrings("limit", context.violation.?.field);
 }
 
 test "context response helpers reuse canonical response ownership" {

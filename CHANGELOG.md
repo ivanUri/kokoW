@@ -23,6 +23,8 @@ here under **Changed**.
   `kokow_postgres`, and `kokow generate database` adds it to a project.
 - `Database.rollback`, `kokow migrate [down <version>]`, and the optional driver
   callbacks `run_script` and `remove_migration`.
+- `w.serveDocs`, an embedded API explorer; `w.logger.middleware`;
+  `w.Scheduler`; `ctx.queryInto`; `Environment.parseInto`.
 - `zig build bench` measures loopback throughput and latency.
 
 ### Fixed
@@ -49,6 +51,23 @@ here under **Changed**.
 - PostgreSQL migrations may hold several statements, take a lock so instances
   starting together do not collide, and are not cut off by
   `statement_timeout`.
+- A response that returned `ctx.query` text sent memory that was no longer
+  valid.
+- Deeply nested JSON could crash the process; bodies nested more than 64 levels
+  are refused.
+- A stream callback that used `writableSlice` could crash the process.
+- A burst of requests on a pool still connecting failed with
+  `PoolExhausted`. A driver's `connect` may now run on several threads at once.
+- Rules are applied to every nested value; a rule that cannot apply is a compile
+  error; recursive request types compile; NaN and infinity are rejected.
+- A carriage return in event data could start a forged Server-Sent Event.
+- The API document stays valid when routes share a path, and lists optional
+  fields without a default as required.
+- A validation failure the handler ignored no longer appears in a later error.
+- Gzip leaves partial responses alone and weakens the `ETag` of what it
+  compresses.
+- `jwt.verify` accepts any header order; `jwt.sign` refuses a token it could
+  never verify.
 - A streaming response reaches the client when the writer is flushed.
 - Outside Linux, shutdown wakes the listener with a local connection, so it no
   longer depends on how the platform treats `shutdown` on a listening socket.

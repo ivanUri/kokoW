@@ -72,6 +72,8 @@ pub const Operation = http.Operation;
 pub const describe = http.operation.describe;
 pub const jwt = security.jwt;
 pub const compression = web.compression;
+pub const logger = middleware.logger;
+pub const Scheduler = @import("runtime/scheduler.zig").Scheduler;
 pub const Context = middleware.Context;
 pub const Next = middleware.Next;
 pub const Handler = middleware.Handler;
@@ -194,6 +196,12 @@ fn metricsHandler(ctx: *Context) !Response {
     return .{ .content_type = "text/plain; version=0.0.4; charset=utf-8", .body = body };
 }
 
+/// Serves an API explorer at `path` for the document of `app.serveOpenApi`. It
+/// can call every route, so do not expose it where that is unwanted.
+pub fn serveDocs(app: *Application, path: []const u8) !void {
+    try app.describe(.GET, path, web.explorer.handler, .{ .hidden = true });
+}
+
 /// Mounts the opt-in OpenAPI explorer through the canonical web asset handler.
 /// This stable-root helper keeps the core module independent from `web` while
 /// exposing a one-call setup for high-level applications.
@@ -221,6 +229,26 @@ test {
     _ = testing;
     _ = core.builder;
     _ = env;
+    _ = logger;
+    _ = Scheduler;
+}
+
+test "the explorer is served and stays out of the API document" {
+    var app = try Application.init(std.testing.allocator);
+    defer app.deinit();
+    try app.use(logger.middleware);
+    try app.serveOpenApi(.{});
+    try serveDocs(&app, "/docs");
+    var built = try app.build();
+    defer built.deinit() catch unreachable;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const page = built.app.handle(arena.allocator(), try http.Request.init(.GET, "/docs", &.{}, ""));
+    try std.testing.expectEqualStrings("text/html; charset=utf-8", page.content_type);
+    const script = built.app.handle(arena.allocator(), try http.Request.init(.GET, "/docs?app.js", &.{}, ""));
+    try std.testing.expectEqualStrings("text/javascript; charset=utf-8", script.content_type);
+    const document = built.app.handle(arena.allocator(), try http.Request.init(.GET, "/openapi.json", &.{}, ""));
+    try std.testing.expect(std.mem.find(u8, document.body, "/docs") == null);
 }
 
 test "stable root mounts opt-in OpenAPI explorer routes" {

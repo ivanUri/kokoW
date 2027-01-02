@@ -111,6 +111,11 @@ replaces the format.
 
 | Need | Use |
 | --- | --- |
+| API explorer in the browser | `w.serveDocs(&app, "/docs")` |
+| Request log | `app.use(w.logger.middleware)` |
+| Repeating jobs | `w.Scheduler` |
+| Query string as a struct | `ctx.queryInto` |
+| Typed configuration | `environment.parseInto` |
 | Route and query values | `ctx.paramAs`, `ctx.queryAs` |
 | Server-side sessions and bearer tokens, with CSRF | `w.security.credentials` |
 | Signed tokens (HS256) | `w.jwt.sign`, `w.jwt.verify` |
@@ -118,6 +123,25 @@ replaces the format.
 | Server-Sent Events | `w.sse.send` with `ctx.stream` |
 | Response gzip | `app.use(w.compression.middleware)` |
 | Client address | `ctx.clientIp` |
+
+`ctx.queryInto` and `parseInto` fill a struct the same way:
+
+```zig
+const Page = struct { page: u32 = 1, limit: u8 = 20, q: ?[]const u8 };
+const Settings = struct { database_url: []const u8, port: u16 = 8080 };
+
+const page = try ctx.queryInto(Page); // ?page=2&q=ada
+var environment = try w.env.Environment.loadDefault(allocator, init.io, init.minimal.environ);
+const settings = try environment.parseInto(Settings); // DATABASE_URL, PORT
+```
+
+A job starts after startup and stops with the application:
+
+```zig
+var jobs: w.Scheduler = .{}; // must outlive the runtime
+try jobs.every("cleanup", 60_000, &sessions, Sessions.removeExpired);
+try jobs.install(&app);
+```
 
 ## PostgreSQL
 
@@ -130,7 +154,8 @@ macOS. On Windows its `bin` must also be on `PATH`.
 Pending migrations run in one transaction under a lock, so instances starting
 together are safe. A migration may hold several statements, but none that
 PostgreSQL refuses inside a transaction, such as `CREATE INDEX CONCURRENTLY`.
-`kokow migrate down <version>` needs `down_sql` on every migration it undoes.
+The generated module reads `DATABASE_URL` from the process environment, not from
+`.env`. `kokow migrate down <version>` needs `down_sql` on every migration it undoes.
 
 ## Use the library without the CLI
 
@@ -164,6 +189,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Before exposing a server to the internet
 
+- The generated project serves `/docs` and `/openapi.json` without
+  authentication. Remove them where the API should not be public.
 - TLS is not included. Put a reverse proxy in front.
 - Review `server.Options`: body size, timeouts, worker and connection limits.
 - Add authentication and rate limiting for anything that is not public. Behind

@@ -23,7 +23,9 @@ fn acceptsGzip(header: []const u8) bool {
         var parts = std.mem.splitScalar(u8, item, ';');
         if (!std.ascii.eqlIgnoreCase(std.mem.trim(u8, parts.first(), " \t"), "gzip")) continue;
         const parameter = std.mem.trim(u8, parts.rest(), " \t");
-        return !(std.mem.eql(u8, parameter, "q=0") or std.mem.eql(u8, parameter, "q=0.0"));
+        if (!std.ascii.startsWithIgnoreCase(parameter, "q=")) return true;
+        const quality = std.fmt.parseFloat(f32, parameter[2..]) catch return false;
+        return quality > 0;
     }
     return false;
 }
@@ -53,19 +55,38 @@ pub fn middleware(ctx: *context.Context, next: chain.Next) anyerror!http.Respons
     var response = try next.run(ctx);
     if (response.stream != null or response.file_body != null or response.websocket_upgrade != null) return response;
     if (response.body.len < min_bytes or response.body.len > max_bytes or !compressible(response.content_type)) return response;
-    for (response.headers) |header| if (std.ascii.eqlIgnoreCase(header.name, "content-encoding")) return response;
+    // A range describes the uncompressed bytes.
+    if (response.status == .partial_content) return response;
+    for (response.headers) |header| {
+        if (std.ascii.eqlIgnoreCase(header.name, "content-encoding") or std.ascii.eqlIgnoreCase(header.name, "content-range")) return response;
+    }
+    // Leave room under the server's default limit of response headers.
+    if (response.headers.len > 30) return response;
 
     const encoded = acceptsGzip(ctx.request.header("accept-encoding") orelse "");
     const extra: usize = if (encoded) 2 else 1;
     const headers = try ctx.allocator.alloc(http.Header, response.headers.len + extra);
-    @memcpy(headers[0..response.headers.len], response.headers);
+    var count: usize = 0;
+    for (response.headers) |header| {
+        var copy = header;
+        if (encoded) {
+            // Ranges and strong validators belong to the uncompressed bytes.
+            if (std.ascii.eqlIgnoreCase(header.name, "accept-ranges")) continue;
+            if (std.ascii.eqlIgnoreCase(header.name, "etag") and !std.mem.startsWith(u8, header.value, "W/"))
+                copy.value = try std.fmt.allocPrint(ctx.allocator, "W/{s}", .{header.value});
+        }
+        headers[count] = copy;
+        count += 1;
+    }
     // Caches must key on the request header even for the identity answer.
-    headers[response.headers.len] = .{ .name = "vary", .value = "Accept-Encoding" };
+    headers[count] = .{ .name = "vary", .value = "Accept-Encoding" };
+    count += 1;
     if (encoded) {
-        headers[response.headers.len + 1] = .{ .name = "content-encoding", .value = "gzip" };
+        headers[count] = .{ .name = "content-encoding", .value = "gzip" };
+        count += 1;
         response.body = try gzip(ctx.allocator, response.body);
     }
-    response.headers = headers;
+    response.headers = headers[0..count];
     return response;
 }
 
@@ -89,4 +110,6 @@ test "large text is gzipped only for clients that accept it" {
 
     ctx.request = try http.Request.init(.GET, "/", &.{.{ .name = "accept-encoding", .value = "gzip;q=0" }}, "");
     try std.testing.expectEqual(2400, (try middleware(&ctx, next)).body.len);
+    try std.testing.expect(!acceptsGzip("gzip;q=0.000"));
+    try std.testing.expect(acceptsGzip("gzip;q=0.5"));
 }

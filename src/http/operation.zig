@@ -10,6 +10,8 @@ pub const Operation = struct {
     request_schema: ?[]const u8 = null,
     response_schema: ?[]const u8 = null,
     status: u16 = 200,
+    /// Left out of the API document.
+    hidden: bool = false,
 };
 
 /// Builds a static `Operation` from a literal such as
@@ -20,7 +22,7 @@ pub fn describe(comptime spec: anytype) *const Operation {
     comptime {
         for (@typeInfo(Spec).@"struct".field_names) |name| {
             if (!std.mem.eql(u8, name, "summary") and !std.mem.eql(u8, name, "body") and
-                !std.mem.eql(u8, name, "response") and !std.mem.eql(u8, name, "status"))
+                !std.mem.eql(u8, name, "response") and !std.mem.eql(u8, name, "status") and !std.mem.eql(u8, name, "hidden"))
                 @compileError("unknown route description field: " ++ name);
         }
     }
@@ -29,6 +31,7 @@ pub fn describe(comptime spec: anytype) *const Operation {
             .summary = if (@hasField(Spec, "summary")) spec.summary else "",
             .request_schema = if (@hasField(Spec, "body")) validation.schema(spec.body) else null,
             .response_schema = if (@hasField(Spec, "response")) validation.schema(spec.response) else null,
+            .hidden = if (@hasField(Spec, "hidden")) spec.hidden else false,
             .status = if (@hasField(Spec, "status")) statusCode(spec.status) else 200,
         };
     };

@@ -1,5 +1,6 @@
 //! Engine-independent HTTP request values.
 const std = @import("std");
+const validation = @import("validation.zig");
 const headers = @import("headers.zig");
 
 pub const Method = headers.Method;
@@ -83,6 +84,7 @@ pub const Request = struct {
     /// Allocates parsed JSON through `allocator`; the returned Parsed value
     /// owns its allocations and must be deinitialized by the caller.
     pub fn parseJson(self: Request, allocator: std.mem.Allocator, comptime T: type) !std.json.Parsed(T) {
+        if (!validation.nestingWithinLimit(self.body)) return error.JsonTooDeep;
         return std.json.parseFromSlice(T, allocator, self.body, .{
             .allocate = .alloc_always,
         });

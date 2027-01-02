@@ -6,6 +6,7 @@ pub const uploads = @import("uploads.zig");
 pub const template = @import("template.zig");
 pub const seo = @import("seo.zig");
 pub const compression = @import("compression.zig");
+pub const explorer = @import("explorer.zig");
 test {
     _ = assets;
     _ = api_docs;

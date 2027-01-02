@@ -4,6 +4,7 @@
 //! canonical context and continuation implementation for future root wiring.
 pub const context = @import("context.zig");
 pub const chain = @import("chain.zig");
+pub const logger = @import("logger.zig");
 
 pub const Context = context.Context;
 pub const Handler = chain.Handler;
