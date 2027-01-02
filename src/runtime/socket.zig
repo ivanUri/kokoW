@@ -1,6 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const windows_io = @import("socket_windows.zig");
+const posix_io = @import("socket_posix.zig");
 
 const is_windows = builtin.os.tag == .windows;
 
@@ -14,10 +15,12 @@ const is_windows = builtin.os.tag == .windows;
 /// Zig does not enforce move-only values, so keep this value at one stable
 /// address and use it through pointers after initialization.
 ///
-/// Finite deadlines use the I/O backend on POSIX, where socket shutdown also
-/// wakes a canceled operation. On Windows shutdown leaves a pending receive
-/// blocked, so reads and writes are issued by `socket_windows.zig`, which waits
-/// with the deadline and cancels the request itself.
+/// Reads use the I/O backend on POSIX, where socket shutdown also wakes a
+/// canceled operation. Writes go through `socket_posix.zig`, because the
+/// backend's write can block past its deadline. On Windows shutdown leaves a
+/// pending receive blocked, so reads and writes are issued by
+/// `socket_windows.zig`, which waits with the deadline and cancels the request
+/// itself.
 pub const Socket = struct {
     pub const State = enum { open, closing, closed };
 
@@ -140,16 +143,10 @@ pub const Socket = struct {
             if (err == error.Timeout) self.retireExpired();
             return err;
         };
-        const result = self.operateUntil(.{ .net_write = .{
-            .socket_handle = self.stream.socket.handle,
-            .header = header,
-            .data = data,
-            .splat = splat,
-        } }, timeout) catch |err| {
+        return posix_io.send(self.io, self.stream.socket.handle, header, data, splat, timeout) catch |err| {
             if (err == error.Timeout) self.retireExpired();
             return err;
         };
-        return result.net_write;
     }
 
     /// Expiry is terminal: the owner must not reuse a stream on which an
@@ -591,6 +588,31 @@ test "a write to a peer that never reads expires" {
             try std.testing.expectEqual(error.Timeout, err);
             return;
         };
+    }
+    return error.WriteNeverExpired;
+}
+
+test "one large write to a peer that never reads expires" {
+    const io = std.testing.io;
+    const pair = try makePair(io);
+    defer pair[1].close(io);
+    var socket = Socket.init(io, pair[0], .{
+        .write_timeout = .{ .duration = .{ .clock = .awake, .raw = .fromMilliseconds(200) } },
+    });
+    defer socket.close();
+    // A response body arrives as one buffer far larger than the kernel's.
+    // Windows takes a whole buffer at once, so it is the next one that waits.
+    const body = try std.testing.allocator.alloc(u8, 8 * 1024 * 1024);
+    defer std.testing.allocator.free(body);
+    @memset(body, 'x');
+    for (0..32) |_| {
+        var sent: usize = 0;
+        while (sent < body.len) {
+            sent += socket.writeBytes(body[sent..]) catch |err| {
+                try std.testing.expectEqual(error.Timeout, err);
+                return;
+            };
+        }
     }
     return error.WriteNeverExpired;
 }

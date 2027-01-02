@@ -68,6 +68,8 @@ here under **Changed**.
   compresses.
 - `jwt.verify` accepts any header order; `jwt.sign` refuses a token it could
   never verify.
+- Linux and macOS: a write to a peer that stopped reading could block past
+  `write_timeout_ms` indefinitely and hold its connection thread.
 - A streaming response reaches the client when the writer is flushed.
 - Outside Linux, shutdown wakes the listener with a local connection, so it no
   longer depends on how the platform treats `shutdown` on a listening socket.
