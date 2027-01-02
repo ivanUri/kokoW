@@ -5,8 +5,18 @@
 //! blocking `sendmsg`, which does not return until the whole buffer is queued.
 //! A peer that stops reading therefore held the thread past any deadline. Here
 //! every send is non-blocking and the waiting is done by `poll`.
+//!
+//! Darwin ignores `MSG_DONTWAIT` when sending on a stream socket. There the
+//! call is bounded by `SO_SNDTIMEO` instead, which, unlike `O_NONBLOCK`, does
+//! not change how the reading thread sees the same socket.
 const std = @import("std");
+const builtin = @import("builtin");
 const posix = std.posix;
+
+const is_darwin = builtin.os.tag.isDarwin();
+/// The timeout applies to each wait inside one call, so a peer that drains a
+/// little at a time could extend it. A small call has few waits.
+const darwin_max_send = 32 * 1024;
 
 const max_buffers = 16;
 /// How long one `poll` lasts. A shutdown wakes it, so this only bounds how
@@ -17,10 +27,14 @@ const Vectors = struct {
     items: [max_buffers]posix.iovec_const = undefined,
     len: usize = 0,
 
+    room: usize = if (is_darwin) darwin_max_send else std.math.maxInt(usize),
+
     fn add(self: *Vectors, bytes: []const u8) void {
-        if (bytes.len == 0 or self.len == self.items.len) return;
-        self.items[self.len] = .{ .base = bytes.ptr, .len = bytes.len };
+        const length = @min(bytes.len, self.room);
+        if (length == 0 or self.len == self.items.len) return;
+        self.items[self.len] = .{ .base = bytes.ptr, .len = length };
         self.len += 1;
+        self.room -= length;
     }
 };
 
@@ -51,6 +65,11 @@ pub fn send(
         .flags = 0,
     };
     const flags = posix.MSG.NOSIGNAL | posix.MSG.DONTWAIT;
+    if (is_darwin) {
+        const slice: posix.timeval = .{ .sec = 0, .usec = slice_ms * std.time.us_per_ms };
+        // Fails only once the socket is shut down, and then the send does too.
+        _ = posix.system.setsockopt(handle, posix.SOL.SOCKET, posix.SO.SNDTIMEO, std.mem.asBytes(&slice), @sizeOf(posix.timeval));
+    }
 
     while (true) {
         try io.checkCancel();
