@@ -29,6 +29,8 @@ pub const SafeUrl = struct {
             if (character < 0x20 or character == 0x7f or
                 std.mem.indexOfScalar(u8, "\"'<>\\`", character) != null) return error.InvalidUrl;
         }
+        // `//host` is protocol-relative: it leaves the site despite the slash.
+        if (std.mem.startsWith(u8, bytes, "//")) return error.InvalidUrl;
         if (std.mem.startsWith(u8, bytes, "/") or std.mem.startsWith(u8, bytes, "#")) return .{ .bytes = bytes };
         const scheme_end = std.mem.indexOfScalar(u8, bytes, ':') orelse return error.InvalidUrl;
         if (scheme_end == 0) return error.InvalidUrl;
@@ -975,4 +977,9 @@ test "layout composition and static pages are compile-time operations" {
     const xml_response = Static.responseWithContentType("application/xml; charset=utf-8");
     try std.testing.expectEqualStrings("application/xml; charset=utf-8", xml_response.content_type);
     try std.testing.expectEqualStrings(Static.entity_tag, xml_response.headers[1].value);
+}
+
+test "safe url rejects protocol-relative links" {
+    try std.testing.expectError(error.InvalidUrl, SafeUrl.init("//evil.example/x"));
+    _ = try SafeUrl.init("/local/path");
 }

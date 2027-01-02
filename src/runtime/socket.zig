@@ -696,11 +696,14 @@ test "cancel wakes a write that is already pending" {
         socket.close();
         thread.join();
     }
-    for (0..1000) |_| {
-        if (socket.isWriteActive()) break;
-        std.Thread.yield() catch {};
+    // Bounded by time, not by yields: a loaded machine may start the thread late.
+    var started = false;
+    for (0..2000) |_| {
+        started = socket.isWriteActive();
+        if (started) break;
+        try std.Io.sleep(io, .fromMilliseconds(1), .awake);
     }
-    try std.testing.expect(socket.isWriteActive());
+    try std.testing.expect(started);
     // `write_active` means the wrapper owns the operation; give the backend a
     // scheduling turn so cancellation exercises an actually submitted write,
     // rather than racing the transition into the kernel.

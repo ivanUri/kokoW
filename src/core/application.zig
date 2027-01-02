@@ -189,7 +189,13 @@ pub const App = struct {
         const origin = request.header("origin") orelse return response;
         if (!policy.originAllowed(origin)) {
             if (preflight) return http.Response.text("CORS origin denied").withStatus(.forbidden);
-            return response;
+            // Caches must not hand this answer to an allowed origin.
+            const varied = try allocator.alloc(http.Header, response.headers.len + 1);
+            @memcpy(varied[0..response.headers.len], response.headers);
+            varied[response.headers.len] = .{ .name = "vary", .value = "Origin" };
+            var denied = response;
+            denied.headers = varied;
+            return denied;
         }
         if (preflight) {
             const requested_method = request.header("access-control-request-method") orelse

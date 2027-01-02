@@ -7,11 +7,35 @@ here under **Changed**.
 
 ### Fixed
 
+- A `HEAD` request carrying `Content-Length` or chunked framing, or an
+  oversized chunk size, no longer crashes the process. Request bodies are now
+  decoded by KokoW instead of `std`.
+- Chunk sizes, `Content-Length` and `Transfer-Encoding` are parsed strictly,
+  and framing headers are refused on methods without a body.
+- Memory for a request body grows with the bytes received, not with the size
+  the client announced.
+- Shutdown no longer waits for the read timeout of idle connections.
+- `204` and `304` responses keep the connection instead of announcing
+  `connection: close`.
+- `Connection: close` is honored inside a token list.
+- Temporary accept errors (descriptor limits, early resets) no longer stop the
+  server.
+- URL-encoded form values accept line breaks and tabs.
+- `SafeUrl` rejects protocol-relative `//host` links.
+- A CORS response to a denied origin carries `Vary: Origin`.
+- `shutdown_timeout_ms` now defaults to 10 seconds instead of unlimited.
 - Windows: expired or canceled socket reads now end. Half-open silent peers
   could previously hold every connection thread (ADR-0067).
 - A request must arrive within one absolute deadline (ADR-0065).
 - A file opened for a single response can be closed after it is sent.
 - A second server can no longer bind a port already in use (ADR-0068).
+
+### Removed
+
+- The product-image tool and `koko-app/`, which are not part of the framework,
+  and the TypeScript package generated from removed code generators.
+- The `kokow` CLI, the IDL code generators and `zig build compile-fail`. Entries
+  below that mention them describe history.
 
 ### Changed
 

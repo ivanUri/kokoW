@@ -27,9 +27,23 @@ pub fn build(b: *std.Build) !void {
         check.dependOn(&run_adapter.step);
     }
 
+    const examples = b.step("examples", "Build the example programs");
+    const hello = b.addExecutable(.{
+        .name = "hello",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/hello.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "kokow", .module = mod }},
+        }),
+    });
+    examples.dependOn(&b.addInstallArtifact(hello, .{}).step);
+    b.step("hello", "Run the hello example").dependOn(&b.addRunArtifact(hello).step);
+
     const fmt = b.addFmt(.{
         .paths = b.pathList(&.{
             "src",
+            "examples",
             "build.zig",
             "build.zig.zon",
         }),

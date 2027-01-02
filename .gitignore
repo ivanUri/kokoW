@@ -7,16 +7,8 @@ __pycache__/
 *.pyc
 *.tsbuildinfo
 zig-pkg/
-koko-app/data/
-koko-app/mock/
 node_modules/
 .next/
 .env
 .env.*
 !.env.example
-
-# Image tool: downloaded runtime and local artifacts
-image-worker-zig/third_party/onnxruntime/
-image-worker-zig/*.zip
-image-worker-zig/.zig-out-ui/
-image-worker-zig/zig-007.png

@@ -52,7 +52,8 @@ fn hex(value: u8) ?u8 {
     };
 }
 
-fn decodeComponent(component: []const u8, result: *Form, limit: usize) ![]const u8 {
+/// `multiline` admits the line breaks and tabs a textarea submits; names never do.
+fn decodeComponent(component: []const u8, result: *Form, limit: usize, multiline: bool) ![]const u8 {
     const start = result.storage_len;
     var index: usize = 0;
     while (index < component.len) : (index += 1) {
@@ -66,7 +67,8 @@ fn decodeComponent(component: []const u8, result: *Form, limit: usize) ![]const 
             index += 2;
             break :blk high * 16 + low;
         } else character;
-        if (decoded < 0x20 or decoded == 0x7f) return error.InvalidForm;
+        const line_break = decoded == '\r' or decoded == '\n' or decoded == '\t';
+        if ((decoded < 0x20 and !(multiline and line_break)) or decoded == 0x7f) return error.InvalidForm;
         if (result.storage_len == limit) return error.ByteLimit;
         result.storage[result.storage_len] = decoded;
         result.storage_len += 1;
@@ -108,11 +110,11 @@ pub fn parse(request: Request, result: *Form, limits: Limits) !void {
         if (part.len == 0 or result.len == limits.max_fields) return error.FieldLimit;
         const equals = std.mem.findScalar(u8, part, '=') orelse part.len;
         const name_start = result.storage_len;
-        _ = try decodeComponent(part[0..equals], result, limits.max_bytes);
+        _ = try decodeComponent(part[0..equals], result, limits.max_bytes, false);
         const name_len = result.storage_len - name_start;
         if (name_len == 0) return error.InvalidForm;
         const value_start = result.storage_len;
-        if (equals != part.len) _ = try decodeComponent(part[equals + 1 ..], result, limits.max_bytes);
+        if (equals != part.len) _ = try decodeComponent(part[equals + 1 ..], result, limits.max_bytes, true);
         result.fields[result.len] = .{
             .name = .{ .start = name_start, .len = name_len },
             .value = .{ .start = value_start, .len = result.storage_len - value_start },
@@ -139,6 +141,14 @@ test "urlencoded form rejects malformed, hostile and over-limit input" {
     try std.testing.expectError(error.ByteLimit, parse(try Request.init(.POST, "/", header_list, "abcdef"), &form, .{ .max_bytes = 3 }));
     try std.testing.expectError(error.InvalidMediaType, parse(try Request.init(.POST, "/", &.{.{ .name = "content-type", .value = "text/plain" }}, "a=b"), &form, .{}));
     try std.testing.expectError(error.DuplicateContentType, parse(try Request.init(.POST, "/", &.{ header_list[0], header_list[0] }, "a=b"), &form, .{}));
+}
+
+test "form values keep line breaks and names reject them" {
+    const header_list: []const @import("headers.zig").Header = &.{.{ .name = "content-type", .value = "application/x-www-form-urlencoded" }};
+    var form: Form = .{};
+    try parse(try Request.init(.POST, "/", header_list, "message=line1%0D%0Aline2%09x"), &form, .{});
+    try std.testing.expectEqualStrings("line1\r\nline2\tx", form.get("message").?);
+    try std.testing.expectError(error.InvalidForm, parse(try Request.init(.POST, "/", header_list, "a%0Ab=1"), &form, .{}));
 }
 
 test "form clears failed results and remains valid after value copies" {

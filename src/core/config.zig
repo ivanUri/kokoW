@@ -21,7 +21,7 @@ pub const Config = struct {
     queue_capacity: usize = 64,
     read_timeout_ms: ?u64 = default_io_timeout_ms,
     write_timeout_ms: ?u64 = default_io_timeout_ms,
-    shutdown_timeout_ms: ?u64 = null,
+    shutdown_timeout_ms: ?u64 = default_io_timeout_ms,
 
     pub fn validate(self: Config) !void {
         if (self.max_routes == 0) return error.InvalidRouteLimit;

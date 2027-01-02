@@ -13,6 +13,7 @@ const deadline = @import("deadline.zig");
 const transport = @import("transport.zig");
 const concurrent = @import("concurrent.zig");
 const http1 = @import("../http/http1/root.zig");
+const request_body = @import("../http/http1/body.zig");
 const connection = @import("connection.zig");
 const listening = @import("listener.zig");
 const health = @import("health.zig");
@@ -145,7 +146,7 @@ pub const Options = struct {
     /// from when a worker starts waiting for it. `null` removes the bound.
     request_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
     write_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
-    shutdown_timeout_ms: ?u64 = null,
+    shutdown_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
     /// Handlers running at the same time.
     max_workers: usize = 4,
     /// Connections served at the same time, each on its own thread while it
@@ -302,13 +303,28 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_al
         return body.end();
     }
 
+    if (code == 204 or code == 304) return writeBodiless(req, response.status, keep_alive, headers[0..header_count]);
     try req.respond(if (no_body) "" else response.body, .{
         .status = response.status,
         .version = req.head.version,
         .keep_alive = keep_alive,
         .extra_headers = headers[0..header_count],
-        .transfer_encoding = if (code == 204 or code == 304) .none else null,
     });
+}
+
+/// A status that never has a body needs no `content-length` and leaves the
+/// connection reusable.
+fn writeBodiless(req: *std.http.Server.Request, status: http.Status, keep_alive: bool, headers: []const http.Header) !void {
+    const out = req.server.out;
+    try out.print("{s} {d} {s}\r\n", .{ @tagName(req.head.version), @backingInt(status), status.phrase() orelse "" });
+    if (!keep_alive) {
+        try out.writeAll("connection: close\r\n");
+    } else if (req.head.version == .@"HTTP/1.0") {
+        try out.writeAll("connection: keep-alive\r\n");
+    }
+    for (headers) |header| try out.print("{s}: {s}\r\n", .{ header.name, header.value });
+    try out.writeAll("\r\n");
+    try out.flush();
 }
 
 /// Handles one request using a caller-owned in-memory reader/writer. The
@@ -428,6 +444,10 @@ fn handleRequest(
     var header_storage: [max_headers]http.Header = undefined;
     var request_header_count: usize = 0;
     var host_count: usize = 0;
+    var length_count: usize = 0;
+    var coding_count: usize = 0;
+    var wants_close = false;
+    var wants_keep_alive = false;
     var cursor = req.iterateHeaders();
     while (cursor.next()) |header| {
         if (request_header_count == options.max_headers) return writeErrorAndClose(&req, .request_header_fields_too_large, "Too many headers", options);
@@ -437,6 +457,26 @@ fn handleRequest(
             host_count += 1;
             if (host_count > 1 or header.value.len == 0) return writeErrorAndClose(&req, .bad_request, "Invalid host", options);
         }
+        // std accepts `+5`, `1_0` and unknown codings; a proxy may read those
+        // differently, so only the exact forms pass.
+        if (std.ascii.eqlIgnoreCase(header.name, "content-length")) {
+            length_count += 1;
+            for (header.value) |byte| if (!std.ascii.isDigit(byte))
+                return writeErrorAndClose(&req, .bad_request, "Invalid content length", options);
+        }
+        if (std.ascii.eqlIgnoreCase(header.name, "transfer-encoding")) {
+            coding_count += 1;
+            if (coding_count > 1 or req.head.version != .@"HTTP/1.1" or !std.ascii.eqlIgnoreCase(header.value, "chunked"))
+                return writeErrorAndClose(&req, .bad_request, "Invalid transfer encoding", options);
+        }
+        if (std.ascii.eqlIgnoreCase(header.name, "connection")) {
+            var tokens = std.mem.splitScalar(u8, header.value, ',');
+            while (tokens.next()) |raw| {
+                const value = std.mem.trim(u8, raw, " \t");
+                if (std.ascii.eqlIgnoreCase(value, "close")) wants_close = true;
+                if (std.ascii.eqlIgnoreCase(value, "keep-alive")) wants_keep_alive = true;
+            }
+        }
         header_storage[request_header_count] = .{
             .name = if (body_follows) try a.dupe(u8, header.name) else header.name,
             .value = if (body_follows) try a.dupe(u8, header.value) else header.value,
@@ -445,6 +485,11 @@ fn handleRequest(
     }
     if (req.head.version == .@"HTTP/1.1" and host_count != 1)
         return writeErrorAndClose(&req, .bad_request, "Host required", options);
+    if (length_count > 1 or (length_count != 0 and coding_count != 0))
+        return writeErrorAndClose(&req, .bad_request, "Ambiguous framing", options);
+    if (coding_count != 0 and !req.head.method.requestHasBody())
+        return writeErrorAndClose(&req, .bad_request, "Body unsupported for method", options);
+    req.head.keep_alive = !wants_close and (req.head.version == .@"HTTP/1.1" or wants_keep_alive);
 
     var request = http.Request.init(req.head.method, target, header_storage[0..request_header_count], "") catch
         return writeErrorAndClose(&req, .bad_request, "Invalid request target", options);
@@ -467,25 +512,31 @@ fn handleRequest(
         request.trace_id = trace.trace_id;
         request.span_id = trace.span_id;
     }
-    if (declared > 0) {
-        const body = try a.alloc(u8, @intCast(declared));
-        var buffer: [4096]u8 = undefined;
-        const reader = try req.readerExpectContinue(&buffer);
-        reader.readSliceAll(body) catch return writeErrorAndClose(&req, .bad_request, "Incomplete request body", options);
-        request.body = body;
-    } else if (req.head.transfer_encoding == .chunked) {
-        const body = try a.alloc(u8, options.max_body_bytes + 1);
-        var buffer: [4096]u8 = undefined;
-        const reader = try req.readerExpectContinue(&buffer);
-        var total: usize = 0;
-        while (total < body.len) {
-            const n = reader.readSliceShort(body[total..]) catch return writeErrorAndClose(&req, .bad_request, "Incomplete request body", options);
-            total += n;
-            if (n == 0) break;
-        }
-        if (total > options.max_body_bytes) return writeErrorAndClose(&req, .payload_too_large, "Request body too large", options);
-        request.body = body[0..total];
+    // The body is owned here, outside the request arena, so that it grows with
+    // the bytes received instead of what the head announced.
+    var body: std.ArrayList(u8) = .empty;
+    defer body.deinit(allocator);
+    const chunked = req.head.transfer_encoding == .chunked;
+    if (declared > 0 or chunked) {
+        const expected = req.head.expect != null;
+        try req.writeExpectContinue();
+        if (expected) try req.server.out.flush();
+        const input = req.server.reader.in;
+        const received = if (chunked)
+            request_body.readChunked(input, allocator, options.max_body_bytes)
+        else
+            request_body.readLength(input, allocator, @intCast(declared));
+        body = received catch |err| return switch (err) {
+            error.BodyTooLarge => writeErrorAndClose(&req, .payload_too_large, "Request body too large", options),
+            error.InvalidChunk => writeErrorAndClose(&req, .bad_request, "Invalid chunked body", options),
+            error.EndOfStream, error.ReadFailed => writeErrorAndClose(&req, .bad_request, "Incomplete request body", options),
+            error.OutOfMemory => error.OutOfMemory,
+        };
+        request.body = body.items;
     }
+    // The request has been consumed in full. Telling std so keeps it from
+    // reading a body again when it serializes the response.
+    req.server.reader.state = .ready;
     // The request is complete; an upgraded session must not inherit it.
     if (owned) |conn| conn.disarmReadDeadline();
 
@@ -618,6 +669,8 @@ fn waitForHandlerSlot(
     }
 }
 
+const idle_grace_ms = 250;
+
 const DrainControl = struct {
     io: std.Io,
     mutex: std.Io.Mutex = .init,
@@ -659,18 +712,14 @@ const DrainControl = struct {
         var expired = false;
         // Parked connections still need the pool, so admission stays open until
         // every one of them has been handed over or has expired.
+        // A silent connection must not hold shutdown for its whole read
+        // timeout, so parked ones get only a short grace to start a request.
         if (idle) |waiting| {
-            while (waiting.pending() != 0) {
-                if (until) |limit| if (limit.isExpired(self.io)) {
-                    expired = true;
-                    break;
-                };
-                std.Io.sleep(self.io, .fromMilliseconds(5), .awake) catch {
-                    expired = true;
-                    break;
-                };
+            const grace = deadline.Deadline.fromMilliseconds(self.io, idle_grace_ms);
+            while (waiting.pending() != 0 and !grace.isExpired(self.io)) {
+                if (until) |limit| if (limit.isExpired(self.io)) break;
+                std.Io.sleep(self.io, .fromMilliseconds(5), .awake) catch break;
             }
-            if (expired) self.cancelAll();
             waiting.stop();
         }
         pool.shutdown(.drain);
@@ -861,6 +910,13 @@ fn listenerBacklog(options: Options) u31 {
     return @intCast(@max(@as(usize, std.Io.net.default_kernel_backlog), combined));
 }
 
+fn transientAcceptError(err: anyerror) bool {
+    return switch (err) {
+        error.ConnectionAborted, error.ProcessFdQuotaExceeded, error.SystemFdQuotaExceeded, error.SystemResources => true,
+        else => false,
+    };
+}
+
 /// Accepts streams and transfers each accepted stream to the bounded worker
 /// pool. The runtime owns each accepted stream exactly once: either the task
 /// owns it after submission, or this function closes it on rejection.
@@ -945,7 +1001,12 @@ pub fn serveWithShutdown(
     {
         const stream = listener.accept(io) catch |err| {
             if (shutdown != null and shutdown.?.isRequested()) return;
-            return err;
+            if (!transientAcceptError(err)) return err;
+            // Running out of descriptors or a peer resetting early must not
+            // stop the server.
+            std.log.warn("accept failed, retrying: {s}", .{@errorName(err)});
+            try std.Io.sleep(io, .fromMilliseconds(50), .awake);
+            continue;
         };
         if (shutdown != null and shutdown.?.isRequested()) {
             stream.close(io);
@@ -1524,4 +1585,78 @@ test "a file opened per request is released after serialization" {
         try handleOneWithIo(io, dispatcher, std.testing.allocator, &reader, &output.writer, .{});
         try std.testing.expectEqual(expected, released_files);
     }
+}
+
+fn expectExchange(input: []const u8, dispatch: DispatchFn, expected: []const []const u8, forbidden: []const []const u8) !void {
+    var context: u8 = 0;
+    var reader = std.Io.Reader.fixed(input);
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    // A rejected head or an exhausted input ends the connection with an error.
+    handleConnectionWithIo(null, .{ .context = @ptrCast(&context), .dispatch = dispatch }, std.testing.allocator, &reader, &output.writer, .{ .max_body_bytes = 32 }) catch {};
+    for (expected) |text| try std.testing.expect(std.mem.find(u8, output.written(), text) != null);
+    for (forbidden) |text| try std.testing.expect(std.mem.find(u8, output.written(), text) == null);
+}
+
+fn echoDispatch(_: *anyopaque, _: std.mem.Allocator, request: http.Request, _: *const cancellation.Token, _: *const deadline.Deadline, _: ?std.Io) http.Response {
+    return http.Response.text(request.body);
+}
+
+fn emptyDispatch(_: *anyopaque, _: std.mem.Allocator, _: http.Request, _: *const cancellation.Token, _: *const deadline.Deadline, _: ?std.Io) http.Response {
+    return .{ .status = .no_content };
+}
+
+test "HEAD carrying framing headers cannot reach the body reader" {
+    try expectExchange("HEAD / HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n", testDispatch, &.{"200 OK"}, &.{});
+    try expectExchange("HEAD / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n", testDispatch, &.{"400 Bad Request"}, &.{"200 OK"});
+}
+
+test "hostile chunk framing is answered, not executed" {
+    const head = "POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n";
+    try expectExchange(head ++ "ffffffffffffffff\r\nAAAA", echoDispatch, &.{"413"}, &.{"200 OK"});
+    try expectExchange(head ++ "g\r\n0123456789abcdef\r\n0\r\n\r\n", echoDispatch, &.{"400 Bad Request"}, &.{"200 OK"});
+    try expectExchange(head ++ "5\r\nhello\r\n0\r\n\r\nGET / HTTP/1.1\r\nHost: x\r\n\r\n", echoDispatch, &.{ "200 OK", "hello" }, &.{"400"});
+}
+
+test "lenient framing headers are rejected" {
+    for ([_][]const u8{
+        "Content-Length: +5\r\n",
+        "Content-Length: 1_0\r\n",
+        "Transfer-Encoding: none\r\nContent-Length: 5\r\n",
+        "Transfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n",
+    }) |headers| {
+        var buffer: [256]u8 = undefined;
+        const input = try std.fmt.bufPrint(&buffer, "POST / HTTP/1.1\r\nHost: x\r\n{s}\r\nhello", .{headers});
+        try expectExchange(input, echoDispatch, &.{}, &.{"200 OK"});
+    }
+    try expectExchange("POST / HTTP/1.0\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", echoDispatch, &.{"400 Bad Request"}, &.{"200 OK"});
+}
+
+test "a 204 keeps the connection and a close token ends it" {
+    const get = "GET / HTTP/1.1\r\nHost: x\r\n\r\n";
+    try expectExchange(get ++ get, emptyDispatch, &.{"204 No Content\r\n"}, &.{ "connection: close", "content-length" });
+    var context: u8 = 0;
+    var reader = std.Io.Reader.fixed("GET / HTTP/1.1\r\nHost: x\r\nConnection: close, foo\r\n\r\n" ++ get);
+    var output = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer output.deinit();
+    try handleConnectionWithIo(null, .{ .context = @ptrCast(&context), .dispatch = testDispatch }, std.testing.allocator, &reader, &output.writer, .{});
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, output.written(), "200 OK"));
+}
+
+test "an idle connection does not hold shutdown for its read timeout" {
+    const io = std.testing.io;
+    var controller = ShutdownController.init(io);
+    var fixture: DrainFixture = .{ .controller = &controller, .budget_ms = 20_000, .request_timeout_ms = 20_000 };
+    const thread = try std.Thread.spawn(.{}, DrainFixture.serveFixture, .{&fixture});
+    defer {
+        fixture.release.store(true, .release);
+        controller.request();
+        thread.join();
+    }
+    const peer = try fixture.connect();
+    defer peer.close(io);
+    try std.Io.sleep(io, .fromMilliseconds(50), .awake);
+    controller.request();
+    try fixture.done.waitTimeout(io, connection.timeoutFromMilliseconds(5000));
+    try std.testing.expect(fixture.result == null);
 }

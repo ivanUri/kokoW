@@ -1,42 +1,31 @@
 # KokoW
 
-A native web framework written in Zig, and a product-image text removal tool
-built on it. This is a development version (0.1.0-dev), not a production server.
+A native web framework written in Zig. The default build has no third-party
+runtime dependencies.
 
-## Product image tool
+This is a development release (0.1.0-dev). The public API may change before
+1.0, and it has not been proven under production traffic.
 
-Removes text from product images: comic-text-detector finds it and LaMa fills
-the area. It does not translate yet. Windows only.
+## Requirements
 
-Requirements:
+Zig 0.17.1.
 
-- Zig 0.17.1
-- ONNX Runtime 1.20.1 (win-x64), unpacked to
-  `image-worker-zig/third_party/onnxruntime/onnxruntime-win-x64-1.20.1/`
-- Models under `F:\manga-translation\models\`:
-  `comictextdetector.pt.onnx` and `lama\lama_fp32.onnx`
-
-The repository and model paths are currently hard-coded
-(`START_IMAGE_TOOL.ps1`, `image-worker-zig/src/main.zig`).
-
-```powershell
-.\START_IMAGE_TOOL.ps1
-```
-
-Then open <http://localhost:3008/images>. The web page is served on port 3008
-and calls the worker on port 8788. Both listen on loopback only; the worker
-accepts requests from any web origin, so stop it when you are not using it.
-
-Run the image operation tests from `image-worker-zig/`:
+## Install
 
 ```sh
-zig build test
+zig fetch --save git+https://github.com/ivanUri/kokoW
 ```
 
-## Framework
+In `build.zig`, add the module to your executable:
 
-The default build has no third-party runtime dependencies. KokoW exports a Zig
-package module named `kokow`.
+```zig
+const kokow = b.dependency("kokow", .{ .target = target, .optimize = optimize });
+exe.root_module.addImport("kokow", kokow.module("kokow"));
+```
+
+## Example
+
+This is [examples/hello.zig](examples/hello.zig):
 
 ```zig
 const std = @import("std");
@@ -47,8 +36,7 @@ fn hello(ctx: *w.Context) !w.Response {
 }
 
 const routes = [_]w.Route{
-    .{ .method = .GET, .pattern = "/hello/:name", .handler = hello,
-       .operation_id = "hello" },
+    .{ .method = .GET, .pattern = "/hello/:name", .handler = hello, .operation_id = "hello" },
 };
 
 pub fn main(init: std.process.Init) !void {
@@ -58,18 +46,32 @@ pub fn main(init: std.process.Init) !void {
 }
 ```
 
+Run it and open <http://127.0.0.1:8080/hello/world>:
+
+```sh
+zig build hello
+```
+
+## Development
+
 ```sh
 zig build test
+zig build test -Doptimize=ReleaseSafe
 zig build fmt
+zig build examples
 zig build -Dwith-websocket=true websocket-check
 ```
 
-TLS is not included; put a reverse proxy in front.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Current state of the repository
+## Before exposing a server to the internet
 
-The demo server, the `kokow` CLI, the integration tests, the IDL code
-generators and the documentation folder have been removed. `koko-app/` still
-refers to the removed generators and does not build.
+- TLS is not included. Put a reverse proxy in front.
+- Review `server.Options`: body size, timeouts, worker and connection limits.
+- Add authentication and rate limiting for anything that is not public. A
+  request does not expose the peer address, so rate limit by client IP in the
+  proxy.
+- Many slow clients can delay other requests, and the write timeout bounds each
+  write rather than a whole response. A buffering proxy covers both.
 
 See the [changelog](CHANGELOG.md) and the [MIT license](LICENSE).

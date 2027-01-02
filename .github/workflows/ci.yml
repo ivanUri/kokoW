@@ -25,6 +25,7 @@ jobs:
       - run: zig build fmt
       - run: zig build test --summary all
       - run: zig build test -Doptimize=ReleaseSafe --summary all
+      - run: zig build examples --summary all
   websocket:
     runs-on: ubuntu-latest
     timeout-minutes: 20
