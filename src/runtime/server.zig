@@ -96,13 +96,15 @@ pub const ShutdownController = struct {
 
     fn interrupt(self: *ShutdownController, listener: *std.Io.net.Server) void {
         if (self.listener_interrupted) return;
-        if (builtin.os.tag == .windows) {
+        // Only Linux wakes a blocked accept when a listening socket is shut
+        // down, and closing it under accept is unsafe.
+        if (builtin.os.tag != .linux) {
             // Zig 0.17.1 cannot shut down a listening AFD socket. Closing it
             // concurrently can panic in accept. Wake accept with a local peer
             // instead; the owner drops it before dispatch and closes the listener.
             const endpoint = wakeEndpoint(listener.socket.address);
             const peer = endpoint.connect(self.io, .{ .mode = .stream }) catch |err| {
-                std.log.warn("could not wake Windows listener: {s}", .{@errorName(err)});
+                std.log.warn("could not wake the listener: {s}", .{@errorName(err)});
                 return;
             };
             peer.close(self.io);
@@ -110,7 +112,7 @@ pub const ShutdownController = struct {
             return;
         }
         self.listener_interrupted = true;
-        // POSIX shutdown wakes accept without prematurely releasing the FD.
+        // Linux shutdown wakes accept without prematurely releasing the FD.
         const stream = std.Io.net.Stream{ .socket = listener.socket };
         stream.shutdown(self.io, .both) catch {
             listener.socket.close(self.io);
@@ -148,7 +150,7 @@ pub const Options = struct {
     write_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
     shutdown_timeout_ms: ?u64 = core_config.default_io_timeout_ms,
     /// Handlers running at the same time.
-    max_workers: usize = 4,
+    max_workers: usize = core_config.default_max_workers,
     /// Connections served at the same time, each on its own thread while it
     /// reads and writes. Never fewer than `max_workers` are started.
     connection_threads: usize = core_config.default_connection_threads,
@@ -299,7 +301,8 @@ fn writeResponse(req: *std.http.Server.Request, response: http.Response, keep_al
             },
         });
         if (req.head.method == .HEAD) return body.http_protocol_output.flush();
-        stream.write(stream.context, &body.writer) catch return error.StreamFailed;
+        var flushing: FlushingWriter = .init(&body);
+        stream.write(stream.context, &flushing.interface) catch return error.StreamFailed;
         return body.end();
     }
 
@@ -326,6 +329,28 @@ fn writeBodiless(req: *std.http.Server.Request, status: http.Status, keep_alive:
     try out.writeAll("\r\n");
     try out.flush();
 }
+
+/// Makes `flush` in a stream callback reach the client: the std body writer
+/// alone keeps bytes in its chunk buffer.
+const FlushingWriter = struct {
+    body: *std.http.BodyWriter,
+    interface: std.Io.Writer,
+
+    fn init(body: *std.http.BodyWriter) FlushingWriter {
+        return .{ .body = body, .interface = .{ .vtable = &.{ .drain = drain, .flush = flush }, .buffer = &.{} } };
+    }
+
+    fn drain(writer: *std.Io.Writer, data: []const []const u8, splat: usize) std.Io.Writer.Error!usize {
+        const self: *FlushingWriter = @alignCast(@fieldParentPtr("interface", writer));
+        return self.body.writer.writeSplat(data, splat);
+    }
+
+    fn flush(writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        const self: *FlushingWriter = @alignCast(@fieldParentPtr("interface", writer));
+        try self.body.writer.flush();
+        try self.body.flush();
+    }
+};
 
 /// Handles one request using a caller-owned in-memory reader/writer. The
 /// adapter does not own either I/O object and never closes them.
@@ -508,6 +533,7 @@ fn handleRequest(
     var request_id_buffer: [32]u8 = undefined;
     const request_id = if (options.observability) |hooks| hooks.nextRequestId(&request_id_buffer) else "";
     request.request_id = request_id;
+    if (owned) |conn| request.peer = conn.owner.stream.socket.address;
     if (observability.parseTraceParent(request.header("traceparent") orelse "")) |trace| {
         request.trace_id = trace.trace_id;
         request.span_id = trace.span_id;

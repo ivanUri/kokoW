@@ -12,7 +12,16 @@ const module = @import("module.zig");
 const observability = @import("../observability/events.zig");
 const routing = @import("../routing/routing.zig");
 const runtime_server = @import("../runtime/server.zig");
+const openapi = @import("openapi.zig");
 const health = @import("../runtime/health.zig");
+
+/// The generated API description; its address is stable for the route handler.
+const ApiDocument = struct { json: []const u8 = "" };
+
+fn serveDocument(ctx: *application.Context) !http.Response {
+    const document = ctx.service(ApiDocument) orelse return error.NotFound;
+    return .{ .content_type = "application/json", .body = document.json };
+}
 
 pub const Options = struct {
     host: []const u8 = "127.0.0.1",
@@ -27,6 +36,9 @@ pub const Application = struct {
     health_state: ?*health.State = null,
     observability_hooks: observability.Hooks = .{},
     external_observability: ?*observability.Hooks = null,
+    error_handler: ?application.ErrorHandler = null,
+    openapi_info: ?openapi.Info = null,
+    document: ?*ApiDocument = null,
 
     pub fn init(allocator: std.mem.Allocator) !Application {
         return initWithOptions(allocator, .{});
@@ -40,6 +52,11 @@ pub const Application = struct {
     }
 
     pub fn deinit(self: *Application) void {
+        if (self.document) |document| {
+            self.builder.allocator.free(document.json);
+            self.builder.allocator.destroy(document);
+            self.document = null;
+        }
         self.builder.deinit();
     }
 
@@ -86,6 +103,30 @@ pub const Application = struct {
 
     pub fn get(self: *Application, pattern: []const u8, handler: application.Handler) !void {
         return self.route(.GET, pattern, handler);
+    }
+
+    /// Registers a route with a description for the API document, for example
+    /// `.{ .summary = "Create a user", .body = CreateUser, .response = User, .status = 201 }`.
+    pub fn describe(self: *Application, method: http.Method, pattern: []const u8, handler: application.Handler, comptime spec: anytype) !void {
+        try self.builder.addRoute(.{ .method = method, .pattern = pattern, .handler = handler, .doc = http.operation.describe(spec) });
+    }
+
+    /// Replaces the response for a handler error. Returning `null` keeps the
+    /// default JSON answer.
+    pub fn onError(self: *Application, hook: application.ErrorHandler) void {
+        self.error_handler = hook;
+    }
+
+    /// Serves an OpenAPI document generated from the registered routes.
+    pub fn serveOpenApi(self: *Application, info: openapi.Info) !void {
+        if (self.openapi_info != null) return error.OpenApiAlreadyServed;
+        const document = try self.builder.allocator.create(ApiDocument);
+        errdefer self.builder.allocator.destroy(document);
+        document.* = .{};
+        try self.builder.provide(ApiDocument, document);
+        try self.builder.addRoute(.{ .method = .GET, .pattern = info.path, .handler = serveDocument });
+        self.document = document;
+        self.openapi_info = info;
     }
 
     pub fn post(self: *Application, pattern: []const u8, handler: application.Handler) !void {
@@ -163,6 +204,8 @@ pub const Application = struct {
         var runtime = try self.builder.build();
         errdefer runtime.deinit() catch {};
         if (self.cors) |policy| runtime.app = try runtime.app.withCors(policy);
+        runtime.app.on_error = self.error_handler;
+        if (self.openapi_info) |info| self.document.?.json = try openapi.generate(self.builder.allocator, info, runtime.routes);
         return runtime;
     }
 
@@ -226,6 +269,13 @@ pub fn RouteGroup(comptime prefix: []const u8, comptime scoped: []const applicat
     return struct {
         application: *Application,
 
+        /// Like `Application.describe`, under this group's prefix and middleware.
+        pub fn describe(self: @This(), method: http.Method, comptime suffix: []const u8, handler: application.Handler, comptime spec: anytype) !void {
+            var value = (routing.Group{ .prefix = prefix, .middleware = scoped }).route(method, suffix, handler, null);
+            value.doc = http.operation.describe(spec);
+            return self.application.builder.addRoute(value);
+        }
+
         pub fn route(self: @This(), method: http.Method, comptime suffix: []const u8, handler: application.Handler) !void {
             return self.application.builder.addRoute((routing.Group{ .prefix = prefix, .middleware = scoped }).route(method, suffix, handler, null));
         }
@@ -283,6 +333,62 @@ test "high-level facade forwards registration and preserves runtime ownership" {
     var runtime = try app.build();
     defer runtime.deinit() catch unreachable;
     try std.testing.expectEqual(@as(?*u32, &value), runtime.app.services.?.resolve(u32));
+}
+
+test "typed input, error mapping and the generated API document work together" {
+    const Create = struct {
+        name: []const u8,
+        pub const rules = .{ .name = .{ .min_len = 2 } };
+    };
+    const handlers = struct {
+        fn create(ctx: *application.Context) !http.Response {
+            const dto = try ctx.body(Create);
+            return (try ctx.json(dto)).withStatus(.created);
+        }
+        fn find(ctx: *application.Context) !http.Response {
+            const id = try ctx.paramAs(u32, "id");
+            if (id != 1) return error.NotFound;
+            return ctx.text("found");
+        }
+        fn broken(_: *application.Context) !http.Response {
+            return error.DatabaseExploded;
+        }
+    };
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var app = try Application.init(std.testing.allocator);
+    defer app.deinit();
+    const users = app.group("/users", &.{});
+    try users.describe(.POST, "", handlers.create, .{ .summary = "Create \"user\"", .body = Create, .response = Create, .status = 201 });
+    try users.get("/:id", handlers.find);
+    try app.get("/broken", handlers.broken);
+    try app.serveOpenApi(.{ .title = "Test" });
+    var runtime = try app.build();
+    defer runtime.deinit() catch unreachable;
+
+    const Case = struct { method: http.Method, target: []const u8, body: []const u8, status: http.Status, contains: []const u8 };
+    for ([_]Case{
+        .{ .method = .POST, .target = "/users", .body = "{\"name\":\"An\"}", .status = .created, .contains = "An" },
+        .{ .method = .POST, .target = "/users", .body = "{\"name\":\"A\"}", .status = .bad_request, .contains = "\"field\":\"name\",\"rule\":\"min_len\"" },
+        .{ .method = .POST, .target = "/users", .body = "{", .status = .bad_request, .contains = "Bad Request" },
+        .{ .method = .GET, .target = "/users/x", .body = "", .status = .bad_request, .contains = "\"field\":\"id\"" },
+        .{ .method = .GET, .target = "/users/2", .body = "", .status = .not_found, .contains = "Not Found" },
+        .{ .method = .GET, .target = "/broken", .body = "", .status = .internal_server_error, .contains = "Internal server error" },
+    }) |case| {
+        const response = runtime.app.handle(arena.allocator(), try http.Request.init(case.method, case.target, &.{}, case.body));
+        try std.testing.expectEqual(case.status, response.status);
+        try std.testing.expect(std.mem.find(u8, response.body, case.contains) != null);
+        try std.testing.expect(std.mem.find(u8, response.body, "Exploded") == null);
+    }
+
+    const document = runtime.app.handle(arena.allocator(), try http.Request.init(.GET, "/openapi.json", &.{}, ""));
+    const parsed = try std.json.parseFromSlice(std.json.Value, arena.allocator(), document.body, .{});
+    const paths = parsed.value.object.get("paths").?.object;
+    try std.testing.expectEqual(3, paths.count());
+    const post = paths.get("/users").?.object.get("post").?.object;
+    try std.testing.expect(post.get("requestBody") != null);
+    try std.testing.expect(post.get("responses").?.object.get("201") != null);
+    try std.testing.expect(paths.get("/users/{id}") != null);
 }
 
 test "high-level defaults bind to loopback" {

@@ -10,6 +10,20 @@ here under **Changed**.
 - `install.ps1` and `install.sh`, which build and install the `kokow` command.
 - `kokow new` creates a module-based application, and
   `kokow generate resource` adds a module and registers it.
+- Typed input: `ctx.body(T)`, `ctx.paramAs` and `ctx.queryAs`, with rules
+  declared on the request type (`pub const rules`) and checked at compile time
+  for unknown names.
+- OpenAPI 3.1 generated from routes and types: `app.describe` and
+  `app.serveOpenApi`.
+- `app.onError` to replace the error response.
+- `jwt` (HS256), `Cookie` and `Response.withCookie`, Server-Sent Events
+  (`sse`), gzip middleware (`compression`), `ctx.clientIp` and
+  `rate_limit.peerKey`.
+- PostgreSQL as an opt-in module: `-Dwith-postgres=true` builds
+  `kokow_postgres`, and `kokow generate database` adds it to a project.
+- `Database.rollback`, `kokow migrate [down <version>]`, and the optional driver
+  callbacks `run_script` and `remove_migration`.
+- `zig build bench` measures loopback throughput and latency.
 
 ### Fixed
 
@@ -32,6 +46,12 @@ here under **Changed**.
 - `shutdown_timeout_ms` now defaults to 10 seconds instead of unlimited.
 - Windows: expired or canceled socket reads now end. Half-open silent peers
   could previously hold every connection thread (ADR-0067).
+- PostgreSQL migrations may hold several statements, take a lock so instances
+  starting together do not collide, and are not cut off by
+  `statement_timeout`.
+- A streaming response reaches the client when the writer is flushed.
+- Outside Linux, shutdown wakes the listener with a local connection, so it no
+  longer depends on how the platform treats `shutdown` on a listening socket.
 - A request must arrive within one absolute deadline (ADR-0065).
 - A file opened for a single response can be closed after it is sent.
 - A second server can no longer bind a port already in use (ADR-0068).
@@ -45,6 +65,16 @@ here under **Changed**.
 
 ### Changed
 
+- `max_workers` defaults to 64 instead of 4. Handlers that relied on at most
+  four running at once must set it.
+- A handler error is answered with a JSON body. `BadRequest`,
+  `ValidationFailed`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`,
+  `PayloadTooLarge`, `UnprocessableEntity`, `TooManyRequests`,
+  `ServiceUnavailable` and `PoolExhausted` give their status; any other error
+  is logged and answered with 500.
+- `Route` has a new `doc` field and `Request` a new `peer` field.
+- The `body` parameter of `Context.text`, `html`, `file` and `stream` is now
+  named `content`.
 - Added `server.Options.port_attempts` and `on_listening` for optional port
   fallback and announcing the bound address (ADR-0076).
 - `web.assets.handler` computes each ETag once instead of on every request, and
@@ -57,7 +87,7 @@ here under **Changed**.
 
 - Read and write timeouts default to 10 seconds instead of unlimited
   (ADR-0065).
-- Up to 128 connections are served at once, separately from the 4 handler
+- Up to 128 connections are served at once, separately from the handler
   slots (ADR-0066).
 - `kokow new` fetches the latest framework instead of a fixed revision
   (ADR-0069).

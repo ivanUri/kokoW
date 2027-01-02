@@ -64,6 +64,14 @@ pub const group = routing.group;
 pub const QueryParams = routing.QueryParams;
 pub const QueryRange = routing.QueryRange;
 pub const RouteIndex = routing.RouteIndex;
+pub const Cookie = http.Cookie;
+pub const sse = http.sse;
+pub const Violation = http.Violation;
+pub const validation = http.validation;
+pub const Operation = http.Operation;
+pub const describe = http.operation.describe;
+pub const jwt = security.jwt;
+pub const compression = web.compression;
 pub const Context = middleware.Context;
 pub const Next = middleware.Next;
 pub const Handler = middleware.Handler;
@@ -105,6 +113,8 @@ pub const DatabaseSetup = struct {
 /// the runtime is allowed to serve traffic.
 pub fn installDatabase(app: *Application, setup: *DatabaseSetup) !void {
     try setup.database.install(&app.builder);
+    // Lets a `migrate` command find the migrations without serving.
+    try app.provide(DatabaseSetup, setup);
     if (setup.migrations.len != 0 or setup.seed != null) {
         try app.addLifecycleHook(.{
             .name = "database.prepare",

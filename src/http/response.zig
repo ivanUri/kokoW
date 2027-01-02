@@ -2,6 +2,7 @@
 const std = @import("std");
 const upgrade = @import("websocket.zig");
 const headers = @import("headers.zig");
+const cookies = @import("cookie.zig");
 
 pub const Status = headers.Status;
 pub const Header = headers.Header;
@@ -59,6 +60,18 @@ pub const Response = struct {
             .content_type = "application/json",
             .body = try std.json.Stringify.valueAlloc(allocator, value, .{}),
         };
+    }
+
+    /// Adds a `Set-Cookie` header. Call with the request allocator, which owns
+    /// the new header list until the response is sent.
+    pub fn withCookie(self: Response, allocator: std.mem.Allocator, value: cookies.Cookie) !Response {
+        const list = try allocator.alloc(Header, self.headers.len + 1);
+        errdefer allocator.free(list);
+        @memcpy(list[0..self.headers.len], self.headers);
+        list[self.headers.len] = .{ .name = "set-cookie", .value = try value.serialize(allocator) };
+        var result = self;
+        result.headers = list;
+        return result;
     }
 
     pub fn withStatus(self: Response, status: Status) Response {

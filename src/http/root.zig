@@ -11,6 +11,13 @@ pub const websocket = @import("websocket.zig");
 pub const cors = @import("cors.zig");
 pub const multipart = @import("multipart.zig");
 pub const form = @import("form.zig");
+pub const validation = @import("validation.zig");
+pub const operation = @import("operation.zig");
+pub const cookie = @import("cookie.zig");
+pub const sse = @import("sse.zig");
+pub const Cookie = cookie.Cookie;
+pub const Violation = validation.Violation;
+pub const Operation = operation.Operation;
 
 pub const Method = headers.Method;
 pub const Status = headers.Status;
@@ -37,4 +44,8 @@ test {
     _ = cors;
     _ = multipart;
     _ = form;
+    _ = validation;
+    _ = operation;
+    _ = cookie;
+    _ = sse;
 }

@@ -20,6 +20,8 @@ pub const Request = struct {
     /// Borrowed W3C trace identifiers accepted by the runtime.
     trace_id: []const u8 = "",
     span_id: []const u8 = "",
+    /// Address of the socket peer. Behind a reverse proxy this is the proxy.
+    peer: ?std.Io.net.IpAddress = null,
 
     /// Validates origin-form syntax and retains borrowed slices without decoding.
     /// The caller must keep target, headers, and body alive until dispatch ends.

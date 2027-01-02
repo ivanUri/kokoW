@@ -1,7 +1,7 @@
 //! PostgreSQL libpq adapter for the vendor-neutral database engine.
 //!
-//! This file is intentionally outside the default root build. Consumers enable
-//! it from an example/application build and link the PostgreSQL libpq library.
+//! Not part of the default build, which stays free of C dependencies. Enable it
+//! with `-Dwith-postgres=true` and import the `kokow_postgres` module.
 const std = @import("std");
 const database = @import("kokow").database;
 const c = @import("c");
@@ -53,6 +53,8 @@ pub const Postgres = struct {
             .rollback = rollback,
             .current_migration = currentMigration,
             .record_migration = recordMigration,
+            .remove_migration = removeMigration,
+            .run_script = runScript,
         };
     }
 };
@@ -82,7 +84,15 @@ fn connect(context: *anyopaque, _: std.mem.Allocator) !*anyopaque {
     } else c.PQconnectdb(postgres.conninfo.ptr);
     const opened = conn orelse return error.ConnectionFailed;
     errdefer c.PQfinish(opened);
-    if (c.PQstatus(opened) != c.CONNECTION_OK) return error.ConnectionFailed;
+    if (c.PQstatus(opened) != c.CONNECTION_OK) {
+        // libpq names the host and the reason, and never the password.
+        std.log.warn("postgres: {s}", .{std.mem.trimEnd(u8, std.mem.span(c.PQerrorMessage(opened)), "\n")});
+        return error.ConnectionFailed;
+    }
+    // Otherwise libpq prints routine notices, such as "already exists", to stderr.
+    const quiet = c.PQexec(opened, "SET client_min_messages = warning") orelse return error.ConnectionFailed;
+    defer c.PQclear(quiet);
+    if (c.PQresultStatus(quiet) != c.PGRES_COMMAND_OK) return error.ConnectionFailed;
     if (postgres.options.statement_timeout_ms) |value| try configureTimeout(postgres, opened, "statement_timeout", value);
     if (postgres.options.lock_timeout_ms) |value| try configureTimeout(postgres, opened, "lock_timeout", value);
     return @ptrCast(opened);
@@ -160,6 +170,13 @@ fn rollback(_: *anyopaque, handle: *anyopaque) !void {
 
 fn currentMigration(context: *anyopaque, handle: *anyopaque) !?u64 {
     _ = context;
+    // A migration may take longer than a request is allowed to.
+    try executeSimple(connection(handle), "SET LOCAL statement_timeout = 0");
+    try executeSimple(connection(handle), "SET LOCAL lock_timeout = 0");
+    // Instances starting together take turns; the lock ends with the transaction.
+    const lock = c.PQexec(connection(handle), "SELECT pg_advisory_xact_lock(hashtext('kokow_schema_migrations'))") orelse return error.MigrationReadFailed;
+    defer c.PQclear(lock);
+    if (resultStatus(lock) != c.PGRES_TUPLES_OK) return error.MigrationReadFailed;
     try executeSimple(connection(handle), "CREATE TABLE IF NOT EXISTS kokow_schema_migrations (version BIGINT PRIMARY KEY, name TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
     const result = c.PQexec(connection(handle), "SELECT COALESCE(MAX(version), 0) FROM kokow_schema_migrations") orelse return error.MigrationReadFailed;
     defer c.PQclear(result);
@@ -179,6 +196,34 @@ fn recordMigration(context: *anyopaque, handle: *anyopaque, version: u64, name: 
     const result = try executeParams(connection(handle), arena.allocator(), statement);
     defer c.PQclear(result);
     if (resultStatus(result) != c.PGRES_COMMAND_OK) return error.MigrationWriteFailed;
+}
+
+fn removeMigration(context: *anyopaque, handle: *anyopaque, version: u64) !void {
+    const postgres: *Postgres = @ptrCast(@alignCast(context));
+    var arena = std.heap.ArenaAllocator.init(postgres.allocator);
+    defer arena.deinit();
+    const result = try executeParams(connection(handle), arena.allocator(), .{
+        .sql = "DELETE FROM kokow_schema_migrations WHERE version = $1",
+        .params = &.{.{ .unsigned = version }},
+    });
+    defer c.PQclear(result);
+    if (resultStatus(result) != c.PGRES_COMMAND_OK) return error.MigrationWriteFailed;
+}
+
+/// Migration SQL comes from the application, never from input, so it may hold
+/// several statements.
+fn runScript(context: *anyopaque, handle: *anyopaque, sql: []const u8) !void {
+    const postgres: *Postgres = @ptrCast(@alignCast(context));
+    const terminated = try postgres.allocator.allocSentinel(u8, sql.len, 0);
+    defer postgres.allocator.free(terminated);
+    @memcpy(terminated, sql);
+    const result = c.PQexec(connection(handle), terminated.ptr) orelse return error.DriverFailure;
+    defer c.PQclear(result);
+    const status = resultStatus(result);
+    if (status != c.PGRES_COMMAND_OK and status != c.PGRES_TUPLES_OK) {
+        std.log.warn("postgres: {s}", .{std.mem.trimEnd(u8, std.mem.span(c.PQerrorMessage(connection(handle))), "\n")});
+        return error.DriverFailure;
+    }
 }
 
 fn executeSimple(conn: *c.pg_conn, comptime sql: []const u8) !void {
@@ -261,4 +306,56 @@ test "postgres driver exposes the generic driver contract" {
 test "postgres optional timeouts reject zero and out-of-range values" {
     try std.testing.expectError(error.InvalidTimeout, Postgres.initWithOptions(std.testing.allocator, "dbname=test", .{ .connect_timeout_seconds = 0 }));
     try std.testing.expectError(error.InvalidTimeout, Postgres.initWithOptions(std.testing.allocator, "dbname=test", .{ .statement_timeout_ms = std.math.maxInt(u32) }));
+}
+
+const live = @import("test_options");
+
+test "live: migrations, parameters, transactions and the pool" {
+    if (live.conninfo.len == 0) return error.SkipZigTest;
+    const allocator = std.testing.allocator;
+    var postgres = try Postgres.initWithOptions(allocator, live.conninfo, .{ .connect_timeout_seconds = 5, .statement_timeout_ms = 5000 });
+    defer postgres.deinit();
+    // One connection, so the search_path below holds for the whole test.
+    var db = try database.Database.init(allocator, postgres.driver(), 1, 1);
+    defer db.deinit() catch unreachable;
+    try db.start();
+    defer db.stop() catch unreachable;
+
+    // Everything lives in a schema of its own, so no existing table is touched.
+    _ = try db.execute(.{ .sql = "DROP SCHEMA IF EXISTS kokow_postgres_check CASCADE" });
+    _ = try db.execute(.{ .sql = "CREATE SCHEMA kokow_postgres_check" });
+    defer _ = db.execute(.{ .sql = "DROP SCHEMA kokow_postgres_check CASCADE" }) catch {};
+    _ = try db.execute(.{ .sql = "SET search_path TO kokow_postgres_check" });
+    const migrations = [_]database.Migration{
+        .{ .version = 1, .name = "users", .up_sql = "CREATE TABLE kokow_test_users (id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE)" },
+        // Several statements in one migration.
+        .{ .version = 2, .name = "notes", .up_sql = "CREATE TABLE kokow_test_notes (id INT); CREATE INDEX ON kokow_test_notes (id)", .down_sql = "DROP TABLE kokow_test_notes" },
+    };
+    try std.testing.expectEqual(2, try db.migrate(&migrations));
+    try std.testing.expectEqual(0, try db.migrate(&migrations));
+    try std.testing.expectEqual(1, try db.rollback(&migrations, 1));
+    try std.testing.expectEqual(1, try db.migrate(&migrations));
+
+    // A parameter is data, never SQL.
+    const hostile = "x'); DROP TABLE kokow_test_users; --";
+    const inserted = try db.execute(.{ .sql = "INSERT INTO kokow_test_users (name) VALUES ($1)", .params = &.{.{ .text = hostile }} });
+    try std.testing.expectEqual(1, inserted.affected_rows);
+    var rows = try db.query(allocator, .{ .sql = "SELECT name FROM kokow_test_users WHERE id = $1", .params = &.{.{ .integer = 1 }} });
+    defer rows.deinit();
+    try std.testing.expectEqualStrings(hostile, rows.row(0).?[0].text);
+
+    {
+        var lease = try db.acquire(.{});
+        defer lease.release();
+        var transaction = try lease.begin();
+        defer transaction.deinit();
+        _ = try transaction.execute(.{ .sql = "DELETE FROM kokow_test_users" });
+    }
+    var count = try db.query(allocator, .{ .sql = "SELECT count(*) FROM kokow_test_users" });
+    defer count.deinit();
+    try std.testing.expectEqualStrings("1", count.row(0).?[0].text);
+
+    var held = try db.acquire(.{});
+    defer held.release();
+    try std.testing.expectError(error.PoolExhausted, db.acquire(.{}));
 }

@@ -128,6 +128,8 @@ pub const QueryFn = *const fn (*anyopaque, *anyopaque, Query, *Result) anyerror!
 pub const TransactionFn = *const fn (*anyopaque, *anyopaque) anyerror!void;
 pub const CurrentMigrationFn = *const fn (*anyopaque, *anyopaque) anyerror!?u64;
 pub const RecordMigrationFn = *const fn (*anyopaque, *anyopaque, u64, []const u8) anyerror!void;
+pub const RemoveMigrationFn = *const fn (*anyopaque, *anyopaque, u64) anyerror!void;
+pub const ScriptFn = *const fn (*anyopaque, *anyopaque, []const u8) anyerror!void;
 
 /// Drivers are deliberately callback-based so no concrete database library
 /// enters the default build. A driver context is application-owned and must
@@ -145,8 +147,15 @@ pub const Driver = struct {
     begin: ?TransactionFn = null,
     commit: ?TransactionFn = null,
     rollback: ?TransactionFn = null,
+    /// Called inside the migration transaction, before anything is applied. A
+    /// driver for a shared server takes its migration lock here.
     current_migration: ?CurrentMigrationFn = null,
     record_migration: ?RecordMigrationFn = null,
+    /// Needed by `Database.rollback`.
+    remove_migration: ?RemoveMigrationFn = null,
+    /// Runs migration SQL that may hold several statements. Without it a
+    /// migration goes through `execute`.
+    run_script: ?ScriptFn = null,
 
     pub fn validate(self: Driver) !void {
         if (self.name.len == 0) return error.InvalidDriverName;
@@ -452,34 +461,69 @@ pub const Database = struct {
             if (migration.version == 0 or migration.name.len == 0 or migration.up_sql.len == 0) return error.InvalidMigration;
             if (index > 0 and migration.version <= migrations[index - 1].version) return error.MigrationsNotOrdered;
         }
+        const record_fn = self.driver.record_migration orelse return error.MigrationsUnsupported;
+        const current_fn = self.driver.current_migration orelse return error.MigrationsUnsupported;
         var lease = try self.acquire(.{});
         defer lease.release();
-        const current_fn = self.driver.current_migration orelse return error.MigrationsUnsupported;
-        const record_fn = self.driver.record_migration orelse return error.MigrationsUnsupported;
         const handle = self.slotHandle(lease.slot_index) orelse return error.ConnectionLost;
+        var tx = try lease.begin();
+        defer tx.deinit();
         const current_value = current_fn(self.driver.context, handle) catch |err| return mapDriverError(err, error.MigrationReadFailed);
         const current = current_value orelse 0;
-        var tx = try lease.begin();
-        for (migrations) |migration| {
-            if (migration.version <= current) continue;
-            _ = tx.execute(.{ .sql = migration.up_sql }) catch |err| {
-                tx.rollback() catch {};
-                return err;
-            };
-            record_fn(self.driver.context, handle, migration.version, migration.name) catch |err| {
-                tx.rollback() catch {};
-                return mapDriverError(err, error.MigrationWriteFailed);
-            };
-        }
-        tx.commit() catch |err| {
-            tx.rollback() catch {};
-            return err;
-        };
         var count: usize = 0;
         for (migrations) |migration| {
-            if (migration.version > current) count += 1;
+            if (migration.version <= current) continue;
+            try self.runMigrationSql(&tx, handle, migration.up_sql);
+            record_fn(self.driver.context, handle, migration.version, migration.name) catch |err|
+                return mapDriverError(err, error.MigrationWriteFailed);
+            count += 1;
         }
+        try tx.commit();
         return count;
+    }
+
+    /// Undoes applied migrations newer than `target`, newest first, in one
+    /// transaction. Nothing runs unless every one of them has `down_sql`.
+    pub fn rollback(self: *Database, migrations: []const Migration, target: u64) !usize {
+        for (migrations, 0..) |migration, index| {
+            if (migration.version == 0) return error.InvalidMigration;
+            if (index > 0 and migration.version <= migrations[index - 1].version) return error.MigrationsNotOrdered;
+        }
+        const remove_fn = self.driver.remove_migration orelse return error.MigrationsUnsupported;
+        const current_fn = self.driver.current_migration orelse return error.MigrationsUnsupported;
+        var lease = try self.acquire(.{});
+        defer lease.release();
+        const handle = self.slotHandle(lease.slot_index) orelse return error.ConnectionLost;
+        var tx = try lease.begin();
+        defer tx.deinit();
+        const current_value = current_fn(self.driver.context, handle) catch |err| return mapDriverError(err, error.MigrationReadFailed);
+        const current = current_value orelse 0;
+        if (current <= target) return 0;
+        // A newer build applied migrations this one cannot undo.
+        if (migrations.len == 0 or migrations[migrations.len - 1].version < current) return error.UnknownMigration;
+        for (migrations) |migration| {
+            if (migration.version > target and migration.version <= current and migration.down_sql.len == 0)
+                return error.MigrationNotReversible;
+        }
+        var count: usize = 0;
+        var index = migrations.len;
+        while (index > 0) {
+            index -= 1;
+            const migration = migrations[index];
+            if (migration.version > current or migration.version <= target) continue;
+            try self.runMigrationSql(&tx, handle, migration.down_sql);
+            remove_fn(self.driver.context, handle, migration.version) catch |err|
+                return mapDriverError(err, error.MigrationWriteFailed);
+            count += 1;
+        }
+        try tx.commit();
+        return count;
+    }
+
+    fn runMigrationSql(self: *Database, tx: *Transaction, handle: *anyopaque, sql: []const u8) !void {
+        if (self.driver.run_script) |script| {
+            script(self.driver.context, handle, sql) catch |err| return mapDriverError(err, error.ExecuteFailed);
+        } else _ = try tx.execute(.{ .sql = sql });
     }
 
     fn executeOnSlot(self: *Database, index: usize, statement: Query) !ExecResult {
@@ -584,6 +628,11 @@ const FakeDriver = struct {
         fake.current_version = version;
         fake.recorded += 1;
     }
+
+    fn removeMigration(context: *anyopaque, _: *anyopaque, version: u64) !void {
+        const fake: *FakeDriver = @ptrCast(@alignCast(context));
+        fake.current_version = version - 1;
+    }
 };
 
 fn fakeDriver(fake: *FakeDriver) Driver {
@@ -599,7 +648,28 @@ fn fakeDriver(fake: *FakeDriver) Driver {
         .rollback = FakeDriver.rollback,
         .current_migration = FakeDriver.currentMigration,
         .record_migration = FakeDriver.recordMigration,
+        .remove_migration = FakeDriver.removeMigration,
     };
+}
+
+test "rollback undoes newest first and refuses what it cannot undo" {
+    var fake = FakeDriver{};
+    var database = try Database.init(std.testing.allocator, fakeDriver(&fake), 1, 1);
+    defer database.deinit() catch unreachable;
+    try database.start();
+    defer database.stop() catch {};
+    const migrations = [_]Migration{
+        .{ .version = 1, .name = "a", .up_sql = "A" },
+        .{ .version = 2, .name = "b", .up_sql = "B", .down_sql = "UNDO B" },
+        .{ .version = 3, .name = "c", .up_sql = "C", .down_sql = "UNDO C" },
+    };
+    try std.testing.expectEqual(3, try database.migrate(&migrations));
+    try std.testing.expectError(error.MigrationNotReversible, database.rollback(&migrations, 0));
+    try std.testing.expectEqual(3, fake.current_version);
+    try std.testing.expectError(error.UnknownMigration, database.rollback(migrations[0..2], 1));
+    try std.testing.expectEqual(2, try database.rollback(&migrations, 1));
+    try std.testing.expectEqual(1, fake.current_version);
+    try std.testing.expectEqual(0, try database.rollback(&migrations, 1));
 }
 
 test "database pool supports query, execute and transaction lifecycle" {

@@ -4,6 +4,10 @@ const std = @import("std");
 /// Default bound for socket I/O so a silent peer cannot hold a worker forever.
 pub const default_io_timeout_ms: u64 = 10_000;
 
+/// Default number of handlers running at once. Handlers block their thread, so
+/// one waiting on a database must not stall the rest.
+pub const default_max_workers: usize = 64;
+
 /// Default number of connections a server reads and writes at the same time.
 pub const default_connection_threads: usize = 128;
 
@@ -16,7 +20,7 @@ pub const Config = struct {
     max_response_headers: usize = 32,
     max_body_bytes: usize = 1024 * 1024,
     max_connections: ?usize = null,
-    max_workers: usize = 4,
+    max_workers: usize = default_max_workers,
     connection_threads: usize = default_connection_threads,
     queue_capacity: usize = 64,
     read_timeout_ms: ?u64 = default_io_timeout_ms,

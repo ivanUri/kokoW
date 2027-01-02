@@ -41,6 +41,8 @@ Open <http://127.0.0.1:8080/users>. `kokow dev` rebuilds when you save a file.
 | `kokow new <name>` | creates an application |
 | `kokow g res <name>` | adds a module with controller, service and test |
 | `kokow g middleware <name>` | adds a middleware |
+| `kokow g database` | adds a PostgreSQL pool and migrations |
+| `kokow migrate [down <version>]` | applies or undoes migrations |
 | `kokow dev` | runs and rebuilds on change |
 | `kokow run`, `build`, `test` | the matching `zig build` step |
 | `kokow doctor` | checks the toolchain and the default port |
@@ -76,6 +78,60 @@ fn list(ctx: *w.Context) !w.Response {
 }
 ```
 
+## Typed input, errors and OpenAPI
+
+A request type carries its own rules. The same type drives validation and the
+API document:
+
+```zig
+const CreateUser = struct {
+    name: []const u8,
+    email: []const u8,
+
+    pub const rules = .{
+        .name = .{ .min_len = 1, .max_len = 64 },
+        .email = .{ .format = .email },
+    };
+};
+
+fn create(ctx: *w.Context) !w.Response {
+    const user = try ctx.body(CreateUser); // 400 names the field and the rule
+    return (try ctx.json(user)).withStatus(.created);
+}
+
+try app.describe(.POST, "/users", create, .{ .body = CreateUser, .status = .created });
+try app.serveOpenApi(.{ .title = "Shop", .version = "1.0.0" }); // /openapi.json
+```
+
+A misspelled rule or field does not compile. Returning `error.NotFound`,
+`error.Unauthorized` and similar gives that status as JSON; `app.onError`
+replaces the format.
+
+## Included
+
+| Need | Use |
+| --- | --- |
+| Route and query values | `ctx.paramAs`, `ctx.queryAs` |
+| Server-side sessions and bearer tokens, with CSRF | `w.security.credentials` |
+| Signed tokens (HS256) | `w.jwt.sign`, `w.jwt.verify` |
+| Cookies | `w.Cookie`, `response.withCookie` |
+| Server-Sent Events | `w.sse.send` with `ctx.stream` |
+| Response gzip | `app.use(w.compression.middleware)` |
+| Client address | `ctx.clientIp` |
+
+## PostgreSQL
+
+`kokow g database` adds a module that opens a pool and applies migrations at
+startup. It is the only part that needs a C library (libpq), and it is built
+only when asked for. Set `DATABASE_URL`; for the build, install `libpq-dev` on
+Linux or set `POSTGRES_PREFIX` to the PostgreSQL directory on Windows and
+macOS. On Windows its `bin` must also be on `PATH`.
+
+Pending migrations run in one transaction under a lock, so instances starting
+together are safe. A migration may hold several statements, but none that
+PostgreSQL refuses inside a transaction, such as `CREATE INDEX CONCURRENTLY`.
+`kokow migrate down <version>` needs `down_sql` on every migration it undoes.
+
 ## Use the library without the CLI
 
 ```sh
@@ -98,6 +154,9 @@ zig build test -Doptimize=ReleaseSafe
 zig build fmt
 zig build examples
 zig build cli
+zig build bench                # loopback throughput and latency
+zig build -Dwith-postgres=true -Dpostgres-prefix=<dir> \
+  -Dpostgres-test-conninfo="host=127.0.0.1 user=postgres dbname=test" postgres-check
 zig build -Dwith-websocket=true websocket-check
 ```
 
@@ -107,9 +166,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - TLS is not included. Put a reverse proxy in front.
 - Review `server.Options`: body size, timeouts, worker and connection limits.
-- Add authentication and rate limiting for anything that is not public. A
-  request does not expose the peer address, so rate limit by client IP in the
-  proxy.
+- Add authentication and rate limiting for anything that is not public. Behind
+  a proxy, `ctx.clientIp` is the proxy's address, so rate limit there.
 - Many slow clients can delay other requests, and the write timeout bounds each
   write rather than a whole response. A buffering proxy covers both.
 

@@ -24,6 +24,8 @@ pub const Route = struct {
     operation_id: ?[]const u8 = null,
     name: ?[]const u8 = null,
     middleware: []const middleware.Middleware = &.{},
+    /// Request and response description for the generated API document.
+    doc: ?*const http.Operation = null,
 };
 
 pub const Group = struct {

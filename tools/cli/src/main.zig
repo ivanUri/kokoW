@@ -29,8 +29,13 @@ const resource_files = [_]Template{
 
 const marker = "    // kokow:modules";
 
+const database_module = @embedFile("templates/database/module.zig");
+/// Lines of the generated build.zig that `generate database` extends.
+const dependency_line = "    const kokow = b.dependency(\"kokow\", .{ .target = target, .optimize = optimize });\n";
+const install_line = "    b.installArtifact(app);\n";
+
 const ProjectCommand = enum { build_cmd, test_cmd, run_cmd };
-const ScaffoldKind = enum { resource, middleware };
+const ScaffoldKind = enum { resource, middleware, database };
 const cli_version = "0.1.0-dev";
 const zig_version = "0.17.1";
 /// New projects take whatever this repository holds when they are created.
@@ -59,6 +64,7 @@ fn explain(err: anyerror) ?[]const u8 {
         error.NotAProject => "no build.zig and build.zig.zon here. Run this inside a project, or create one with: kokow new <name>",
         error.ZigUnavailable => "cannot run zig. Install Zig " ++ zig_version ++ " and put it on PATH.",
         error.FetchFailed => "could not download KokoW, so no project was created. Check the network and access to github.com.",
+        error.UnrecognizedBuildFile => "build.zig no longer has the generated dependency and install lines, so nothing was created. Add the kokow_postgres import by hand (see the README, PostgreSQL).",
         error.MissingModuleMarker => "src/app.zig has no '// kokow:modules' line, so the module could not be registered. Nothing was created.",
         else => null,
     };
@@ -91,6 +97,7 @@ fn run(init: std.process.Init) !void {
         const kind = parseScaffoldKind(args[2]) orelse return usage();
         return generateScaffold(init.io, allocator, kind, args[3..]);
     }
+    if (std.mem.eql(u8, args[1], "migrate")) return migrate(init.io, allocator, args[2..]);
     if (std.mem.eql(u8, args[1], "run")) return runProjectCommand(init.io, allocator, .run_cmd, args[2..]);
     if (std.mem.eql(u8, args[1], "doctor")) return doctor(init.io, allocator);
     return usage();
@@ -108,8 +115,10 @@ fn printHelp() void {
         \\  kokow new <name> [--framework-path PATH]   create an application
         \\  kokow generate resource <name>             add a module, controller and service
         \\  kokow generate middleware <name>
+        \\  kokow generate database                    add PostgreSQL and migrations
         \\  kokow dev [-- app arguments]               run and rebuild on change
         \\  kokow run | build | test [zig build options]
+        \\  kokow migrate [down <version>]             apply or undo database migrations
         \\  kokow doctor                               check the toolchain
         \\  kokow --help | --version
         \\
@@ -121,6 +130,7 @@ fn printHelp() void {
 fn parseScaffoldKind(value: []const u8) ?ScaffoldKind {
     if (std.mem.eql(u8, value, "resource") or std.mem.eql(u8, value, "res")) return .resource;
     if (std.mem.eql(u8, value, "middleware")) return .middleware;
+    if (std.mem.eql(u8, value, "database") or std.mem.eql(u8, value, "db")) return .database;
     return null;
 }
 
@@ -176,12 +186,52 @@ fn addResource(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir, na
     try project.writeFile(io, .{ .sub_path = "src/app.zig", .data = updated });
 }
 
+fn replaceOnce(allocator: std.mem.Allocator, text: []const u8, line: []const u8, with: []const u8) ![]u8 {
+    const at = std.mem.find(u8, text, line) orelse return error.UnrecognizedBuildFile;
+    return std.mem.concat(allocator, u8, &.{ text[0..at], with, text[at + line.len ..] });
+}
+
+/// Writes `src/modules/database/`, registers it and links the adapter in
+/// `build.zig`. Everything is checked before the first file changes.
+fn addDatabase(io: std.Io, allocator: std.mem.Allocator, project: std.Io.Dir) !void {
+    const path = "src/modules/database/module.zig";
+    if (project.access(io, path, .{})) |_| return error.GeneratedFileAlreadyExists else |err| switch (err) {
+        error.FileNotFound => {},
+        else => return err,
+    }
+    const app = try project.readFileAlloc(io, "src/app.zig", allocator, .limited(1024 * 1024));
+    const at = std.mem.find(u8, app, marker) orelse return error.MissingModuleMarker;
+    const original = try project.readFileAlloc(io, "build.zig", allocator, .limited(1024 * 1024));
+    const normalized = try std.mem.replaceOwned(u8, allocator, original, "\r\n", "\n");
+    const with_dependency = try replaceOnce(allocator, normalized, dependency_line,
+        \\    const postgres_prefix = b.option([]const u8, "postgres-prefix", "PostgreSQL install directory") orelse
+        \\        b.graph.environ_map.get("POSTGRES_PREFIX");
+        \\    const kokow = b.dependency("kokow", .{ .target = target, .optimize = optimize, .@"with-postgres" = true, .@"postgres-prefix" = postgres_prefix });
+        \\
+    );
+    const build_file = try replaceOnce(allocator, with_dependency, install_line, install_line ++
+        "    app.root_module.addImport(\"kokow_postgres\", kokow.module(\"kokow_postgres\"));\n");
+
+    try writeNew(io, project, path, database_module);
+    try project.writeFile(io, .{ .sub_path = "build.zig", .data = build_file });
+    const updated = try std.fmt.allocPrint(allocator, "{s}    @import(\"modules/database/module.zig\"),\n{s}", .{ app[0..at], app[at..] });
+    try project.writeFile(io, .{ .sub_path = "src/app.zig", .data = updated });
+}
+
 fn generateScaffold(io: std.Io, allocator: std.mem.Allocator, kind: ScaffoldKind, args: []const []const u8) !void {
+    const cwd = std.Io.Dir.cwd();
+    if (kind == .database) {
+        if (args.len != 0) return usage();
+        try requireProject(io);
+        try addDatabase(io, allocator, cwd);
+        std.debug.print("Created src/modules/database/ and linked PostgreSQL in build.zig.\nSet DATABASE_URL, and on Windows or macOS POSTGRES_PREFIX to the PostgreSQL directory.\n", .{});
+        return;
+    }
     if (args.len != 1 or !validSymbolName(args[0])) return error.InvalidGeneratorName;
     try requireProject(io);
     const name = args[0];
-    const cwd = std.Io.Dir.cwd();
     switch (kind) {
+        .database => unreachable,
         .resource => {
             try addResource(io, allocator, cwd, name);
             std.debug.print("Created src/modules/{s}/ and registered it in src/app.zig.\nRoutes: GET /{s}, GET /{s}/:id, POST /{s}\n", .{ name, name, name, name });
@@ -328,6 +378,16 @@ fn runProjectCommand(io: std.Io, allocator: std.mem.Allocator, command: ProjectC
         .run_cmd => try argv.append(allocator, "run"),
     }
     try argv.appendSlice(allocator, extra);
+    return runChild(io, argv.items);
+}
+
+/// The application holds the migrations, so it runs them itself.
+fn migrate(io: std.Io, allocator: std.mem.Allocator, args: []const []const u8) !void {
+    try requireProject(io);
+    var argv: std.ArrayList([]const u8) = .empty;
+    defer argv.deinit(allocator);
+    try argv.appendSlice(allocator, &.{ "zig", "build", "run", "--", "migrate" });
+    try argv.appendSlice(allocator, args);
     return runChild(io, argv.items);
 }
 
@@ -482,6 +542,13 @@ test "project and resource names are bounded to safe characters" {
     for ([_][]const u8{ "", ".", "..", "a b", "a/b", "a\\b", "c:x", "a\"b" }) |name| try std.testing.expect(!validProjectName(name));
     try std.testing.expect(validSymbolName("order_items2"));
     for ([_][]const u8{ "", "2users", "_x", "Users", "user-list", "a.b", "health" }) |name| try std.testing.expect(!validSymbolName(name));
+}
+
+test "the generated build file can be extended with PostgreSQL" {
+    const build_file = try std.mem.replaceOwned(u8, std.testing.allocator, @embedFile("templates/app/build.zig"), "\r\n", "\n");
+    defer std.testing.allocator.free(build_file);
+    try std.testing.expect(std.mem.find(u8, build_file, dependency_line) != null);
+    try std.testing.expect(std.mem.find(u8, build_file, install_line) != null);
 }
 
 test "resource names become type names" {

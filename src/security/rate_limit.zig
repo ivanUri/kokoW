@@ -108,6 +108,13 @@ pub const Policy = struct {
 
 pub const enforce: chain.Middleware = enforceMiddleware;
 
+/// A `KeyFn` that limits by client IP. Behind a reverse proxy every client
+/// shares the proxy's address, so limit in the proxy there instead. An empty
+/// key (no address) is rejected.
+pub fn peerKey(ctx: *const context.Context) []const u8 {
+    return (ctx.clientIp() catch null) orelse "";
+}
+
 fn rejected(ctx: *context.Context, result: Limiter.Result) !http.Response {
     return switch (result.decision) {
         .limited, .capacity_exhausted => blk: {

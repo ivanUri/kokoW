@@ -57,12 +57,53 @@ fn validPathValue(value: []const u8, wildcard: bool) bool {
     return true;
 }
 
+pub const ErrorHandler = *const fn (*Context, anyerror) ?http.Response;
+
+/// Errors a handler can return to answer with a status instead of a 500.
+fn errorStatus(err: anyerror) ?http.Status {
+    return switch (err) {
+        error.BadRequest, error.ValidationFailed => .bad_request,
+        error.Unauthorized => .unauthorized,
+        error.Forbidden => .forbidden,
+        error.NotFound => .not_found,
+        error.Conflict => .conflict,
+        error.PayloadTooLarge => .payload_too_large,
+        error.UnprocessableEntity => .unprocessable_entity,
+        error.TooManyRequests => .too_many_requests,
+        error.ServiceUnavailable, error.PoolExhausted => .service_unavailable,
+        else => null,
+    };
+}
+
+fn defaultError(ctx: *Context, status: http.Status) !http.Response {
+    const message = switch (status) {
+        .internal_server_error => "Internal server error",
+        else => status.phrase() orelse "Error",
+    };
+    const response = if (ctx.violation) |violation|
+        try http.Response.json(ctx.allocator, .{ .@"error" = "validation failed", .field = violation.field, .rule = violation.rule })
+    else
+        try http.Response.json(ctx.allocator, .{ .@"error" = message });
+    return response.withStatus(status);
+}
+
 pub const App = struct {
+    fn errorResponse(self: App, ctx: *Context, err: anyerror) http.Response {
+        const status = errorStatus(err);
+        // 4xx outcomes are the client's; only the rest are worth an error log.
+        if (status == null) logFailure("handler", ctx.request, err);
+        if (self.on_error) |hook| if (hook(ctx, err)) |response| return response;
+        return defaultError(ctx, status orelse .internal_server_error) catch
+            http.Response.text("Internal server error").withStatus(.internal_server_error);
+    }
+
     routes: []const Route,
     middleware: []const Middleware,
     services: ?*const services.Registry = null,
     cors: ?cors.Policy = null,
     index: ?*const routing.RouteIndex = null,
+    /// Turns a handler error into a response; `null` from it keeps the default.
+    on_error: ?ErrorHandler = null,
 
     /// Validates all borrowed route metadata before returning an immutable App.
     pub fn init(routes: []const Route, middleware_table: []const Middleware) !App {
@@ -342,10 +383,7 @@ pub const App = struct {
             .middleware = self.middleware,
             .route_middleware = found.route.middleware,
             .handler = found.route.handler,
-        }).run(&ctx) catch |err| failed: {
-            logFailure("handler", routed_request, err);
-            break :failed http.Response.text("Internal server error").withStatus(.internal_server_error);
-        };
+        }).run(&ctx) catch |err| self.errorResponse(&ctx, err);
         return self.applyCors(allocator, routed_request, response, false) catch |err| {
             logFailure("CORS processing", routed_request, err);
             // The handler's response is dropped here, so release it here.

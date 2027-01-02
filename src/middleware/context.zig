@@ -6,6 +6,7 @@ const path = @import("../routing/path.zig");
 const services = @import("../services/registry.zig");
 const cancellation = @import("../runtime/cancellation.zig");
 const deadline = @import("../runtime/deadline.zig");
+const validation = @import("../http/validation.zig");
 
 /// Context borrows request bytes and the service registry. The request arena
 /// and registry owner must outlive the handler/middleware chain invocation.
@@ -28,6 +29,56 @@ pub const Context = struct {
     cancellation: ?*const cancellation.Token = null,
     deadline: ?*const deadline.Deadline = null,
     io: ?std.Io = null,
+    /// Set when `body` or a typed parameter rejects the input.
+    violation: ?validation.Violation = null,
+
+    /// Parses the JSON body into `T` and applies `T.rules`. Returned slices
+    /// live as long as the request. A handler can simply `try` this: the error
+    /// becomes a 400 that names the field and rule.
+    pub fn body(self: *Context, comptime T: type) error{ BadRequest, ValidationFailed, OutOfMemory }!T {
+        const value = std.json.parseFromSliceLeaky(T, self.allocator, self.request.body, .{}) catch |err|
+            return if (err == error.OutOfMemory) error.OutOfMemory else error.BadRequest;
+        if (validation.check(T, value)) |violation| {
+            self.violation = violation;
+            return error.ValidationFailed;
+        }
+        return value;
+    }
+
+    /// A route parameter as an integer, enum or string.
+    pub fn paramAs(self: *Context, comptime T: type, comptime name: []const u8) error{ValidationFailed}!T {
+        const text_value = self.param(name) orelse return self.reject(name, "required");
+        return convert(T, text_value) orelse self.reject(name, "type");
+    }
+
+    /// A query parameter, or `null` when it is absent.
+    pub fn queryAs(self: *Context, comptime T: type, comptime name: []const u8) error{ValidationFailed}!?T {
+        const text_value = self.query(name) orelse return null;
+        return convert(T, text_value) orelse self.reject(name, "type");
+    }
+
+    fn reject(self: *Context, field: []const u8, rule: []const u8) error{ValidationFailed} {
+        self.violation = .{ .field = field, .rule = rule };
+        return error.ValidationFailed;
+    }
+
+    fn convert(comptime T: type, value: []const u8) ?T {
+        return switch (@typeInfo(T)) {
+            .int => std.fmt.parseInt(T, value, 10) catch null,
+            .float => std.fmt.parseFloat(T, value) catch null,
+            .bool => if (std.mem.eql(u8, value, "true")) true else if (std.mem.eql(u8, value, "false")) false else null,
+            .@"enum" => std.meta.stringToEnum(T, value),
+            else => if (T == []const u8) value else @compileError("unsupported parameter type: " ++ @typeName(T)),
+        };
+    }
+
+    /// The peer's IP address without its port, or `null` outside a socket.
+    pub fn clientIp(self: *const Context) !?[]const u8 {
+        const address = self.request.peer orelse return null;
+        const full = try std.fmt.allocPrint(self.allocator, "{f}", .{address});
+        const end = std.mem.findScalarLast(u8, full, ':') orelse full.len;
+        return std.mem.trim(u8, full[0..end], "[]");
+    }
 
     pub fn param(self: *const Context, name: []const u8) ?[]const u8 {
         return self.params.get(name);
@@ -49,12 +100,12 @@ pub const Context = struct {
     /// High-level response helpers are thin wrappers over the canonical HTTP
     /// response constructors. JSON uses the request-scoped dispatch allocator
     /// already owned by the runtime.
-    pub fn text(_: *const Context, body: []const u8) http.Response {
-        return http.Response.text(body);
+    pub fn text(_: *const Context, content: []const u8) http.Response {
+        return http.Response.text(content);
     }
 
-    pub fn html(_: *const Context, body: []const u8) http.Response {
-        return http.Response.html(body);
+    pub fn html(_: *const Context, content: []const u8) http.Response {
+        return http.Response.html(content);
     }
 
     pub fn json(self: *const Context, value: anytype) !http.Response {
@@ -104,12 +155,12 @@ pub const Context = struct {
         return http.multipart.parse(self.request, output, limits);
     }
 
-    pub fn file(_: *const Context, content_type: []const u8, body: http.response.FileBody) http.Response {
-        return http.Response.file(content_type, body);
+    pub fn file(_: *const Context, content_type: []const u8, content: http.response.FileBody) http.Response {
+        return http.Response.file(content_type, content);
     }
 
-    pub fn stream(_: *const Context, content_type: []const u8, body: http.BodyStream) http.Response {
-        return http.Response.streaming(content_type, body);
+    pub fn stream(_: *const Context, content_type: []const u8, content: http.BodyStream) http.Response {
+        return http.Response.streaming(content_type, content);
     }
 
     pub fn service(self: *const Context, comptime T: type) ?*T {
